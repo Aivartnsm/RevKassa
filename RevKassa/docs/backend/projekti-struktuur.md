@@ -43,6 +43,14 @@ ee/revkassa/
 ## Ressursid
 
 `backend/src/main/resources/application.properties` — andmebaas, sessioonid, `revkassa.*` seaded. Saladused (PIN-i võti, SMTP parool, `GOOGLE_API_KEY`) tulevad keskkonnamuutujatest.
+`application-prod.properties` — tootmise profiil (`--spring.profiles.active=prod`): ainult localhost, turvalised
+küpsised, külastaja IP Cloudflare Tunnelist, Swagger väljas; `ProductionSettingsCheck` keeldub käivitumast, kui mõni
+kohustuslik seade puudub.
+
+## Tootmine
+
+Repo kaust `deploy/` (systemd teenused, varukoopia skript, seadete näited) ja juhendid `docs/tootmine/`
+(paigaldus, uuendamine, varukoopiad ja taastamine).
 
 ## Andmebaas
 

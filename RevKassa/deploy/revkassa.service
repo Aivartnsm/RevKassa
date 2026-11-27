@@ -1,0 +1,35 @@
+# RevKassa as a systemd service (B21). Install: docs/tootmine/paigaldus.md
+# /etc/systemd/system/revkassa.service
+[Unit]
+Description=RevKassa
+Requires=postgresql.service
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=revkassa
+Group=revkassa
+# Secrets (database and SMTP password, PIN key, Gemini key): root-owned, mode 0600, read by systemd before start
+EnvironmentFile=/etc/revkassa/revkassa.env
+WorkingDirectory=/opt/revkassa
+ExecStart=/usr/bin/java -Xms128m -Xmx384m -jar /opt/revkassa/revkassa.jar --spring.profiles.active=prod
+# The JVM exits with 143 on a normal stop (SIGTERM)
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+
+# The app only talks to PostgreSQL, SMTP and Gemini and writes nothing to disk (logs go to the journal)
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+# Starts revkassa-backup.service every night (B21). /etc/systemd/system/revkassa-backup.timer
+[Unit]
+Description=RevKassa nightly database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00 Europe/Tallinn
+RandomizedDelaySec=10min
+# A night missed while the server was off runs at the next boot
+Persistent=true
+
+[Install]
+WantedBy=timers.target

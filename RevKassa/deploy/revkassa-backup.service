@@ -1,0 +1,23 @@
+# Nightly database backup (B21), started by revkassa-backup.timer. Manually: sudo systemctl start revkassa-backup
+# /etc/systemd/system/revkassa-backup.service
+[Unit]
+Description=RevKassa database backup
+Requires=postgresql.service
+After=postgresql.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# The postgres OS user: pg_dump through the local socket, may create the scratch database for the restore check
+User=postgres
+Group=postgres
+# SMTP settings for the failure email come from the app's file, backup settings from their own
+EnvironmentFile=/etc/revkassa/revkassa.env
+EnvironmentFile=/etc/revkassa/backup.env
+ExecStart=/opt/revkassa/backup/revkassa-backup.sh
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/backups/revkassa

@@ -1,0 +1,11 @@
+# /etc/revkassa/backup/rclone.conf — Cloudflare R2 access for backups (B21). root:postgres, mode 0640.
+# Create an R2 API token with "Object Read & Write" for the backup bucket only.
+[r2]
+type = s3
+provider = Cloudflare
+access_key_id = <R2 access key id>
+secret_access_key = <R2 secret access key>
+endpoint = https://<cloudflare account id>.r2.cloudflarestorage.com
+acl = private
+# The token may not list buckets: do not try to create or check the bucket
+no_check_bucket = true

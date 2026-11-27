@@ -1,0 +1,10 @@
+# /etc/cloudflared/config.yml — Cloudflare Tunnel to RevKassa (B21). Install: docs/tootmine/paigaldus.md
+# cloudflared dials out to Cloudflare: the server needs no open ports. It forwards to the app on localhost, which
+# trusts the CF-Connecting-IP header only from here.
+tunnel: <tunnel id>
+credentials-file: /etc/cloudflared/<tunnel id>.json
+
+ingress:
+  - hostname: kassa.example.ee
+    service: http://127.0.0.1:8080
+  - service: http_status:404

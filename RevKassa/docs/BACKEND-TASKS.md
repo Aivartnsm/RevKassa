@@ -592,8 +592,24 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   tundmatud mitte-`/api` teed suunatakse `index.html`-ile.
   Valmis, kui: `./gradlew bootJar` + `java -jar` serveerib UI-d ja API-t.
 
-- [ ] **B21 · Käivitamine ja varukoopiad** (S)
+- [x] **B21 · Käivitamine ja varukoopiad** (S)
   Tootmise profiil (saladused keskkonnast, k.a SMTP parool ja `GOOGLE_API_KEY`, turvalised
   küpsised k.a `REVKASSA_DEVICE`, `revkassa.app-url` HTTPS aadressiga), systemd unit, öine `pg_dump` taastamise kontrolliga. Tootmise andmebaas luuakse
   `2_create.sql`-iga (ilma `3_import.sql`-ita), hilisemad muudatused `docs/database/muudatused/`
   skriptidega. Dokumenteeri kausta `docs/`.
+  Otsused (eelvaade 2026-11-27):
+  - Väike Linuxi VM (Ubuntu 24.04, Java 21, PostgreSQL 16 samas masinas), rakendus systemd teenusena eraldi
+    kasutajana `revkassa`; saladused failis `/etc/revkassa/revkassa.env` (õigused 0600), mitte repos.
+  - Cloudflare Tunnel (`cloudflared`): serveris pole avatud porte, HTTPS teeb Cloudflare; rakendus kuulab ainult
+    `127.0.0.1:8080`. Päris kliendi IP (parooli lukustus IP kaupa, B05) võetakse `CF-Connecting-IP` päisest ja
+    ainult siis, kui päring tuleb localhostist (tunnel); mujalt tulnud päist ei usaldata.
+  - Tootmise profiil `prod`: turvalised küpsised, `revkassa.app-url` peab olema `https://`, SMTP kohustuslik
+    (paroolilingid), Swagger ja API docs väljas, actuatorist ainult `health`.
+  - Varukoopiad: öine `pg_dump` (systemd timer), krüpteeritakse `age`-ga (avalik võti serveris, privaatvõti ainult
+    admini käes väljaspool serverit), 14 päeva serveris, koopia Cloudflare R2-sse (`rclone`, säilitus R2
+    elutsükli reegliga). Taastamise kontroll igal ööl ajutisse andmebaasi + saldo invariandi päring; viga →
+    e-kiri adminile sama SMTP kaudu.
+  - Repos kaust `deploy/` (systemd failid, skriptid, keskkonnafaili näide, cloudflared näide) ja juhendid
+    `docs/tootmine/` (paigaldus, uuendamine, varukoopiad ja taastamine). Kontrollitakse lokaalselt: prod profiil
+    käivitub vajalike seadetega ja keeldub ilma; varukoopia ja taastamise kontroll arendusbaasi vastu (R2 üleslaadimine
+    kuivkäivitusena).

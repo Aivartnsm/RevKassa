@@ -1,6 +1,7 @@
 package ee.revkassa.infrastructure.security;
 
 import ee.revkassa.persistence.member.MemberRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -57,10 +58,13 @@ public class SecurityConfig {
         return new HttpSessionSecurityContextRepository();
     }
 
-    // A bean, so LoginSessionService can replace the token at login and remove it at logout
+    // A bean, so LoginSessionService can replace the token at login and remove it at logout. Secure follows the
+    // setting, not the request: behind the Cloudflare Tunnel the app itself is reached over plain HTTP (B21)
     @Bean
-    public CsrfTokenRepository csrfTokenRepository() {
-        return CookieCsrfTokenRepository.withHttpOnlyFalse();
+    public CsrfTokenRepository csrfTokenRepository(@Value("${revkassa.secure-cookies}") boolean secureCookies) {
+        CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+        repository.setCookieCustomizer(cookie -> cookie.secure(secureCookies));
+        return repository;
     }
 
     @Bean
