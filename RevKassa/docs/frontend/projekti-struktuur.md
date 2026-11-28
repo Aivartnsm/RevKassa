@@ -25,11 +25,11 @@ frontend/src/
 ├── api-services/
 │   └── <Ressurss>Service.js  üks fail ressursi kohta, axios'e kutsed, tagastab promise'i
 ├── utils/
-│   ├── format.js            formatEuro(cents), formatDate(date)
+│   ├── format.js            formatEuro(cents), formatDate(value, 'date' | 'short' | 'dateTime')
 │   ├── session.js           sisselogitud liikme info sessionStorage'is
 │   ├── basket.js            ostukorv sessionStorage'is
 │   └── idleLogout.js        tegevusetuse taimer
-└── assets/                  globaalne CSS (värvid, fondid), pildid
+└── assets/                  main.css (värvid, fondid, põhistiilid), brand/ (vapp, sirkel)
 ```
 
 ## Reeglid

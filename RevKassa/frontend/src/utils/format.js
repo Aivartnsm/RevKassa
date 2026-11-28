@@ -1,0 +1,53 @@
+// Money and dates are formatted only through these functions, so every screen shows them the same way.
+
+const TIME_ZONE = 'Europe/Tallinn'
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+const euroFormat = new Intl.NumberFormat('et-EE', { style: 'currency', currency: 'EUR' })
+
+const dateFormats = {
+  date: { day: '2-digit', month: '2-digit', year: 'numeric' },
+  short: { day: 'numeric', month: 'short' },
+  time: { hour: '2-digit', minute: '2-digit' }
+}
+
+/**
+ * Formats an amount in cents as euros: 2740 → "27,40 €", -2740 → "−27,40 €".
+ * The space before € is a non-breaking space, so the amount never wraps away from its sign.
+ */
+export function formatEuro(cents) {
+  return euroFormat.format(cents / 100)
+}
+
+/**
+ * Formats a date from the API in Tallinn time.
+ * value: "2026-10-16" (a calendar date) or an ISO date-time such as "2026-10-16T19:30:00+03:00".
+ * style: "date" → "16.10.2026", "short" → "16. okt", "dateTime" → "16.10.2026 19:30".
+ */
+export function formatDate(value, style = 'date') {
+  if (style === 'dateTime') {
+    return formatPart(value, 'date') + ' ' + formatPart(value, 'time')
+  }
+  return formatPart(value, style)
+}
+
+function formatPart(value, style) {
+  const options = dateFormats[style]
+  if (!options) {
+    throw new Error('Unknown date style: ' + style)
+  }
+  return new Intl.DateTimeFormat('et-EE', { ...options, timeZone: timeZoneFor(value) }).format(toDate(value))
+}
+
+// A calendar date has no time zone: read and print it as UTC so it never moves to the previous or next day
+function timeZoneFor(value) {
+  return isDateOnly(value) ? 'UTC' : TIME_ZONE
+}
+
+function toDate(value) {
+  return isDateOnly(value) ? new Date(value + 'T00:00:00Z') : new Date(value)
+}
+
+function isDateOnly(value) {
+  return typeof value === 'string' && DATE_ONLY.test(value)
+}

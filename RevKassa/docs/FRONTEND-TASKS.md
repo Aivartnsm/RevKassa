@@ -30,20 +30,28 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 1 — Alus
 
-- [ ] **F01 · Puhas alus ja välimus** (S)
+- [x] **F01 · Puhas alus ja välimus** (S)
   Eemalda Vite'i demo (`HelloWorld.vue`, demo-pildid). Loo kaustad `views/`,
   `components/common|forms|modals|tables/`, `navigation/`, `api-services/`, `utils/`, `router/`.
-  Globaalne CSS: värvid mockupitest (taust `#121A17`, pinnad `#1C2622`/`#26332E`, aktsent
-  `#F2B33D`, ettemaksu/võla värvid), Barlow + Barlow Condensed, puutealad vähemalt 44px,
-  fookuse stiilid. Lisa Vitest (`npm test`) `utils/` funktsioonide jaoks.
+  Globaalne CSS (`src/assets/main.css`) Revelia identiteedi järgi: ainult tume teema, roheline-must-valge
+  (taust `#0B0D0C`, pinnad `#141917`/`#1C2320`, nupud `#0F7A3E`, roheline tekst `#4CC27A`, võlg `#FF8A7A`,
+  kuld `#C9A24A` ainult pisidetailides), Barlow + Barlow Condensed rakendusega kaasas (`@fontsource`, mitte
+  Google Fonts), puutealad vähemalt 44px, fookuse stiilid. Vapp ja sirkel kaustas `src/assets/brand/`; vappi
+  näidatakse alati originaalvärvides (`components/common/BrandCrest.vue`). Lisa Vitest (`npm test`)
+  `utils/` funktsioonide jaoks.
   Valmis, kui: tühi rakendus ehitub ja näitab põhistiile 390px juures.
 
-- [ ] **F02 · axios ja abifunktsioonid** (S)
+- [x] **F02 · axios ja abifunktsioonid** (S)
   Lisa `axios` ja `vue-router`. `main.js`: axios'e response interceptor — 401 → sessioon
   aegunud, suuna `NavigationService` kaudu avalehele `/` (CSRF päis `X-XSRF-TOKEN` tuleb
   axios'elt automaatselt `XSRF-TOKEN` küpsisest). `utils/format.js`: `formatEuro(cents)`
   (`et-EE`, `€`, negatiivsel miinusmärk) ja `formatDate()`.
   Valmis, kui: ühiktestid katavad vormindamise.
+  Tehtud: `formatEuro(2740)` → `27,40 €` (tühik € ees on murdumatu, miinus on `−`);
+  `formatDate(value, style)` Tallinna ajas: `'date'` → `16.10.2026`, `'short'` → `16. okt`,
+  `'dateTime'` → `16.10.2026 19:30`; ainult kuupäev (`2026-10-16`) ei nihku kunagi naaberpäevale.
+  401 korral tühjendab interceptor praegu `sessionStorage`'i ise; F03 asendab selle `logout()`-iga.
+  Router'is on seni ainult `/` (ajutine `LoginView.vue`, mille F04/F06 ehitavad).
 
 - [ ] **F03 · Router, sessioon ja navigatsioon** (M) — vajab B04
   Route'id: `/` sisselogimine (PIN või parool, F04/F06), `/set-password`, `/forgot-password`,

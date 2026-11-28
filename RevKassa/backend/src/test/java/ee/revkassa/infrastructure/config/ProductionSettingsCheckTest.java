@@ -34,7 +34,7 @@ class ProductionSettingsCheckTest {
     void nothingSet_failsListingEveryMissingSetting() {
         contextRunner.run(context -> {
             assertThat(context).hasFailed();
-            assertThat(context.getStartupFailure()).rootCause().message()
+            assertThat(context.getStartupFailure()).message()
                     .contains("SPRING_DATASOURCE_PASSWORD", "REVKASSA_APP_URL", "SPRING_MAIL_HOST", "SPRING_MAIL_USERNAME", "SPRING_MAIL_PASSWORD",
                             "REVKASSA_MAIL_FROM", "revkassa.secure-cookies");
         });
@@ -45,7 +45,7 @@ class ProductionSettingsCheckTest {
         for (String url : new String[]{"http://kassa.example.ee", "https://localhost:5173"}) {
             contextRunner.withPropertyValues(COMPLETE).withPropertyValues("revkassa.app-url=" + url).run(context -> {
                 assertThat(context).hasFailed();
-                assertThat(context.getStartupFailure()).rootCause().message()
+                assertThat(context.getStartupFailure()).message()
                         .contains("REVKASSA_APP_URL").doesNotContain("smtp-secret-never-printed")
                         .doesNotContain("db-secret-never-printed");
             });
