@@ -2,6 +2,7 @@ package ee.revkassa.controller.admin.invoice;
 
 import com.jayway.jsonpath.JsonPath;
 import ee.revkassa.infrastructure.mail.MailMessage;
+import ee.revkassa.infrastructure.mail.MailTemplates;
 import ee.revkassa.persistence.invoice.Invoice;
 import ee.revkassa.persistence.invoice.InvoiceStatusEnum;
 import ee.revkassa.persistence.member.Member;
@@ -475,6 +476,9 @@ class AdminInvoiceFlowTest {
         send(debtor.getId());
 
         assertThat(fakeMailer.last().body()).isEqualTo(JsonPath.read(json, "$.body"));
+        String previewHtml = JsonPath.read(json, "$.htmlBody");
+        assertThat(previewHtml).contains("Revelia").contains("data:image/png;base64,").doesNotContain("cid:crest");
+        assertThat(MailTemplates.withCrestEmbedded(fakeMailer.last().htmlBody())).isEqualTo(previewHtml);
     }
 
     @Test

@@ -108,7 +108,7 @@ public class InvoiceService {
         Invoice invoice = createInvoice(member, balanceCents, null);
         MailMessage email = toMailMessage(composeEmail(invoice, organisation));
         return new InvoicePreviewDto(invoice.getNumber(), invoice.getAmountCents(), invoice.getDueDate(),
-                email.to(), email.subject(), email.body());
+                email.to(), email.subject(), email.body(), MailTemplates.withCrestEmbedded(email.htmlBody()));
     }
 
     /**

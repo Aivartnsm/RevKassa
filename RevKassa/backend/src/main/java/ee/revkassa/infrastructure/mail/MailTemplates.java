@@ -4,13 +4,17 @@ import ee.revkassa.infrastructure.config.RevkassaProperties;
 import ee.revkassa.persistence.organisation.Organisation;
 import ee.revkassa.persistence.organisation.OrganisationRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.thymeleaf.TemplateEngine;
 import org.thymeleaf.context.Context;
 import org.thymeleaf.templatemode.TemplateMode;
 import org.thymeleaf.templateresolver.ClassLoaderTemplateResolver;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -42,6 +46,19 @@ public class MailTemplates {
         return new MailMessage(to, subject,
                 normalizeLineEndings(textEngine.process(templateName, context)),
                 normalizeLineEndings(htmlEngine.process(templateName, context)));
+    }
+
+    /**
+     * For showing an email in a browser (admin preview, development preview files): a browser cannot resolve the
+     * attached cid:crest image, so the coat of arms goes into the HTML itself.
+     */
+    public static String withCrestEmbedded(String html) {
+        try {
+            byte[] crest = new ClassPathResource(CREST_RESOURCE).getContentAsByteArray();
+            return html.replace("cid:" + CREST_CONTENT_ID, "data:image/png;base64," + Base64.getEncoder().encodeToString(crest));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Coat of arms missing from the classpath: " + CREST_RESOURCE, e);
+        }
     }
 
     private static TemplateEngine createEngine(TemplateMode mode, String suffix) {

@@ -1,15 +1,14 @@
 package ee.revkassa.infrastructure.mail;
 
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Base64;
 
 /**
  * Development sender: without spring.mail.host emails are written to the log instead, so password links can be
@@ -50,9 +49,9 @@ public class LoggingMailer implements Mailer {
         try {
             Files.createDirectories(previewFolder);
             Path file = previewFolder.resolve(fileNameFor(message));
-            Files.writeString(file, withCrestEmbedded(message.htmlBody()), StandardCharsets.UTF_8);
+            Files.writeString(file, MailTemplates.withCrestEmbedded(message.htmlBody()), StandardCharsets.UTF_8);
             log.info("HTML version of the email saved for preview: {}", file.toAbsolutePath());
-        } catch (IOException e) {
+        } catch (IOException | UncheckedIOException e) {
             log.warn("HTML email preview not saved: {}", e.getMessage());
         }
     }
@@ -61,12 +60,5 @@ public class LoggingMailer implements Mailer {
         String subject = message.subject().replaceAll("[^\\p{L}\\p{N}]+", "-").replaceAll("(^-|-$)", "");
         subject = subject.substring(0, Math.min(subject.length(), MAX_SUBJECT_IN_FILE_NAME));
         return LocalDateTime.now().format(FILE_TIME) + "-" + subject + ".html";
-    }
-
-    // A browser cannot resolve cid: links, so the coat of arms goes into the file itself
-    private static String withCrestEmbedded(String html) throws IOException {
-        byte[] crest = new ClassPathResource(MailTemplates.CREST_RESOURCE).getContentAsByteArray();
-        String dataUri = "data:image/png;base64," + Base64.getEncoder().encodeToString(crest);
-        return html.replace("cid:" + MailTemplates.CREST_CONTENT_ID, dataUri);
     }
 }

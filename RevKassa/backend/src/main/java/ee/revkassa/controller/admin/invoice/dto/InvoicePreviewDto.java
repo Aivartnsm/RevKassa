@@ -20,5 +20,8 @@ public class InvoicePreviewDto implements Serializable {
     private LocalDate dueDate;
     private String to;
     private String subject;
+    // The plain text version
     private String body;
+    // The branded HTML version, coat of arms embedded: the UI shows it in a sandboxed frame, never as part of its page
+    private String htmlBody;
 }

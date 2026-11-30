@@ -63,7 +63,17 @@
         Teema: {{ preview.subject }} · tähtaeg {{ formatDate(preview.dueDate) }}. Number on järgmine vaba ja võib saatmisel
         olla suurem.
       </p>
-      <pre class="preview-body">{{ preview.body }}</pre>
+      <div class="preview-switch" role="tablist" aria-label="Eelvaate kuju">
+        <button type="button" role="tab" class="chip" :class="{ 'chip--active': previewMode === 'html' }"
+                :aria-selected="previewMode === 'html'" @click="previewMode = 'html'">E-kiri</button>
+        <button type="button" role="tab" class="chip" :class="{ 'chip--active': previewMode === 'text' }"
+                :aria-selected="previewMode === 'text'" @click="previewMode = 'text'">Tekst</button>
+      </div>
+      <!-- The branded email exactly as sent. Sandboxed: no scripts run in it and it cannot touch this page.
+           allow-same-origin only lets this page read its height. -->
+      <iframe v-if="previewMode === 'html'" ref="previewFrame" class="preview-frame" sandbox="allow-same-origin"
+              :srcdoc="preview.htmlBody" :title="'E-kirja eelvaade: ' + preview.to" @load="fitPreviewHeight"></iframe>
+      <pre v-else class="preview-body">{{ preview.body }}</pre>
     </section>
     <p v-if="previewError" class="alert-danger" role="alert">{{ previewError }}</p>
 
@@ -112,6 +122,8 @@ export default {
       results: {},
       resultSummary: '',
       preview: null,
+      // 'html': the branded email as members see it; 'text': its plain text version
+      previewMode: 'html',
       previewError: '',
       invoices: [],
       invoicePage: 0,
@@ -157,6 +169,13 @@ export default {
     },
     selectAll() {
       this.selectedIds = this.candidates.map(candidate => candidate.memberId)
+    },
+    // The frame grows to the email's height, so the page scrolls instead of the frame
+    fitPreviewHeight() {
+      const frame = this.$refs.previewFrame
+      if (frame && frame.contentDocument) {
+        frame.style.height = frame.contentDocument.documentElement.scrollHeight + 'px'
+      }
     },
     showPreview(candidate) {
       this.previewError = ''
@@ -372,6 +391,34 @@ export default {
 
 .preview-meta {
   font-size: 14px;
+}
+
+.preview-switch {
+  display: flex;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line-strong);
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.chip--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.preview-frame {
+  width: 100%;
+  height: 900px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: #EEF1EF;
 }
 
 .preview-body {

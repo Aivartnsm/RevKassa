@@ -322,6 +322,8 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   Tehtud: `AdminInvoicesView` (linnukesed, "Vali kõik"/"Tühjenda", eelvaade tekstiversioonina, kinnitusaken, tulemus
   liikme real, kokkuvõte; 131 → link ühingu andmetele). `components/tables/InvoiceList.vue` ("Saada uuesti" FAILED arvel)
   arvete lehel ja liikme detailis (`GET /api/admin/invoices?memberId=`). Lehtede vahel lingid Liikmemaks ↔ Arved.
+  Muudetud (30.11): "Eelvaade" näitab vaikimisi bränditud HTML-kirja (`htmlBody`, vapp sisse põimitud) liivakastis
+  `iframe`-is (`sandbox="allow-same-origin"`, skripte ei käivitata); "Tekst" näitab tekstiversiooni.
 
 ## Verstapost 7 — Üritused
 
