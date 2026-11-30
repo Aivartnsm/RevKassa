@@ -606,10 +606,17 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
 
 ## Verstapost 9 — Väljalase
 
-- [ ] **B20 · Üks jar** (S) — kui frontend on olemas
+- [x] **B20 · Üks jar** (S) — kui frontend on olemas
   Gradle task ehitab `frontend/` ja kopeerib `dist/` jar-i staatilistesse ressurssidesse;
   tundmatud mitte-`/api` teed suunatakse `index.html`-ile.
   Valmis, kui: `./gradlew bootJar` + `java -jar` serveerib UI-d ja API-t.
+  Tehtud: `build.gradle` ülesanded `npmInstall` (`npm ci` ainult siis, kui `node_modules` puudub) ja `buildFrontend`
+  (`npm run build`); ainult `bootJar` sõltub neist ja pakib `frontend/dist` → `BOOT-INF/classes/static` (testid ja
+  `bootRun` ei vaja Node'i; `-PskipFrontend` jätab vahele). `infrastructure/config/FrontendConfig`: laiendita tee =
+  rakenduse route → `index.html` (sügavlingid), fail → fail või 404; `api/`, `actuator`, `swagger-ui`, `v3/api-docs`
+  ei saa kunagi `index.html`-i. `/assets/**` vahemälus 1 aasta (`immutable`), muu `no-cache`. `/` on Spring Booti
+  welcome page (forward `index.html`-ile). Testid `FrontendConfigTest` (test-classpath'il väike `static/index.html`);
+  `RestExceptionHandlerTest.unavailablePathTest` kasutab nüüd laiendiga teed.
 
 - [x] **B21 · Käivitamine ja varukoopiad** (S)
   Tootmise profiil (saladused keskkonnast, k.a SMTP parool ja `GOOGLE_API_KEY`, turvalised

@@ -138,9 +138,11 @@ public class RestExceptionHandlerTest {
                 .andExpect(jsonPath("$.dateTime").value(expected));
     }
 
+    // A path without a file extension is an app route since B20 (FrontendConfig serves index.html); a missing file
+    // is still a 404
     @Test
     void unavailablePathTest() throws Exception {
-        mockMvc.perform(get("/test/unavailable-path"))
+        mockMvc.perform(get("/test/unavailable-file.js"))
                 .andExpect(status().isNotFound());
     }
 

@@ -55,8 +55,12 @@
 
       <EventParticipants v-if="tab === 'people'" :event="event" @event-updated="setEvent" />
       <EventFeesTable v-if="tab === 'fees'" :event="event" @event-saved="setEvent" @event-reload="load" />
-      <EventBudget v-if="tab === 'budget'" :event-id="event.eventId" :budget="event.budget" :editable="event.status !== 'CANCELLED'"
-                   @event-budget-changed="setBudget" />
+      <div v-if="tab === 'budget'" class="budget-layout" :class="{ 'budget-layout--with-assistant': isAssistantEnabled }">
+        <EventBudget :event-id="event.eventId" :budget="event.budget" :editable="event.status !== 'CANCELLED'"
+                     @event-budget-changed="setBudget" />
+        <AssistantPanel v-if="isAssistantEnabled" :event-id="event.eventId" :editable="event.status !== 'CANCELLED'"
+                        @event-budget-changed="setBudget" />
+      </div>
     </template>
 
     <ConfirmModal v-if="pendingAction" :title="actionTexts[pendingAction].title" :text="actionText" :is-busy="isBusy"
@@ -67,6 +71,8 @@
 
 <script>
 import AdminEventService from '@/api-services/AdminEventService'
+import AdminAssistantService from '@/api-services/AdminAssistantService'
+import AssistantPanel from '@/components/common/AssistantPanel.vue'
 import StatusPill from '@/components/common/StatusPill.vue'
 import EventBudget from '@/components/forms/EventBudget.vue'
 import EventFeesTable from '@/components/forms/EventFeesTable.vue'
@@ -81,7 +87,7 @@ const HTTP_CONFLICT = 409
 
 export default {
   name: 'AdminEventView',
-  components: { ConfirmModal, EventBudget, EventFeesTable, EventForm, EventParticipants, StatusPill },
+  components: { AssistantPanel, ConfirmModal, EventBudget, EventFeesTable, EventForm, EventParticipants, StatusPill },
   data() {
     return {
       event: null,
@@ -92,6 +98,8 @@ export default {
       successMessage: '',
       isConflict: false,
       isEditOpen: false,
+      // The AI assistant is shown only when the server has it switched on (B31)
+      isAssistantEnabled: false,
       tab: 'people',
       segments: [
         { id: 'people', label: 'Osalejad' },
@@ -211,6 +219,11 @@ export default {
   },
   beforeMount() {
     this.load()
+    AdminAssistantService.getStatus()
+      .then(response => this.isAssistantEnabled = response.data.enabled)
+      .catch(() => {
+        // Optional: without the status the page works, just without the assistant
+      })
   }
 }
 </script>
@@ -291,6 +304,17 @@ export default {
   gap: 12px;
 }
 
+.budget-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.budget-layout--with-assistant {
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+}
+
 .segments {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -313,6 +337,12 @@ export default {
 
 .segment--active {
   background: var(--color-primary);
+}
+
+@media (max-width: 1023px) {
+  .budget-layout--with-assistant {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (max-width: 767px) {

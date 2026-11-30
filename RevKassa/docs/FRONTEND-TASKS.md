@@ -383,7 +383,7 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 8 — AI abiline (valikuline)
 
-- [ ] **F26 · Abilise paneel** (M) — vajab B32
+- [x] **F26 · Abilise paneel** (M) — vajab B32
   Näidatakse ainult siis, kui `GET /api/admin/assistant/status` ütleb, et sees. Külgpaneel
   eelarve juures: kiirnupud (Eelarve mustand · Kui palju osta · Retsept N inimesele), vaba
   küsimus, vastuse tekst, soovitatud read igaüks nupuga "Lisa eelarvesse". Märkus, et saadetakse
@@ -392,9 +392,16 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   158 → "Tänased küsimused on otsas, proovi homme". Vastus ja ettepanekud näidatakse **ainult lihttekstina**
   (`{{ }}`, mitte kunagi `v-html`), sest need on mudeli väljund. Laadimise ja vea olekud; nupp
   keelatud küsimise ajal.
+  Tehtud: `components/common/AssistantPanel.vue` eelarve kõrval (laual paremal, telefonis all), ainult kui staatus
+  `enabled`. Kiirnupud saadavad trükitud teksti valikulise soovina kaasa. "Lisa eelarvesse" → rida `source: AI`
+  (eelarves märk "AI"). `v-html`-i pole kogu frontendis. Arenduses Gemini võtit pole: sisselülitatud olek ja vastused
+  testiti brauseris API vastuseid asendades (k.a 157, 158 ja HTML-i sisaldav vastus, mis näidati tekstina).
 
 ## Verstapost 9 — Väljalase
 
-- [ ] **F19 · Tootmise build** (S) — koos B20
+- [x] **F19 · Tootmise build** (S) — koos B20
   Build'i väljund ühendatud Gradle jar-iga; õige base path; kontrolli, et sügavlingid laevad
   jar-is uuesti (`/account`, `/admin/members`).
+  Tehtud (koos B20-ga): Vite `base` jääb `/` (rakendus juurtees). Läbi proovitud `java -jar`-iga: sisselogimine,
+  `/account`, `/admin/members`, `/admin/events/1` taaslaadimine, tundmatu route, failid ja vahemälu päised; kõik lehed
+  390px juures ilma külgkerimiseta. `.table-card` sai `position: relative` (ekraanilugeja peidetud sildid ei laienda lehte).

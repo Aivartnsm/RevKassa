@@ -47,3 +47,38 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// B20: the Vue app is built and packed into the jar (static/), so one jar serves both the UI and the API.
+// Only bootJar needs it: tests and bootRun stay fast and work without Node. Skip with ./gradlew bootJar -PskipFrontend.
+def frontendDir = file('../frontend')
+def npmCommand = System.getProperty('os.name').toLowerCase().contains('windows') ? 'npm.cmd' : 'npm'
+
+tasks.register('npmInstall', Exec) {
+	description = 'Installs the frontend packages from package-lock.json, only when node_modules is missing'
+	group = 'frontend'
+	workingDir = frontendDir
+	commandLine npmCommand, 'ci'
+	onlyIf { !new File(frontendDir, 'node_modules').exists() }
+}
+
+tasks.register('buildFrontend', Exec) {
+	description = 'Builds the Vue app into frontend/dist'
+	group = 'frontend'
+	dependsOn 'npmInstall'
+	workingDir = frontendDir
+	commandLine npmCommand, 'run', 'build'
+	inputs.dir(new File(frontendDir, 'src'))
+	inputs.dir(new File(frontendDir, 'public'))
+	inputs.files(new File(frontendDir, 'index.html'), new File(frontendDir, 'package.json'),
+		new File(frontendDir, 'package-lock.json'), new File(frontendDir, 'vite.config.js'))
+	outputs.dir(new File(frontendDir, 'dist'))
+}
+
+tasks.named('bootJar') {
+	if (!project.hasProperty('skipFrontend')) {
+		dependsOn 'buildFrontend'
+		from(new File(frontendDir, 'dist')) {
+			into 'BOOT-INF/classes/static'
+		}
+	}
+}

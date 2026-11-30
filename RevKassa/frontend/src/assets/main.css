@@ -271,8 +271,10 @@ button:disabled {
   border: 1px solid var(--color-accent);
 }
 
-/* Tables scroll sideways inside their card on narrow screens */
+/* Tables scroll sideways inside their card on narrow screens. position: relative keeps absolutely positioned
+   screen-reader labels inside the scrolling box, so they cannot widen the page. */
 .table-card {
+  position: relative;
   overflow-x: auto;
   background: var(--color-surface);
   border: 1px solid var(--color-line);

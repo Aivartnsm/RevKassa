@@ -54,6 +54,14 @@ cd frontend && npm run dev      # :5173, suunab /api ja /actuator pordile :8080
 cd frontend && npm run build    # kompileerimise kontroll
 ```
 
+## 4. Üks jar (nagu tootmises)
+```bash
+cd backend && JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew bootJar   # ehitab ka frontendi jar-i sisse
+REVKASSA_PIN_SECRET=dev-pin-secret java -jar build/libs/revkassa-0.0.1-SNAPSHOT.jar   # UI ja API pordil :8080
+```
+`-PskipFrontend` teeb jar-i ilma frontendita. Testid ja `bootRun` frontendi ei ehita. Kui WSL-is build kukub natiivse
+sidumise tõttu (Windowsis tehtud `npm install`), vt projekti märkmeid: Linuxi sidumised lisatakse `node_modules`-isse kõrvale.
+
 ## E-post arenduses
 Ilma `spring.mail.host`-ita kirjutab rakendus arve e-kirjad logisse (otsi `Mailer` logiridu).
 HTML-versioon salvestatakse faili `${java.io.tmpdir}/revkassa-mail/` (WSL-is `/tmp/revkassa-mail/`, Windowsis

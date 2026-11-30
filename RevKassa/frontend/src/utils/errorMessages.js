@@ -54,9 +54,9 @@ const MESSAGES_BY_ERROR_CODE = {
   153: 'Registreerimine on suletud.',
   154: 'Oled juba kirjas.',
   155: 'Registreerumiseks logi oma seadmes sisse e-posti ja parooliga.',
-  156: 'Ürituse abiline ei ole seadistatud.',
-  157: 'Ürituse abiline ei vastanud. Proovi hiljem uuesti.',
-  158: 'Tänane abilise küsimuste limiit on täis. Proovi homme uuesti.',
+  156: 'Abiline pole seadistatud.',
+  157: 'Abiline ei vastanud. Proovi hiljem uuesti.',
+  158: 'Tänased küsimused on otsas, proovi homme.',
   500: GENERIC_ERROR_MESSAGE
 }
 

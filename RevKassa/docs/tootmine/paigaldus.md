@@ -57,7 +57,8 @@ muudatusskripte tootmises ei käivitata.
 ## 5. Rakendus
 
 Arvutis (kaustas `backend/`): `./gradlew bootJar` → `build/libs/revkassa-0.0.1-SNAPSHOT.jar`.
-(Pärast B20-t sisaldab see jar ka frontendi.)
+See ehitab ka frontendi (`npm run build`, vajab Node'i; `npm ci`, kui `node_modules` puudub) ja paneb selle jar-i: üks jar
+serveerib nii UI-d kui API-t. Kontrolli enne kopeerimist: `unzip -l build/libs/*.jar | grep static/index.html`.
 
 ```bash
 scp backend/build/libs/revkassa-0.0.1-SNAPSHOT.jar server:/tmp/revkassa.jar
