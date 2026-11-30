@@ -276,13 +276,15 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 5 — Admini ülevaade
 
-- [ ] **F17 · Ülevaade** (S) — vajab B18
+- [x] **F17 · Ülevaade** (S) — vajab B18
   Neli näitajat (avatud võlad, kinnitamiseks, vähe laos, loe üle), mis viivad oma vaadetesse;
   nimekirjad "Kontrolli laoseisu" ja "Suurimad võlad"; kaart "Enim ostetud sel kuul" (top 5, viib
   müügiaruandesse). `status` LOW → "Vähe", NEGATIVE → "Vajab inventuuri"; `active = false` võlgnikul →
   märk "endine liige". Summad tulevad positiivsete sentidena (`owedCents`).
+  Tehtud: `AdminDashboardView`; read viivad toote, liikme ja ürituse detaili. Lisaks mockupi järgi kaart "Tulevad
+  üritused" (`upcomingEvents`, mustandil märk "Mustand"). Ainsuse/mitmuse jaoks `plural()` (`utils/format.js`).
 
-- [ ] **F18 · Müügiaruanne** (S) — vajab B19
+- [x] **F18 · Müügiaruanne** (S) — vajab B19
   Kuupäevade vahemik "Alates" / "Kuni" ja kiirvalikud: Täna, Eile, See kuu, Eelmine kuu, Aasta algusest,
   Kõik (vaikimisi "See kuu"); kiirvalik täidab kuupäevad, mida saab seejärel muuta. Tabel toote kaupa
   (müüdud tk, tulu), enim müüdud ees, all kokku. Ülevaate kaart "Enim ostetud sel kuul" viib siia.
@@ -290,6 +292,10 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   % = `marginCents / revenueCents`). Puuduv `costCents` → "—" ja vihje "Ostuhind määramata" (viib toote vormi);
   `unitsWithoutCost > 0` kokkuvõttes → "n tk ilma ostuhinnata, marginaalist välja jäetud". Müümata tooted
   (0 tk) all hallilt. "Kõik" saadab päringu ilma kuupäevadeta. Kood 142 → "Alguskuupäev on pärast lõppkuupäeva".
+  Tehtud: `AdminReportsView` + `utils/dateRanges.js` (kiirvalikud Tallinna aja järgi, testidega; aktiivne kiirvalik
+  tuletatakse kuupäevadest). "Kõik" korral näitab jalus serveri tegelikku vahemikku (esimene müük – täna). Kuunimed
+  `formatMonth` fikseeritud tabelist: Chromium kirjutab üksiku kuu lühivormina "oktoober". Marginaali % kokkureas
+  arvutatakse ainult ostuhinnaga toodete tulust. Kuupäevaväljade kuju sõltub brauseri keelest.
 
 ## Verstapost 6 — Tasud ja arved
 

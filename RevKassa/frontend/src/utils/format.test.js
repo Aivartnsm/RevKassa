@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centsToEuroInput, formatDate, formatEuro, formatIban, parseEuroInput, parseSignedEuroInput, parseWholeNumberInput } from './format'
+import { centsToEuroInput, formatDate, formatEuro, formatIban, formatMonth, plural, parseEuroInput, parseSignedEuroInput, parseWholeNumberInput } from './format'
 
 const NBSP = ' '
 const MINUS = '−'
@@ -134,5 +134,26 @@ describe('parseSignedEuroInput', () => {
     for (const text of ['', '-', '--5', '+5', 'abc']) {
       expect(parseSignedEuroInput(text)).toBeNull()
     }
+  })
+})
+
+describe('formatMonth', () => {
+  it('shortStyle_isTheShortMonthName', () => {
+    expect(formatMonth('2026-11')).toBe('nov')
+    expect(formatMonth('2026-01')).toBe('jaan')
+    expect(formatMonth('2026-10')).toBe('okt')
+    expect(formatMonth('2026-12')).toBe('dets')
+  })
+
+  it('longStyle_hasMonthAndYear', () => {
+    expect(formatMonth('2026-11', 'long')).toBe('november 2026')
+  })
+})
+
+describe('plural', () => {
+  it('oneIsSingular_otherCountsPlural', () => {
+    expect(plural(1, 'liige', 'liiget')).toBe('1 liige')
+    expect(plural(0, 'liige', 'liiget')).toBe('0 liiget')
+    expect(plural(3, 'liige', 'liiget')).toBe('3 liiget')
   })
 })

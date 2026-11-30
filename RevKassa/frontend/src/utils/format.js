@@ -76,6 +76,27 @@ export function formatIban(iban) {
   return iban.replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ')
 }
 
+// Month names are spelled out here: browsers differ in how they shorten a month shown without a day (Chromium
+// writes "oktoober" for the short form), and the report must read "okt 34 · nov 28" everywhere.
+const MONTHS_SHORT = ['jaan', 'veebr', 'märts', 'apr', 'mai', 'juuni', 'juuli', 'aug', 'sept', 'okt', 'nov', 'dets']
+const MONTHS_LONG = ['jaanuar', 'veebruar', 'märts', 'aprill', 'mai', 'juuni', 'juuli', 'august', 'september', 'oktoober',
+  'november', 'detsember']
+
+/**
+ * A month from the API ("2026-11", Java YearMonth): 'short' → "nov", 'long' → "november 2026".
+ */
+export function formatMonth(yearMonth, style = 'short') {
+  const [year, month] = yearMonth.split('-').map(Number)
+  return style === 'long' ? MONTHS_LONG[month - 1] + ' ' + year : MONTHS_SHORT[month - 1]
+}
+
+/**
+ * Estonian singular or plural by count: plural(1, 'liige', 'liiget') → "1 liige", plural(3, ...) → "3 liiget".
+ */
+export function plural(count, singular, pluralForm) {
+  return count + ' ' + (count === 1 ? singular : pluralForm)
+}
+
 /**
  * Formats a date from the API in Tallinn time.
  * value: "2026-10-16" (a calendar date) or an ISO date-time such as "2026-10-16T19:30:00+03:00".
