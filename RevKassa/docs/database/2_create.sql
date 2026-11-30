@@ -241,6 +241,14 @@ CREATE TABLE event_level_fee (
 );
 
 -- Table: event_participant
+-- Levels whose members must take part: they are added as participants when the event is published
+CREATE TABLE event_mandatory_level (
+    id       bigint GENERATED ALWAYS AS IDENTITY,
+    event_id bigint NOT NULL,
+    level_id bigint NOT NULL,
+    CONSTRAINT event_mandatory_level_pk PRIMARY KEY (id)
+);
+
 CREATE TABLE event_participant (
     id         bigint      GENERATED ALWAYS AS IDENTITY,
     event_id   bigint      NOT NULL,
@@ -372,6 +380,8 @@ ALTER TABLE event ADD CONSTRAINT fk_event_created_by FOREIGN KEY (created_by) RE
 ALTER TABLE event_level_fee ADD CONSTRAINT fk_event_level_fee_event_id FOREIGN KEY (event_id) REFERENCES event (id) ON DELETE CASCADE;
 ALTER TABLE event_level_fee ADD CONSTRAINT fk_event_level_fee_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
 
+ALTER TABLE event_mandatory_level ADD CONSTRAINT fk_event_mandatory_level_event_id FOREIGN KEY (event_id) REFERENCES event (id);
+ALTER TABLE event_mandatory_level ADD CONSTRAINT fk_event_mandatory_level_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
 ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_event_id FOREIGN KEY (event_id) REFERENCES event (id);
 ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_member_id FOREIGN KEY (member_id) REFERENCES member (id);
 ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
@@ -420,6 +430,7 @@ CREATE INDEX ix_password_token_member_id ON password_token (member_id);
 CREATE UNIQUE INDEX ux_membership_level_name ON membership_level (lower(name));
 CREATE INDEX ix_event_starts_at ON event (starts_at DESC);
 CREATE UNIQUE INDEX ux_event_level_fee_event_id_level_id_valid_from ON event_level_fee (event_id, level_id, valid_from) NULLS NOT DISTINCT;
+CREATE UNIQUE INDEX ux_event_mandatory_level_event_id_level_id ON event_mandatory_level (event_id, level_id);
 CREATE UNIQUE INDEX ux_event_participant_event_id_member_id ON event_participant (event_id, member_id);
 CREATE INDEX ix_event_participant_member_id ON event_participant (member_id);
 CREATE INDEX ix_event_budget_line_event_id_category ON event_budget_line (event_id, category);

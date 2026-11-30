@@ -317,6 +317,17 @@ Unikaalne `(event_id, level_id, valid_from)` (`NULLS NOT DISTINCT`). Hinnaperioo
 (`added_at` Tallinna kuupäev); kui tasemel sellel perioodil rida pole, on tasu 0. Salvestatakse ka 0 € read,
 et ainult 0 € summadega periood (nt "peopäeval tasuta") säiliks.
 
+### event_mandatory_level
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| event_id | bigint not null FK event | |
+| level_id | bigint not null FK membership_level | (event_id, level_id) unikaalne |
+
+Tasemed, kelle liikmetele on osalemine kohustuslik (nt Täisliige). Avaldamisel lisatakse nende tasemete aktiivsed
+liikmed osalejateks (tasu taseme järgi). Hiljem lisab admin puuduolevad nupuga; liiget, kelle admin eemaldas
+(vabandatud), uuesti ei lisata.
+
 ### event_participant
 | veerg | tüüp | märkused |
 |---|---|---|
@@ -370,6 +381,7 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 - `membership_level (lower(name))` unikaalne
 - `event (starts_at desc)`
 - `event_level_fee (event_id, level_id, valid_from)` unikaalne (`NULLS NOT DISTINCT`)
+- `event_mandatory_level (event_id, level_id)` unikaalne
 - `event_participant (event_id, member_id)` unikaalne; `event_participant (member_id)`
 - `event_budget_line (event_id, category)`
 

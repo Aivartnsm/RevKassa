@@ -17,6 +17,7 @@
           <StatusPill v-if="event.signedUp" label="Oled kirjas" tone="brand" />
           <StatusPill v-else-if="event.status === 'CLOSED'" label="Lõppenud" tone="neutral" />
         </div>
+        <p v-if="event.mandatory" class="mandatory-note">Osalemine on sinu tasemele kohustuslik{{ event.signedUp ? '.' : ' – admin lisab sind osalejaks.' }}</p>
         <p class="text-muted meta">{{ formatDate(event.startsAt) }}<template v-if="event.location"> · {{ event.location }}</template></p>
         <p v-if="event.description" class="description">{{ event.description }}</p>
 
@@ -186,6 +187,11 @@ h1 {
 
 .meta {
   font-size: 15px;
+}
+
+.mandatory-note {
+  font-weight: 600;
+  color: var(--color-gold);
 }
 
 .description {

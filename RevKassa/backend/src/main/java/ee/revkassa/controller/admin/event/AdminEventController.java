@@ -158,7 +158,8 @@ public class AdminEventController {
 
     @PostMapping("/{eventId}/publish")
     @Operation(summary = "Publish a draft event: members see it from now on",
-            description = "Sign-up stays closed until it is switched on with PUT. Raises the event's version. "
+            description = "Sign-up stays closed until it is switched on with PUT. Active members of the mandatory "
+                    + "levels are added as participants with their level's fee of today. Raises the event's version. "
                     + "Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Published, with the detail view"),
@@ -176,7 +177,7 @@ public class AdminEventController {
     })
     public EventDto publishEvent(@PathVariable Long eventId,
                                  @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return eventService.publishEvent(eventId, principal.memberId());
+        return eventParticipantService.publishEvent(eventId, principal.memberId());
     }
 
     @PostMapping("/{eventId}/unpublish")

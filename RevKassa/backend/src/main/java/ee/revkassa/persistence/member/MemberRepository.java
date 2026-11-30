@@ -46,6 +46,12 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("select m from Member m join fetch m.level where m.id in :ids")
     List<Member> findWithLevels(Collection<Long> ids);
 
+    // Active members of these levels who have no row on the event at all: someone the admin removed (excused) stays out
+    @Query("select m from Member m join fetch m.level where m.active = true and m.level.id in :levelIds "
+            + "and not exists (select p from EventParticipant p where p.event.id = :eventId and p.member.id = m.id) "
+            + "order by m.id")
+    List<Member> findMissingMandatory(Long eventId, Collection<Long> levelIds);
+
     // Row lock: one member's purchases run one after another (same request twice cannot both pass the check).
     // Lock order everywhere: member first, then products in id order
     @Lock(LockModeType.PESSIMISTIC_WRITE)

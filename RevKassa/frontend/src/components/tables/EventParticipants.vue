@@ -9,6 +9,10 @@
       <span><span class="text-muted">Tasudest laekub</span> <strong>{{ formatEuro(event.feeIncomeCents) }}</strong></span>
       <span><span class="text-muted">Võtmata</span> <strong>{{ event.unchargedCount }} · {{ formatEuro(event.unchargedCents) }}</strong></span>
     </div>
+    <div v-if="canAddMandatory" class="mandatory-notice">
+      <span>{{ plural(event.missingMandatoryCount, 'kohustuslik liige', 'kohustuslikku liiget') }} pole veel osalejate seas.</span>
+      <button type="button" class="btn btn-secondary" :disabled="isBusy" @click="addMandatory">Lisa puuduvad kohustuslikud</button>
+    </div>
     <button v-if="canCharge" type="button" class="btn btn-primary charge-button" :disabled="isBusy" @click="isChargeConfirmOpen = true">
       Võta tasud ({{ plural(event.unchargedCount, 'osaleja', 'osalejat') }}, {{ formatEuro(event.unchargedCents) }})
     </button>
@@ -126,6 +130,10 @@ export default {
     }
   },
   computed: {
+    // Members who joined a mandatory level later, or a level made mandatory after publishing
+    canAddMandatory() {
+      return this.event.editable && this.event.status === 'PUBLISHED' && this.event.missingMandatoryCount > 0
+    },
     canCharge() {
       return this.event.status === 'PUBLISHED' && this.event.unchargedCount > 0
     },
@@ -148,6 +156,19 @@ export default {
     }
   },
   methods: {
+    addMandatory() {
+      const count = this.event.missingMandatoryCount
+      this.isBusy = true
+      this.errorMessage = ''
+      this.successMessage = ''
+      AdminEventService.addMandatoryParticipants(this.event.eventId)
+        .then(response => {
+          this.successMessage = 'Lisatud: ' + plural(count, 'liige', 'liiget') + '.'
+          this.$emit('event-updated', response.data)
+        })
+        .catch(error => this.errorMessage = error.response ? getErrorMessage((error.response.data || {}).errorCode) : getErrorMessageFor(error))
+        .finally(() => this.isBusy = false)
+    },
     openAddPanel() {
       this.isAddOpen = true
       this.search = ''
@@ -232,6 +253,17 @@ export default {
 </script>
 
 <style scoped>
+.mandatory-notice {
+  padding: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-gold);
+}
+
 .participants {
   display: flex;
   flex-direction: column;

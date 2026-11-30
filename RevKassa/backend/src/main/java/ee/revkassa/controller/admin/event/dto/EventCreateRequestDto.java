@@ -7,6 +7,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 @Data
 public class EventCreateRequestDto implements Serializable {
@@ -24,4 +25,8 @@ public class EventCreateRequestDto implements Serializable {
 
     @Size(max = 2000)
     private String description;
+
+    // Levels whose members must take part (added as participants when the event is published); may be left out
+    @Size(max = 50)
+    private List<@NotNull Long> mandatoryLevelIds;
 }

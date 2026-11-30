@@ -12,6 +12,7 @@ import ee.revkassa.persistence.event.EventRepository;
 import ee.revkassa.persistence.event.EventStatusEnum;
 import ee.revkassa.persistence.eventlevelfee.EventLevelFee;
 import ee.revkassa.persistence.eventlevelfee.EventLevelFeeRepository;
+import ee.revkassa.persistence.eventmandatorylevel.EventMandatoryLevelRepository;
 import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.eventparticipant.EventParticipantRepository;
 import ee.revkassa.persistence.eventparticipant.ParticipantTotal;
@@ -26,8 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -50,6 +53,7 @@ public class MemberEventService {
     private final EventMapper eventMapper;
     private final EventParticipantRepository eventParticipantRepository;
     private final EventLevelFeeRepository eventLevelFeeRepository;
+    private final EventMandatoryLevelRepository eventMandatoryLevelRepository;
     private final MemberRepository memberRepository;
     private final EventParticipantService eventParticipantService;
     private final Clock clock;
@@ -106,17 +110,21 @@ public class MemberEventService {
                 .collect(Collectors.toMap(ParticipantTotal::eventId, ParticipantTotal::participantCount));
         Map<Long, List<EventLevelFee>> fees = eventLevelFeeRepository.findFeesOfEvents(eventIds).stream()
                 .collect(Collectors.groupingBy(fee -> fee.getEvent().getId()));
+        Set<Long> mandatoryEventIds = new HashSet<>(eventMandatoryLevelRepository
+                .findEventIdsMandatoryFor(eventIds, member.getLevel().getId()));
         LocalDate today = today();
         return events.stream()
                 .map(event -> toMemberEventDto(event, member, participations.get(event.getId()),
                         participantCounts.getOrDefault(event.getId(), 0L),
-                        EventFeeTable.of(fees.getOrDefault(event.getId(), List.of())), today))
+                        EventFeeTable.of(fees.getOrDefault(event.getId(), List.of())), today,
+                        mandatoryEventIds.contains(event.getId())))
                 .toList();
     }
 
     private MemberEventDto toMemberEventDto(Event event, Member member, EventParticipant participation,
-                                            long participantCount, EventFeeTable fees, LocalDate today) {
+                                            long participantCount, EventFeeTable fees, LocalDate today, boolean mandatory) {
         MemberEventDto dto = eventMapper.toMemberEventDto(event);
+        dto.setMandatory(mandatory);
         dto.setParticipantCount(participantCount);
         if (participation != null && participation.isActive()) {
             dto.setSignedUp(true);

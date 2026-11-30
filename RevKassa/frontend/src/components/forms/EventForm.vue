@@ -18,6 +18,20 @@
       <textarea v-model.trim="form.description" class="input-compact textarea" maxlength="2000" rows="3"
                 placeholder="valikuline – liikmed näevad seda"></textarea>
     </label>
+    <fieldset class="field field--full mandatory">
+      <legend>Osalemine kohustuslik</legend>
+      <p class="text-muted form-hint">
+        Nende tasemete aktiivsed liikmed lisatakse avaldamisel osalejateks (tasu nende taseme järgi). Vabandatud liikme
+        saad osalejate alt eemaldada.
+      </p>
+      <p v-if="levelsError" class="form-error">{{ levelsError }}</p>
+      <div class="level-options">
+        <label v-for="level in shownLevels" :key="level.levelId" class="level-option">
+          <input v-model="form.mandatoryLevelIds" type="checkbox" :value="level.levelId">
+          <span>{{ level.name }}<span v-if="!level.active" class="text-muted"> (peidetud)</span></span>
+        </label>
+      </div>
+    </fieldset>
     <p v-if="!event" class="text-muted form-hint">Üritus luuakse mustandina: liikmed näevad seda alles pärast avaldamist.</p>
     <p v-if="shownError" class="form-error form-hint" role="alert">{{ shownError }}</p>
     <div class="form-buttons">
@@ -28,7 +42,9 @@
 </template>
 
 <script>
+import AdminLevelService from '@/api-services/AdminLevelService'
 import { isoToTallinnLocal, tallinnLocalToIso } from '@/utils/dateRanges'
+import { getErrorMessageFor } from '@/utils/errorMessages'
 
 export default {
   name: 'EventForm',
@@ -47,7 +63,7 @@ export default {
       default: ''
     }
   },
-  // { name, startsAt (ISO with offset), location, description }
+  // { name, startsAt (ISO with offset), location, description, mandatoryLevelIds }
   emits: ['event-save', 'event-cancel'],
   data() {
     return {
@@ -55,13 +71,20 @@ export default {
         name: this.event ? this.event.name : '',
         startsAt: this.event ? isoToTallinnLocal(this.event.startsAt) : '',
         location: this.event ? this.event.location || '' : '',
-        description: this.event ? this.event.description || '' : ''
+        description: this.event ? this.event.description || '' : '',
+        mandatoryLevelIds: this.event ? [...this.event.mandatoryLevelIds] : []
       },
+      levels: [],
+      levelsError: '',
       validationMessage: '',
       invalidField: ''
     }
   },
   computed: {
+    // Hidden levels only when already chosen: their members may still be active
+    shownLevels() {
+      return this.levels.filter(level => level.active || this.form.mandatoryLevelIds.includes(level.levelId))
+    },
     shownError() {
       return this.validationMessage || this.errorMessage
     }
@@ -79,9 +102,15 @@ export default {
         name: this.form.name,
         startsAt: tallinnLocalToIso(this.form.startsAt),
         location: this.form.location === '' ? null : this.form.location,
-        description: this.form.description === '' ? null : this.form.description
+        description: this.form.description === '' ? null : this.form.description,
+        mandatoryLevelIds: this.form.mandatoryLevelIds
       })
     }
+  },
+  beforeMount() {
+    AdminLevelService.getLevels()
+      .then(response => this.levels = response.data)
+      .catch(error => this.levelsError = 'Tasemeid ei saanud laadida: ' + getErrorMessageFor(error))
   }
 }
 </script>
@@ -116,6 +145,40 @@ export default {
   padding: 10px 12px;
   font-family: inherit;
   resize: vertical;
+}
+
+.mandatory {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mandatory legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.level-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+
+.level-option {
+  min-height: var(--touch-min);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.level-option input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--color-primary);
 }
 
 .form-hint {

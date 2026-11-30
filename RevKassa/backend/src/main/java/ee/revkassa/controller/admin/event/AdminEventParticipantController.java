@@ -31,6 +31,26 @@ public class AdminEventParticipantController {
 
     private final EventParticipantService eventParticipantService;
 
+    @PostMapping("/mandatory")
+    @Operation(summary = "Add the missing members of the mandatory levels to a published event",
+            description = "Active members of the mandatory levels who have no row on the event: joined the level later, "
+                    + "or the level was made mandatory after publishing. A member the admin removed (excused) is not "
+                    + "added again. Fee as when adding by hand. Needs the X-XSRF-TOKEN header.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Added (maybe nobody), with the detail view"),
+            @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Not published (150), closed or cancelled (148), not an "
+                    + "admin password session or CSRF token missing (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such event (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public EventDto addMandatoryParticipants(@PathVariable Long eventId,
+                                             @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return eventParticipantService.addMandatoryParticipants(eventId, principal.memberId());
+    }
+
     @PostMapping
     @Operation(summary = "Add members to a draft or published event",
             description = "Each member joins with their current level and the fee of the price period holding today "

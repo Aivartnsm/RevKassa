@@ -7,6 +7,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 /**
  * The status is not changed here: closing and cancelling have their own endpoints.
@@ -29,6 +30,10 @@ public class EventUpdateRequestDto implements Serializable {
 
     @NotNull
     private Boolean signupOpen;
+
+    // null = unchanged. A published event gets no participants from a change here: the admin adds the missing ones
+    @Size(max = 50)
+    private List<@NotNull Long> mandatoryLevelIds;
 
     // The version the admin loaded; an older one means someone else saved in between (409)
     @NotNull

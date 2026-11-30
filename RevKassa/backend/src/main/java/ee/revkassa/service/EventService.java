@@ -25,6 +25,9 @@ import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.eventparticipant.EventParticipantMapper;
 import ee.revkassa.persistence.eventparticipant.EventParticipantRepository;
 import ee.revkassa.persistence.eventparticipant.ParticipantTotal;
+import ee.revkassa.persistence.eventmandatorylevel.EventMandatoryLevel;
+import ee.revkassa.persistence.eventmandatorylevel.EventMandatoryLevelRepository;
+import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.persistence.membershiplevel.MembershipLevelRepository;
@@ -70,6 +73,7 @@ public class EventService {
     private final EventBudgetLineRepository eventBudgetLineRepository;
     private final EventBudgetService eventBudgetService;
     private final MembershipLevelRepository membershipLevelRepository;
+    private final EventMandatoryLevelRepository eventMandatoryLevelRepository;
     private final MemberRepository memberRepository;
     private final Clock clock;
 
@@ -106,6 +110,7 @@ public class EventService {
         event.setCreatedAt(now);
         event.setUpdatedAt(now);
         eventRepository.save(event);
+        saveMandatoryLevels(event, request.getMandatoryLevelIds());
         log.info("Event created: eventId={}, adminId={}", event.getId(), adminId);
         return toEventDto(event);
     }
@@ -118,6 +123,10 @@ public class EventService {
         normalizeTexts(event);
         event.setUpdatedAt(now());
         eventRepository.flush();
+        if (request.getMandatoryLevelIds() != null) {
+            eventMandatoryLevelRepository.deleteEventLevels(eventId);
+            saveMandatoryLevels(event, request.getMandatoryLevelIds());
+        }
         log.info("Event updated: eventId={}, signupOpen={}, adminId={}", eventId, event.getSignupOpen(), adminId);
         return toEventDto(event);
     }
@@ -227,6 +236,9 @@ public class EventService {
         dto.setFeePeriods(feePeriodsOf(event));
         dto.setParticipants(eventParticipantMapper.toEventParticipantDtos(participants));
         dto.setBudget(eventBudgetService.budgetOf(event.getId(), dto.getFeeIncomeCents()));
+        List<Long> mandatoryLevelIds = eventMandatoryLevelRepository.findLevelIds(event.getId());
+        dto.setMandatoryLevelIds(mandatoryLevelIds);
+        dto.setMissingMandatoryCount(event.isEditable() ? findMissingMandatory(event.getId(), mandatoryLevelIds).size() : 0);
         return dto;
     }
 
@@ -314,6 +326,32 @@ public class EventService {
         if (signupOpen && event.getStatus() != EventStatusEnum.PUBLISHED) {
             throw new ForbiddenException(Error.EVENT_NOT_PUBLISHED);
         }
+    }
+
+    // Active members of the mandatory levels with no row on the event; nobody when no level is mandatory
+    List<Member> findMissingMandatory(Long eventId, List<Long> mandatoryLevelIds) {
+        return mandatoryLevelIds.isEmpty() ? List.of() : memberRepository.findMissingMandatory(eventId, mandatoryLevelIds);
+    }
+
+    List<Long> findMandatoryLevelIds(Long eventId) {
+        return eventMandatoryLevelRepository.findLevelIds(eventId);
+    }
+
+    private void saveMandatoryLevels(Event event, List<Long> levelIds) {
+        if (levelIds == null || levelIds.isEmpty()) {
+            return;
+        }
+        List<Long> distinctIds = levelIds.stream().distinct().toList();
+        List<MembershipLevel> levels = membershipLevelRepository.findAllById(distinctIds);
+        if (levels.size() != distinctIds.size()) {
+            throw new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND);
+        }
+        eventMandatoryLevelRepository.saveAll(levels.stream().map(level -> {
+            EventMandatoryLevel mandatory = new EventMandatoryLevel();
+            mandatory.setEvent(event);
+            mandatory.setLevel(level);
+            return mandatory;
+        }).toList());
     }
 
     void changeStatus(Event event, EventStatusEnum status) {

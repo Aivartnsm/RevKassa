@@ -14,6 +14,7 @@
           </div>
           <p class="text-muted">{{ formatDate(event.startsAt) }}<template v-if="event.location"> · {{ event.location }}</template></p>
           <p v-if="event.description" class="description">{{ event.description }}</p>
+          <p v-if="mandatoryLevelNames" class="mandatory-line">Kohustuslik: {{ mandatoryLevelNames }}</p>
         </div>
 
         <div v-if="event.editable" class="event-actions">
@@ -128,6 +129,7 @@ export default {
       switch (this.pendingAction) {
         case 'publish':
           return 'Liikmed näevad üritust rakenduses. Registreeruda saavad nad siis, kui avad registreerimise.'
+            + (this.mandatoryLevelNames ? ' Kohustuslike tasemete (' + this.mandatoryLevelNames + ') aktiivsed liikmed lisatakse kohe osalejateks.' : '')
         case 'unpublish':
           return 'Liikmed ei näe üritust enam. Seda saab teha ainult siis, kui osalejaid pole.'
         case 'close':
@@ -139,6 +141,14 @@ export default {
         default:
           return ''
       }
+    },
+    // "Täisliige, Noorliige" from the fee table, which lists every level
+    mandatoryLevelNames() {
+      const levels = this.event.feePeriods.length > 0 ? this.event.feePeriods[0].fees : []
+      return this.event.mandatoryLevelIds
+        .map(levelId => (levels.find(level => level.levelId === levelId) || {}).levelName)
+        .filter(name => name)
+        .join(', ')
     },
     readOnlyText() {
       return this.event.status === 'CANCELLED'
@@ -229,6 +239,11 @@ export default {
 </script>
 
 <style scoped>
+.mandatory-line {
+  font-weight: 600;
+  color: var(--color-gold);
+}
+
 .event-page {
   max-width: 1100px;
 }

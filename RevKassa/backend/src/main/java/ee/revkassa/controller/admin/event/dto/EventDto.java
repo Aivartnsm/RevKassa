@@ -23,6 +23,9 @@ public class EventDto implements Serializable {
     private OffsetDateTime updatedAt;
     // Send back with PUT and PUT fees; saving fees also raises it
     private Long version;
+    private List<Long> mandatoryLevelIds;
+    // Active members of the mandatory levels with no row on the event (a removed member is not missing)
+    private long missingMandatoryCount;
     // Active participants only
     private long participantCount;
     // The fees of the active participants, charged or not

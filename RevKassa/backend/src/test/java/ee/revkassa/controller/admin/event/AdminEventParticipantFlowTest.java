@@ -5,6 +5,7 @@ import ee.revkassa.persistence.accountentry.AccountEntry;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.eventparticipant.EventParticipant;
+import ee.revkassa.persistence.eventparticipant.EventParticipantStatusEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
@@ -43,6 +44,7 @@ import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -462,6 +464,133 @@ class AdminEventParticipantFlowTest {
 
     // A participant's rows sum to -fee when active and charged, else 0; a cancelled event has nobody active, a
     // closed one has everyone active charged; every member's balance is the sum of their rows
+    // ---- mandatory levels (B44) ----
+
+    @Test
+    void publish_addsActiveMembersOfMandatoryLevelsWithTheirFee() throws Exception {
+        Member first = member(full);
+        Member inactive = member(full);
+        entityManager.find(Member.class, inactive.getId()).setActive(false);
+        Member young = member(youth);
+        forget();
+        setMandatory(full);
+
+        perform(post("/api/admin/events/" + eventId + "/publish"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mandatoryLevelIds[0]").value(full.getId()))
+                .andExpect(jsonPath("$.participantCount").value(1))
+                .andExpect(jsonPath("$.missingMandatoryCount").value(0));
+
+        assertThat(participantRow(first).getFeeCents()).isEqualTo(1500);
+        assertThat(participantRow(first).getAddedBy().getId()).isEqualTo(admin.getId());
+        assertThat(participantRowOrNull(inactive)).isNull();
+        assertThat(participantRowOrNull(young)).isNull();
+        assertThat(balanceOf(first)).isZero();
+        assertInvariants();
+    }
+
+    @Test
+    void publish_withoutMandatoryLevels_addsNobody() throws Exception {
+        member(full);
+
+        perform(post("/api/admin/events/" + eventId + "/publish"))
+                .andExpect(jsonPath("$.participantCount").value(0))
+                .andExpect(jsonPath("$.mandatoryLevelIds").isEmpty());
+    }
+
+    @Test
+    void addMandatory_addsLaterMembers_butNotOnesTheAdminRemoved() throws Exception {
+        Member excused = member(full);
+        setMandatory(full);
+        publish();
+        removeParticipant(excused).andExpect(status().isOk());
+        Member joinedLater = member(full);
+
+        perform(get("/api/admin/events/" + eventId)).andExpect(jsonPath("$.missingMandatoryCount").value(1));
+        perform(post("/api/admin/events/" + eventId + "/participants/mandatory"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.participantCount").value(1))
+                .andExpect(jsonPath("$.missingMandatoryCount").value(0));
+
+        assertThat(participantRow(joinedLater).getStatus()).isEqualTo(EventParticipantStatusEnum.ACTIVE);
+        assertThat(participantRow(excused).getStatus()).isEqualTo(EventParticipantStatusEnum.REMOVED);
+    }
+
+    @Test
+    void levelMadeMandatoryAfterPublishing_isAddedByTheButtonWithTodaysFee() throws Exception {
+        publish();
+        Member later = member(full);
+        setMandatory(full);
+        clock.set(Instant.parse("2026-12-02T10:00:00Z"));
+
+        perform(get("/api/admin/events/" + eventId)).andExpect(jsonPath("$.missingMandatoryCount").value(1));
+        perform(post("/api/admin/events/" + eventId + "/participants/mandatory")).andExpect(status().isOk());
+
+        assertThat(participantRow(later).getFeeCents()).isEqualTo(2500);
+    }
+
+    @Test
+    void addMandatory_onDraft_returns403WithCode150() throws Exception {
+        perform(post("/api/admin/events/" + eventId + "/participants/mandatory"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value(150));
+    }
+
+    @Test
+    void createWithMandatoryLevels_isStored_unknownLevelReturns404() throws Exception {
+        perform(post("/api/admin/events").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Kohustuslik\",\"startsAt\":\"2026-12-12T19:00:00+02:00\",\"mandatoryLevelIds\":[" + full.getId() + "]}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mandatoryLevelIds[0]").value(full.getId()));
+        perform(post("/api/admin/events").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Vale\",\"startsAt\":\"2026-12-12T19:00:00+02:00\",\"mandatoryLevelIds\":[" + Long.MAX_VALUE + "]}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void updateWithoutMandatoryLevelIds_keepsThem_emptyListClearsThem() throws Exception {
+        setMandatory(full);
+        perform(put("/api/admin/events/" + eventId).contentType(MediaType.APPLICATION_JSON).content(updateBody(null)))
+                .andExpect(jsonPath("$.mandatoryLevelIds[0]").value(full.getId()));
+        perform(put("/api/admin/events/" + eventId).contentType(MediaType.APPLICATION_JSON).content(updateBody("[]")))
+                .andExpect(jsonPath("$.mandatoryLevelIds").isEmpty());
+    }
+
+    @Test
+    void memberSeesTheEventAsMandatoryForTheirLevel() throws Exception {
+        Member first = member(full);
+        Member young = member(youth);
+        setMandatory(full);
+        publish();
+
+        mockMvc.perform(get("/api/events").session(testSessions.passwordSession(first)))
+                .andExpect(jsonPath("$[?(@.eventId == " + eventId + ")].mandatory").value(true))
+                .andExpect(jsonPath("$[?(@.eventId == " + eventId + ")].signedUp").value(true));
+        mockMvc.perform(get("/api/events").session(testSessions.passwordSession(young)))
+                .andExpect(jsonPath("$[?(@.eventId == " + eventId + ")].mandatory").value(false));
+    }
+
+    private void setMandatory(MembershipLevel level) throws Exception {
+        perform(put("/api/admin/events/" + eventId).contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody("[" + level.getId() + "]")))
+                .andExpect(status().isOk());
+    }
+
+    // The event as it is, with mandatoryLevelIds as given (null = left out)
+    private String updateBody(String mandatoryLevelIds) {
+        Event event = entityManager.find(Event.class, eventId);
+        String mandatory = mandatoryLevelIds == null ? "" : ",\"mandatoryLevelIds\":" + mandatoryLevelIds;
+        return "{\"name\":\"" + event.getName() + "\",\"startsAt\":\"" + event.getStartsAt() + "\",\"signupOpen\":false,\"version\":"
+                + event.getVersion() + mandatory + "}";
+    }
+
+    private EventParticipant participantRowOrNull(Member member) {
+        return entityManager.createQuery("select p from EventParticipant p where p.event.id = :eventId and p.member.id = :memberId",
+                        EventParticipant.class)
+                .setParameter("eventId", eventId).setParameter("memberId", member.getId())
+                .getResultStream().findFirst().orElse(null);
+    }
+
     private void assertInvariants() {
         forget();
         List<EventParticipant> participants = entityManager.createQuery(

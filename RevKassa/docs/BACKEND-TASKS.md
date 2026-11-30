@@ -659,7 +659,7 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   tagastatakse kassast). Admin: `GET /api/admin/cash` (jääk + read lehtedena), `POST /api/admin/cash/movements`
   (väljavõtt panka, sissemakse, loenduse parandus; kohustuslik märkus). Müügiaruanne sisaldab ka sularahaoste.
 
-- [ ] **B44 · Kohustuslik osalemine taseme järgi** (M) — pärast B28, B29
+- [x] **B44 · Kohustuslik osalemine taseme järgi** (M) — pärast B28, B29
   Üritusel `mandatoryLevelIds` (tabel `event_mandatory_level`), muudetav loomisel ja `PUT`-iga. Avaldamisel
   lisatakse nende tasemete aktiivsed liikmed osalejateks (tasu nende taseme järgi, `selfSignup = false`);
   `POST /api/admin/events/{id}/participants/mandatory` lisab hiljem puuduolevad. Admin saab neid eemaldada.

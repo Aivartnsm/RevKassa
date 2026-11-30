@@ -22,6 +22,8 @@ public class MemberEventDto implements Serializable {
     // Active participants only
     private long participantCount;
     private boolean signedUp;
+    // The member's level must take part: the admin adds them when the event is published
+    private boolean mandatory;
     // The fee has gone to the balance
     private boolean charged;
     // Signed up: the fee copied when joining. Otherwise: the member's level's fee today

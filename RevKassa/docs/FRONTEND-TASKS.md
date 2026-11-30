@@ -426,7 +426,7 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   Tellimuses valik "Võta saldolt" / "Maksan sularahas". Admini leht "Kassa" (Maksete all): jääk, read,
   väljavõtt/sissemakse/parandus märkusega.
 
-- [ ] **F46 · Kohustuslikud tasemed üritusel** (S) — vajab B44
+- [x] **F46 · Kohustuslikud tasemed üritusel** (S) — vajab B44
   Ürituse vormis tasemete linnukesed "Osalemine kohustuslik"; detailis märge ja nupp "Lisa puuduvad kohustuslikud".
 
 - [ ] **F47 · 35€ klubi** (S) — vajab B45

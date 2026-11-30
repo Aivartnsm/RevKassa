@@ -58,6 +58,8 @@ public interface EventMapper {
     @Mapping(target = "feePeriods", ignore = true)
     @Mapping(target = "participants", ignore = true)
     @Mapping(target = "budget", ignore = true)
+    @Mapping(target = "mandatoryLevelIds", ignore = true)
+    @Mapping(target = "missingMandatoryCount", ignore = true)
     EventDto toEventDto(Event event);
 
     @Mapping(source = "id", target = "eventId")
@@ -92,5 +94,6 @@ public interface EventMapper {
     @Mapping(target = "charged", ignore = true)
     @Mapping(target = "feeCents", ignore = true)
     @Mapping(target = "nextFee", ignore = true)
+    @Mapping(target = "mandatory", ignore = true)
     MemberEventDto toMemberEventDto(Event event);
 }

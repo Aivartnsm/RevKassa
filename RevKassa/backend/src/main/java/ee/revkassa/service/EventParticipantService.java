@@ -82,6 +82,30 @@ public class EventParticipantService {
     }
 
     /**
+     * Publishing adds the active members of the mandatory levels as participants, with their level's fee of today.
+     */
+    @Transactional
+    public EventDto publishEvent(Long eventId, Long adminId) {
+        eventService.publishEvent(eventId, adminId);
+        int added = addMissingMandatory(eventService.getValidEventForUpdateBy(eventId), adminId);
+        log.info("Mandatory participants added on publishing: eventId={}, added={}, adminId={}", eventId, added, adminId);
+        return eventService.getEvent(eventId);
+    }
+
+    /**
+     * "Lisa puuduvad kohustuslikud": members who joined a mandatory level later, or levels made mandatory after
+     * publishing. A member the admin removed (excused) is not added again.
+     */
+    @Transactional
+    public EventDto addMandatoryParticipants(Long eventId, Long adminId) {
+        Event event = eventService.getValidEventForUpdateBy(eventId);
+        EventService.validatePublished(event);
+        int added = addMissingMandatory(event, adminId);
+        log.info("Mandatory participants added: eventId={}, added={}, adminId={}", eventId, added, adminId);
+        return eventService.getEvent(eventId);
+    }
+
+    /**
      * "Võta tasud": every active participant not charged yet. A fee of 0 writes no row but counts as charged.
      */
     @Transactional
@@ -156,6 +180,18 @@ public class EventParticipantService {
     }
 
     // ---- adding ----
+
+    private int addMissingMandatory(Event event, Long adminId) {
+        List<Member> missing = eventService.findMissingMandatory(event.getId(), eventService.findMandatoryLevelIds(event.getId()));
+        if (missing.isEmpty()) {
+            return 0;
+        }
+        OffsetDateTime now = now();
+        EventFeeTable fees = EventFeeTable.of(eventLevelFeeRepository.findEventFees(event.getId()));
+        Member admin = memberRepository.getReferenceById(adminId);
+        missing.forEach(member -> join(event, member, null, fees.feeOn(EventFeeTable.dayOf(now), member.getLevel().getId()), admin, now));
+        return missing.size();
+    }
 
     private Map<Long, Member> getValidMembersBy(List<Long> memberIds) {
         Map<Long, Member> members = memberRepository.findWithLevels(memberIds).stream()

@@ -23,6 +23,10 @@ export default {
   updateFees(eventId, fees) {
     return axios.put(BASE + '/' + eventId + '/fees', fees)
   },
+  // Active members of the mandatory levels who have no row on the event yet; answers with the detail
+  addMandatoryParticipants(eventId) {
+    return axios.post(BASE + '/' + eventId + '/participants/mandatory')
+  },
   // action: publish, unpublish, charge, close or cancel
   changeStatus(eventId, action) {
     return axios.post(BASE + '/' + eventId + '/' + action)
