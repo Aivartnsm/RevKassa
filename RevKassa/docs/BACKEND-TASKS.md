@@ -652,7 +652,7 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   (tabel `product_image`, nii et varukoopia sisaldab pilte). `GET /api/products/{id}/image` (sisselogitud liige)
   serveerib pildi `ETag`-i ja vahemäluga; toote DTO-des `imageVersion` (null = pilti pole), mida UI paneb URL-i.
 
-- [ ] **B43 · Sularahamakse ja kassa** (M) — pärast B11, B12
+- [x] **B43 · Sularahamakse ja kassa** (M) — pärast B11, B12
   Ostul `paymentMethod`: `BALANCE` (vaikimisi) või `CASH`. Sularahaostu korral liikme saldo ei muutu; summa
   läheb uude pearaamatusse `cash_movement` (ainult lisatav: `SALE`, `SALE_REVERSAL`, `WITHDRAWAL`, `DEPOSIT`,
   `CORRECTION`, märgiga summa). Kassa jääk = ridade summa. Tühistatud sularahaost → `SALE_REVERSAL` (raha

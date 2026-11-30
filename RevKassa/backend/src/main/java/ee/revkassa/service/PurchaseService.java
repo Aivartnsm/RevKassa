@@ -15,6 +15,7 @@ import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.product.ProductRepository;
+import ee.revkassa.persistence.purchase.PaymentMethodEnum;
 import ee.revkassa.persistence.purchase.Purchase;
 import ee.revkassa.persistence.purchase.PurchaseMapper;
 import ee.revkassa.persistence.purchase.PurchaseRepository;
@@ -66,6 +67,7 @@ public class PurchaseService {
     private final MemberRepository memberRepository;
     private final StockService stockService;
     private final AccountService accountService;
+    private final CashService cashService;
     private final Clock clock;
 
     /**
@@ -85,10 +87,12 @@ public class PurchaseService {
         Map<Long, Product> products = getAvailableProductsBy(quantities);
         long totalCents = calculateTotal(quantities, products);
         validateExpectedTotal(totalCents, request.getExpectedTotalCents());
-        Purchase purchase = purchaseRepository.save(createPurchase(member, totalCents, request.getRequestId()));
+        PaymentMethodEnum paymentMethod = request.getPaymentMethod() == null ? PaymentMethodEnum.BALANCE : request.getPaymentMethod();
+        Purchase purchase = purchaseRepository.save(createPurchase(member, totalCents, request.getRequestId(), paymentMethod));
         List<PurchaseLine> lines = saveLinesAndMoveStock(purchase, quantities, products, member);
-        long balanceCents = accountService.post(AccountPosting.purchase(member, totalCents, purchase));
-        log.info("Purchase recorded: purchaseId={}, memberId={}, lines={}", purchase.getId(), memberId, lines.size());
+        long balanceCents = chargeFor(purchase, member);
+        log.info("Purchase recorded: purchaseId={}, memberId={}, lines={}, paymentMethod={}",
+                purchase.getId(), memberId, lines.size(), paymentMethod);
         return new PurchaseResult(toPurchaseDto(purchase, lines, balanceCents), true);
     }
 
@@ -106,7 +110,7 @@ public class PurchaseService {
         List<PurchaseLine> lines = purchaseLineRepository.findAllByPurchaseId(purchaseId);
         moveStockBackInProductIdOrder(purchase, lines, actor);
         markReversed(purchase, actor);
-        long balanceCents = accountService.post(AccountPosting.purchaseReversal(owner, purchase, actor));
+        long balanceCents = refundFor(purchase, owner, actor);
         log.info("Purchase undone: purchaseId={}, memberId={}, reversedBy={}", purchaseId, owner.getId(), actor.getId());
         return toPurchaseDto(purchase, lines, balanceCents);
     }
@@ -226,13 +230,32 @@ public class PurchaseService {
         }
     }
 
-    private Purchase createPurchase(Member member, long totalCents, UUID requestId) {
+    // From the balance, or into the cash box (then the balance stays as it was)
+    private long chargeFor(Purchase purchase, Member member) {
+        if (purchase.getPaymentMethod() == PaymentMethodEnum.CASH) {
+            cashService.recordSale(purchase, member);
+            return memberRepository.findBalanceCents(member.getId());
+        }
+        return accountService.post(AccountPosting.purchase(member, purchase.getTotalCents(), purchase));
+    }
+
+    // Back where it came from: to the balance, or out of the cash box
+    private long refundFor(Purchase purchase, Member owner, Member actor) {
+        if (purchase.getPaymentMethod() == PaymentMethodEnum.CASH) {
+            cashService.recordSaleReversal(purchase, actor);
+            return memberRepository.findBalanceCents(owner.getId());
+        }
+        return accountService.post(AccountPosting.purchaseReversal(owner, purchase, actor));
+    }
+
+    private Purchase createPurchase(Member member, long totalCents, UUID requestId, PaymentMethodEnum paymentMethod) {
         Purchase purchase = new Purchase();
         purchase.setMember(member);
         purchase.setTotalCents(totalCents);
         purchase.setStatus(PurchaseStatusEnum.COMPLETED);
         purchase.setCreatedAt(OffsetDateTime.now(clock));
         purchase.setRequestId(requestId);
+        purchase.setPaymentMethod(paymentMethod);
         return purchase;
     }
 
@@ -284,6 +307,7 @@ public class PurchaseService {
         dto.setPurchaseId(purchase.getId());
         dto.setStatus(purchase.getStatus());
         dto.setTotalCents(purchase.getTotalCents());
+        dto.setPaymentMethod(purchase.getPaymentMethod());
         dto.setBalanceCents(balanceCents);
         dto.setCreatedAt(purchase.getCreatedAt());
         dto.setUndoableUntil(purchase.getCreatedAt().plus(UNDO_WINDOW));

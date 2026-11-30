@@ -73,6 +73,7 @@
             <div class="purchase-meta">
               <span class="text-muted">
                 {{ formatDate(purchase.createdAt) }} ·
+                <StatusPill v-if="purchase.paymentMethod === 'CASH'" label="Sularaha" tone="brand" />
                 <StatusPill v-if="purchase.status === 'REVERSED'" label="Tühistatud" tone="muted" />
                 <StatusPill v-else label="Tehtud" tone="neutral" />
                 <template v-if="purchase.reversedAt"> {{ formatDate(purchase.reversedAt) }} · {{ purchase.reversedByName }}</template>

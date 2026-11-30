@@ -1,5 +1,6 @@
 package ee.revkassa.controller.purchase.dto;
 
+import ee.revkassa.persistence.purchase.PaymentMethodEnum;
 import ee.revkassa.persistence.purchase.PurchaseStatusEnum;
 import lombok.Data;
 
@@ -16,6 +17,7 @@ public class PurchaseDto implements Serializable {
     private Long purchaseId;
     private PurchaseStatusEnum status;
     private Long totalCents;
+    private PaymentMethodEnum paymentMethod;
     private Long balanceCents;
     private OffsetDateTime createdAt;
     private OffsetDateTime undoableUntil;

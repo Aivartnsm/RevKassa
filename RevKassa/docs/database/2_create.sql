@@ -66,17 +66,19 @@ CREATE TABLE product_image (
 );
 
 CREATE TABLE purchase (
-    id          bigint      GENERATED ALWAYS AS IDENTITY,
-    member_id   bigint      NOT NULL,
-    total_cents bigint      NOT NULL,
-    status      text        NOT NULL,
-    created_at  timestamptz NOT NULL DEFAULT now(),
-    reversed_at timestamptz,
-    reversed_by bigint,
-    request_id  uuid,
+    id             bigint      GENERATED ALWAYS AS IDENTITY,
+    member_id      bigint      NOT NULL,
+    total_cents    bigint      NOT NULL,
+    status         text        NOT NULL,
+    created_at     timestamptz NOT NULL DEFAULT now(),
+    reversed_at    timestamptz,
+    reversed_by    bigint,
+    request_id     uuid,
+    payment_method text        NOT NULL DEFAULT 'BALANCE',
     CONSTRAINT purchase_pk PRIMARY KEY (id),
     CONSTRAINT ck_purchase_total_cents CHECK (total_cents > 0),
-    CONSTRAINT ck_purchase_status CHECK (status IN ('COMPLETED', 'REVERSED'))
+    CONSTRAINT ck_purchase_status CHECK (status IN ('COMPLETED', 'REVERSED')),
+    CONSTRAINT ck_purchase_payment_method CHECK (payment_method IN ('BALANCE', 'CASH'))
 );
 
 -- Table: purchase_line
@@ -296,6 +298,25 @@ CREATE TABLE account_entry (
 );
 
 -- Table: stock_movement (laopearaamat, ainult lisatav)
+-- The cash box ledger (append only). Balance of the box = sum(amount_cents). A cash sale leaves the member's
+-- balance alone and puts the money here instead.
+CREATE TABLE cash_movement (
+    id           bigint      GENERATED ALWAYS AS IDENTITY,
+    type         text        NOT NULL,
+    amount_cents bigint      NOT NULL,
+    purchase_id  bigint,
+    note         text,
+    created_by   bigint      NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT cash_movement_pk PRIMARY KEY (id),
+    CONSTRAINT ck_cash_movement_type CHECK (type IN ('SALE', 'SALE_REVERSAL', 'WITHDRAWAL', 'DEPOSIT', 'CORRECTION')),
+    CONSTRAINT ck_cash_movement_amount_sign CHECK (
+        (type IN ('SALE', 'DEPOSIT') AND amount_cents > 0)
+        OR (type IN ('SALE_REVERSAL', 'WITHDRAWAL') AND amount_cents < 0)
+        OR type = 'CORRECTION'),
+    CONSTRAINT ck_cash_movement_purchase CHECK ((type IN ('SALE', 'SALE_REVERSAL')) = (purchase_id IS NOT NULL))
+);
+
 CREATE TABLE stock_movement (
     id              bigint      GENERATED ALWAYS AS IDENTITY,
     product_id      bigint      NOT NULL,
@@ -367,6 +388,8 @@ ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_membership_charge_id F
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_event_participant_id FOREIGN KEY (event_participant_id) REFERENCES event_participant (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
+ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
+ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_created_by FOREIGN KEY (created_by) REFERENCES member (id);
@@ -382,6 +405,8 @@ CREATE UNIQUE INDEX ux_account_entry_payment_id ON account_entry (payment_id);
 -- liikmemaksul kõige rohkem üks MEMBERSHIP_FEE ja üks MEMBERSHIP_FEE_WAIVER rida
 CREATE UNIQUE INDEX ux_account_entry_membership_charge_id_type ON account_entry (membership_charge_id, type);
 CREATE INDEX ix_account_entry_member_id_created_at ON account_entry (member_id, created_at DESC);
+CREATE INDEX ix_cash_movement_created_at ON cash_movement (created_at DESC, id DESC);
+CREATE UNIQUE INDEX ux_cash_movement_purchase_id_type ON cash_movement (purchase_id, type) WHERE purchase_id IS NOT NULL;
 CREATE INDEX ix_stock_movement_product_id_created_at ON stock_movement (product_id, created_at DESC);
 CREATE UNIQUE INDEX ux_member_favourite_member_id_position ON member_favourite (member_id, position);
 CREATE UNIQUE INDEX ux_membership_fee_level_id_valid_from ON membership_fee (level_id, valid_from);

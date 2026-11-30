@@ -58,6 +58,7 @@ const MESSAGES_BY_ERROR_CODE = {
   157: 'Abiline ei vastanud. Proovi hiljem uuesti.',
   158: 'Tänased küsimused on otsas, proovi homme.',
   159: 'See fail ei sobi pildiks. Vali JPEG-, PNG- või WebP-pilt (kuni 5 MB).',
+  160: 'Kassas pole nii palju raha. Kui kastis on rohkem, loe kassa enne üle.',
   500: GENERIC_ERROR_MESSAGE
 }
 

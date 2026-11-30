@@ -33,11 +33,17 @@
 
     <div class="order-footer">
       <div class="total-row"><span>Kokku</span><span>{{ formatEuro(totalCents) }}</span></div>
+      <div class="pay-choice" role="radiogroup" aria-label="Kuidas maksad?">
+        <button v-for="option in paymentOptions" :key="option.value" type="button" role="radio" class="pay-option"
+                :class="{ 'pay-option--active': paymentMethod === option.value }" :aria-checked="paymentMethod === option.value"
+                :disabled="isSubmitting" @click="choosePaymentMethod(option.value)">{{ option.label }}</button>
+      </div>
       <div class="balance-row text-muted">
-        <span>Saldo pärast</span>
+        <span>{{ isCash ? 'Saldo jääb' : 'Saldo pärast' }}</span>
         <span :class="balanceAfterCents < 0 ? 'text-debt' : 'text-prepaid'">{{ formatEuro(balanceAfterCents) }}</span>
       </div>
-      <p v-if="variant === 'page' && lines.length > 0" class="text-muted guest-hint">
+      <p v-if="isCash && lines.length > 0" class="cash-hint">Pane {{ formatEuro(totalCents) }} sularahas kassasse.</p>
+      <p v-if="variant === 'page' && lines.length > 0 && !isCash" class="text-muted guest-hint">
         Ostad külalisele? Lisa see siia – see läheb sinu kontole.
       </p>
 
@@ -74,6 +80,8 @@ import { getErrorMessage } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
 import { getSession, saveSession } from '@/utils/session'
 
+const PAYMENT_BALANCE = 'BALANCE'
+const PAYMENT_CASH = 'CASH'
 const HTTP_CONFLICT = 409
 const PRODUCT_NOT_AVAILABLE = 126
 const PRICES_CHANGED = 127
@@ -112,7 +120,13 @@ export default {
       maxQuantity: MAX_QUANTITY,
       isSubmitting: false,
       isPriceChangeShown: false,
-      errorMessage: ''
+      errorMessage: '',
+      // BALANCE: from the member's balance; CASH: into the cash box, the balance stays
+      paymentMethod: PAYMENT_BALANCE,
+      paymentOptions: [
+        { value: PAYMENT_BALANCE, label: 'Saldolt' },
+        { value: PAYMENT_CASH, label: 'Sularahas' }
+      ]
     }
   },
   computed: {
@@ -125,14 +139,20 @@ export default {
     itemCountText() {
       return basketItemCount(this.lines) + ' tk'
     },
+    isCash() {
+      return this.paymentMethod === PAYMENT_CASH
+    },
     balanceAfterCents() {
-      return this.balanceCents - this.totalCents
+      return this.isCash ? this.balanceCents : this.balanceCents - this.totalCents
     },
     canConfirm() {
       return this.lines.length > 0 && !this.isSubmitting && !this.isReloading
     },
     confirmLabel() {
-      return this.lines.length === 0 ? 'Lisa enne midagi' : 'Võta ' + formatEuro(this.totalCents) + ' minu saldolt'
+      if (this.lines.length === 0) {
+        return 'Lisa enne midagi'
+      }
+      return this.isCash ? 'Maksan ' + formatEuro(this.totalCents) + ' sularahas' : 'Võta ' + formatEuro(this.totalCents) + ' minu saldolt'
     }
   },
   methods: {
@@ -149,6 +169,10 @@ export default {
       }
       this.$emit('event-basket-changed', basket)
     },
+    choosePaymentMethod(paymentMethod) {
+      this.paymentMethod = paymentMethod
+      this.errorMessage = ''
+    },
     changeQuantity(line, change) {
       this.errorMessage = ''
       this.$emit('event-basket-changed', setQuantity(line.product.id, line.quantity + change))
@@ -162,6 +186,7 @@ export default {
       PurchaseService.createPurchase({
         requestId: this.basket.requestId,
         expectedTotalCents: this.totalCents,
+        paymentMethod: this.paymentMethod,
         lines: this.lines.map(line => ({ productId: line.product.id, quantity: line.quantity }))
       })
         .then(response => this.completePurchase(response.data))
@@ -283,6 +308,38 @@ export default {
   text-align: center;
   font-size: 21px;
   font-weight: 700;
+}
+
+.pay-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.pay-option {
+  min-height: var(--touch-min);
+  border-radius: var(--radius-sm);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 16px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.pay-option--active {
+  background: var(--color-primary);
+  color: var(--color-text);
+}
+
+.cash-hint {
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-gold);
+  font-weight: 600;
 }
 
 .order-footer {

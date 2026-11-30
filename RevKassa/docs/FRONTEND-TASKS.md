@@ -422,7 +422,7 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 - [x] **F44 · Toote pilt** (M) — vajab B42
   Toote vormis pildi üleslaadimine ja eemaldamine (eelvaatega); ostuvaate ruudul pilt paremal küljel.
 
-- [ ] **F45 · Sularaha ja kassa** (M) — vajab B43
+- [x] **F45 · Sularaha ja kassa** (M) — vajab B43
   Tellimuses valik "Võta saldolt" / "Maksan sularahas". Admini leht "Kassa" (Maksete all): jääk, read,
   väljavõtt/sissemakse/parandus märkusega.
 

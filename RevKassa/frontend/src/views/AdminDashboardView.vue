@@ -95,6 +95,7 @@
                 </td>
                 <td>
                   {{ linesText(purchase) }}
+                  <StatusPill v-if="purchase.paymentMethod === 'CASH'" label="sularaha" tone="brand" />
                   <StatusPill v-if="purchase.status === 'REVERSED'" label="tühistatud" tone="muted" />
                 </td>
                 <td class="num nowrap">{{ formatEuro(purchase.totalCents) }}</td>

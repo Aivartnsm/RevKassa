@@ -61,6 +61,7 @@ public enum Error {
     ASSISTANT_FAILED("The event assistant did not answer. Try again later.", 157),
     ASSISTANT_DAILY_LIMIT("Your daily limit of event assistant questions is used up. Try again tomorrow.", 158),
     IMAGE_INVALID("The file is not a picture that can be used. Choose a JPEG, PNG or WebP picture up to 5 MB.", 159),
+    CASH_NOT_ENOUGH("There is not that much money in the cash box.", 160),
     UNEXPECTED_ERROR("Something went wrong, try again", 500);
 
     private final String message;

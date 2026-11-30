@@ -1,5 +1,6 @@
 package ee.revkassa.controller.purchase.dto;
 
+import ee.revkassa.persistence.purchase.PaymentMethodEnum;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -22,6 +23,9 @@ public class PurchaseCreateRequestDto implements Serializable {
     @NotNull
     @Positive
     private Long expectedTotalCents;
+
+    // BALANCE when left out; CASH: the member puts the money in the cash box and the balance does not change
+    private PaymentMethodEnum paymentMethod;
 
     @NotEmpty
     @Size(max = 50)

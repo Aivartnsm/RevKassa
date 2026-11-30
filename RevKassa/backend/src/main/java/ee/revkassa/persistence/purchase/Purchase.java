@@ -51,4 +51,11 @@ public class Purchase {
     @Column(name = "request_id")
     private UUID requestId;
 
+    // CASH: paid into the cash box, the member's balance does not change
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'BALANCE'")
+    @Column(name = "payment_method", nullable = false, length = Integer.MAX_VALUE)
+    private PaymentMethodEnum paymentMethod = PaymentMethodEnum.BALANCE;
+
 }

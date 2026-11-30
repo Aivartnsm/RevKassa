@@ -2,11 +2,13 @@
   <main v-if="purchase" class="done-page">
     <template v-if="isReversed">
       <h1>Ost tühistatud</h1>
-      <p class="done-total">{{ formatEuro(purchase.totalCents) }} tagastati sinu saldole</p>
+      <p v-if="isCash" class="done-total">Võta {{ formatEuro(purchase.totalCents) }} kassast tagasi</p>
+      <p v-else class="done-total">{{ formatEuro(purchase.totalCents) }} tagastati sinu saldole</p>
     </template>
     <template v-else>
       <h1>Terviseks, {{ firstName }}!</h1>
-      <p class="done-total">{{ formatEuro(purchase.totalCents) }} võeti sinu saldolt</p>
+      <p v-if="isCash" class="done-total">Pane {{ formatEuro(purchase.totalCents) }} sularahas kassasse</p>
+      <p v-else class="done-total">{{ formatEuro(purchase.totalCents) }} võeti sinu saldolt</p>
     </template>
     <p class="text-muted">{{ linesText }}</p>
     <p class="done-balance">
@@ -55,6 +57,10 @@ export default {
     },
     isReversed() {
       return this.purchase.status === REVERSED
+    },
+    // Purchases saved before cash existed have no paymentMethod: they were all from the balance
+    isCash() {
+      return this.purchase.paymentMethod === 'CASH'
     },
     linesText() {
       return purchaseLinesText(this.purchase.lines)

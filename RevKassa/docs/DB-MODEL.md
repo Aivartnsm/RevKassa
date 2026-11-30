@@ -135,6 +135,7 @@ Pilt on andmebaasis, et öine varukoopia sisaldaks ka pilte. Pildi eemaldamisel 
 | created_at | timestamptz not null | |
 | reversed_at | timestamptz | seatakse tagasivõtmisel |
 | reversed_by | bigint FK member | liige ise või admin |
+| payment_method | text not null default `BALANCE` | `BALANCE` (saldolt) \| `CASH` (sularahas kassasse: saldo ei muutu, raha läheb `cash_movement`-i) |
 | request_id | uuid | unikaalne; kliendi genereeritud ostu id — sama id uuesti (katkenud ühendus, topeltvajutus) tagastab juba salvestatud ostu, uut ei tehta |
 
 ### purchase_line
@@ -213,6 +214,19 @@ eelistus, mitte pearaamat.
 | note | text | |
 | created_by | bigint not null FK member | |
 | created_at | timestamptz not null | |
+
+### cash_movement (kassa pearaamat)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| type | text not null | `SALE` (+) \| `SALE_REVERSAL` (−) \| `WITHDRAWAL` (−, viidud panka) \| `DEPOSIT` (+, vahetusraha) \| `CORRECTION` (±, loenduse vahe) |
+| amount_cents | bigint not null | märgiga; märk sõltub tüübist (CHECK) |
+| purchase_id | bigint FK purchase | täpselt `SALE*` ridadel; (purchase_id, type) unikaalne |
+| note | text | adminile kohustuslik (`WITHDRAWAL`, `DEPOSIT`, `CORRECTION`) |
+| created_by | bigint not null FK member | ostja (`SALE`), tagasivõtja või admin |
+| created_at | timestamptz not null | |
+
+Ainult lisatav. Kassa jääk = `sum(amount_cents)`; vahemälu veergu pole.
 
 ### membership_fee
 | veerg | tüüp | märkused |
@@ -348,6 +362,7 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 - `payment (status, reported_at)` — admini "ootel" nimekiri; `payment (member_id, status, reported_at desc)` — liikme maksed
 - `account_entry (member_id, created_at desc)` — liikme ajalugu
 - `stock_movement (product_id, created_at desc)`
+- `cash_movement (created_at desc, id desc)`; `cash_movement (purchase_id, type)` unikaalne, kui `purchase_id` pole null
 - `member_favourite (member_id, position)` unikaalne
 - `membership_fee (level_id, valid_from)` unikaalne
 - `membership_charge (member_id, month)` unikaalne; `membership_charge (month)`
@@ -364,8 +379,9 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 ## Invariandid (kontrollitakse testides)
 - `member.balance_cents = sum(account_entry.amount_cents)` liikme kohta.
 - `product.stock_qty = sum(stock_movement.quantity_delta)` toote kohta.
-- `COMPLETED` ostul on üks `PURCHASE` rida summaga `-total_cents` ja üks `SALE` liikumine rea
-  kohta; `REVERSED` ostul on lisaks vastavad `*_REVERSAL` read.
+- `COMPLETED` ostul on üks `SALE` laoliikumine rea kohta ja: saldoostul (`BALANCE`) üks `PURCHASE` rida summaga
+  `-total_cents`, sularahaostul (`CASH`) üks `cash_movement` `SALE` rida summaga `+total_cents` ja **mitte ühtegi**
+  `account_entry` rida. `REVERSED` ostul on lisaks vastavad `*_REVERSAL` read.
 - Maksel on `account_entry` rida siis ja ainult siis, kui staatus on `CONFIRMED`.
 - `CHARGED` liikmemaksul on üks `MEMBERSHIP_FEE` rida summaga `-amount_cents`; `WAIVED`
   tasul on lisaks üks `MEMBERSHIP_FEE_WAIVER` rida summaga `+amount_cents`.

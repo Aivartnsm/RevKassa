@@ -3,6 +3,7 @@
     <div class="page-header">
       <h1>Kinnitamata maksed</h1>
       <div class="page-actions">
+        <router-link :to="{ name: 'admin-cash' }" class="btn btn-secondary">Kassa</router-link>
         <router-link :to="{ name: 'admin-organisation' }" class="btn btn-secondary">Ühingu andmed</router-link>
         <button type="button" class="btn btn-primary btn-header" @click="openPaymentForm">Sisesta makse</button>
       </div>

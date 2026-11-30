@@ -11,6 +11,7 @@ public interface PurchaseMapper {
     @Mapping(source = "createdAt", target = "createdAt")
     @Mapping(source = "status", target = "status")
     @Mapping(source = "totalCents", target = "totalCents")
+    @Mapping(source = "paymentMethod", target = "paymentMethod")
     @Mapping(target = "lines", ignore = true)
     @Mapping(source = "reversedAt", target = "reversedAt")
     @Mapping(source = "reversedBy.displayName", target = "reversedByName")

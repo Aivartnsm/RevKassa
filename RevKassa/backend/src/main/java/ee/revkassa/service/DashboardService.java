@@ -115,6 +115,7 @@ public class DashboardService {
         dto.setMemberName(purchase.getMember().getDisplayName());
         dto.setStatus(purchase.getStatus());
         dto.setTotalCents(purchase.getTotalCents());
+        dto.setPaymentMethod(purchase.getPaymentMethod());
         dto.setLines(purchaseLineMapper.toPurchaseLineDtos(lines));
         return dto;
     }
