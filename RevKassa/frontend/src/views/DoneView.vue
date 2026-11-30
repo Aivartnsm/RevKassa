@@ -30,6 +30,7 @@ import PurchaseService from '@/api-services/PurchaseService'
 import { getLastPurchase, saveLastPurchase, undoMillisLeft } from '@/utils/basket'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
+import { purchaseLinesText } from '@/utils/members'
 import { getSession, logout, saveSession } from '@/utils/session'
 
 const REVERSED = 'REVERSED'
@@ -56,7 +57,7 @@ export default {
       return this.purchase.status === REVERSED
     },
     linesText() {
-      return this.purchase.lines.map(line => line.quantity + ' × ' + line.name).join(', ')
+      return purchaseLinesText(this.purchase.lines)
     },
     canUndo() {
       return this.isUndoWindowOpen && !this.isReversed

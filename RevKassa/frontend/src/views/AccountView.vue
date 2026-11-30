@@ -10,6 +10,8 @@
 
       <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
 
+      <PaymentPanel @event-reported="addPendingPayment" />
+
       <ChangePinForm v-if="openForm === 'pin'" @event-changed="showChanged('PIN-kood muudetud. Järgmisel korral logi sisse uue koodiga.')"
                      @event-cancel="openForm = ''" />
       <button v-else type="button" class="btn btn-secondary" @click="openChangeForm('pin')">Muuda PIN-koodi</button>
@@ -34,6 +36,21 @@
         <p class="text-muted pending-note">Saldo uueneb, kui admin makse kinnitab.</p>
       </section>
 
+      <section v-if="rejectedPayments.length > 0" class="card rejected" aria-labelledby="rejected-title">
+        <h2 id="rejected-title">Tagasi lükatud</h2>
+        <div v-for="payment in rejectedPayments" :key="payment.paymentId" class="rejected-row">
+          <div class="pending-row">
+            <span>
+              <span class="pending-method">{{ methodLabel(payment.method) }}</span>
+              <span class="text-muted"> · {{ formatDate(payment.reportedAt, 'short') }}</span>
+            </span>
+            <span class="pending-amount">{{ formatEuro(payment.amountCents) }}</span>
+          </div>
+          <p class="text-muted rejected-note">{{ payment.decisionNote ? 'Põhjus: ' + payment.decisionNote : 'Admin ei lisanud põhjust.' }}</p>
+        </div>
+        <p class="text-muted pending-note">Kui maksid, aga makse lükati tagasi, võta adminiga ühendust.</p>
+      </section>
+
       <section class="history" aria-labelledby="history-title">
         <h2 id="history-title">Ajalugu</h2>
         <p v-if="isLoading && entries.length === 0" class="text-muted" role="status">Laen…</p>
@@ -56,6 +73,8 @@
 
 <script>
 import MeService from '@/api-services/MeService'
+import PaymentService from '@/api-services/PaymentService'
+import PaymentPanel from '@/components/common/PaymentPanel.vue'
 import ChangePasswordForm from '@/components/forms/ChangePasswordForm.vue'
 import ChangePinForm from '@/components/forms/ChangePinForm.vue'
 import { getErrorMessageFor } from '@/utils/errorMessages'
@@ -63,14 +82,17 @@ import { formatDate, formatEuro } from '@/utils/format'
 import { getSession, saveSession, SESSION_CHANGED_EVENT } from '@/utils/session'
 
 const PAYMENT_METHODS = { BANK_TRANSFER: 'Pangaülekanne', CARD: 'Kaart' }
+// Only the latest rejections are relevant to the member; older ones are in the admin's history
+const REJECTED_SHOWN = 3
 
 export default {
   name: 'AccountView',
-  components: { ChangePasswordForm, ChangePinForm },
+  components: { ChangePasswordForm, ChangePinForm, PaymentPanel },
   data() {
     return {
       balanceCents: 0,
       pendingPayments: [],
+      rejectedPayments: [],
       entries: [],
       page: 0,
       hasMore: false,
@@ -97,10 +119,12 @@ export default {
     load() {
       this.isLoading = true
       this.loadError = ''
-      Promise.all([MeService.getMe(), MeService.getPendingPayments(), MeService.getEntries(0)])
-        .then(([me, pending, entries]) => {
+      Promise.all([MeService.getMe(), PaymentService.getMyPayments('PENDING'), PaymentService.getMyPayments('REJECTED'),
+        MeService.getEntries(0)])
+        .then(([me, pending, rejected, entries]) => {
           saveSession(me.data)
           this.pendingPayments = pending.data
+          this.rejectedPayments = rejected.data.slice(0, REJECTED_SHOWN)
           this.setEntries(entries.data, false)
         })
         .catch(error => this.loadError = getErrorMessageFor(error))
@@ -116,6 +140,10 @@ export default {
     openChangeForm(form) {
       this.openForm = form
       this.successMessage = ''
+    },
+    addPendingPayment(payment, message) {
+      this.pendingPayments = [payment, ...this.pendingPayments]
+      this.successMessage = message
     },
     showChanged(message) {
       this.openForm = ''
@@ -233,6 +261,17 @@ h2 {
 }
 
 .pending-note {
+  font-size: 14px;
+}
+
+.rejected {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-color: var(--color-debt);
+}
+
+.rejected-note {
   font-size: 14px;
 }
 

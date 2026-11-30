@@ -36,6 +36,19 @@ export function parseEuroInput(text) {
 }
 
 /**
+ * Like parseEuroInput, but a leading minus is allowed (balance corrections): "-5,00" → -500, "−5" → -500, "5" → 500.
+ */
+export function parseSignedEuroInput(text) {
+  const trimmed = String(text).trim()
+  const isNegative = trimmed.startsWith('-') || trimmed.startsWith('−')
+  const cents = parseEuroInput(isNegative ? trimmed.slice(1) : trimmed)
+  if (cents === null) {
+    return null
+  }
+  return isNegative ? -cents : cents
+}
+
+/**
  * Reads a whole number typed into a quantity field: "12" → 12, " 3 " → 3. Returns null for "", "-1", "1,5", "abc".
  */
 export function parseWholeNumberInput(text) {

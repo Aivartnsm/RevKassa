@@ -241,18 +241,24 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   Tehtud: `components/forms/ChangePinForm.vue`. Vead `errorCode` järgi eesti keeles (projekti reegel, mitte
   ingliskeelne `message`): 143/144 koos `remainingAttempts`-iga, 145, 429 → lukustus. PIN-väljad tühjendatakse iga vea järel.
 
-- [ ] **F14 · Maksa või maksa ette** (S) — vajab B15
+- [x] **F14 · Maksa või maksa ette** (S) — vajab B15
   Pangaülekande andmed (`GET /api/payments/details`): saaja, IBAN ja selgitus kopeerimisnuppudega.
   Pärast ülekannet "Maksin": summa eurodes, valikuline viide → kinnitusteade, ilmub "Ootab kinnitust"
   alla. Tagasilükatud makse näitab admini põhjust. IBAN tuleb tühikuteta: näita neljaste gruppidena, kopeeri
   tühikuteta. Seadistamata andmed (404, kood 131) → "Makseandmed on veel seadistamata, küsi adminilt".
+  Tehtud: `components/common/PaymentPanel.vue` konto lehel (tahvlis vasakus veerus): saaja, IBAN, selgitus
+  kopeerimisnuppudega (`utils/clipboard.js`, http-l varuvariant), "Maksin" → teade ja uus rida "Ootab kinnitust" all.
+  Viimased 3 tagasilükatud makset admini põhjusega (`GET /api/me/payments?status=REJECTED`). Kaardimakset pole.
 
-- [ ] **F15 · Admin: maksed** (S) — vajab B16
+- [x] **F15 · Admin: maksed** (S) — vajab B16
   Ootel maksete nimekiri nuppudega Kinnita / Lükka tagasi (valikuline märkus); arvu märk admini menüüs.
   "Sisesta makse": liige, summa, selgitus → salvestub kohe kinnitatuna, saldo uueneb.
   403 kood 132 (teine admin jõudis ette) → "Makse on juba otsustatud", laadi nimekiri uuesti.
+  Tehtud: `AdminPaymentsView` ("Lükka tagasi" avab valikulise põhjuse välja, "Just otsustatud" nimekiri), "Sisesta
+  makse" paneel (aktiivsed liikmed valikus). Märk "Maksed" juures mõlemas admini menüüs: arv laetakse iga lehevahetuse
+  ja otsuse järel (`utils/events.js`), laual nurgas, et menüü ei laieneks. Link "Ühingu andmed" (F33).
 
-- [ ] **F16 · Admin: liikmed** (M) — vajab B17
+- [x] **F16 · Admin: liikmed** (M) — vajab B17
   Nimekiri saldo ja staatusega (+ "Parool määramata" märk); e-post (kohustuslik) ja tasust
   vabastuse väli; liikme lisamine ("Kutse saadetud aadressile …") ja PIN-i lähtestamine näitavad
   uut PIN-i dialoogis **üks kord**; "Saada kutse uuesti"; saldo parandus (summa + kohustuslik
@@ -262,6 +268,11 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   105 → "Keegi muutis liiget vahepeal, laadi uuesti". Pärast PIN-i lähtestamist laadi liige uuesti (`version` muutub).
   Saldo paranduse 0-summa viga tuleb väljal `amountCentsNotZero`. Ostu read tulevad struktuurina
   (`quantity`, `name`): näita "2 × Saku Originaal".
+  Tehtud: `AdminMembersView` (laual tabel: "Parool määramata" + "Saada link uuesti", liikmemaksu lüliti, "Uus PIN",
+  "Ava"; telefonis nimekiri) ja detailvaade `/admin/members/:id` (`AdminMemberView`: andmed `MemberForm`-iga, saldo
+  parandus, ostud "Laadi veel" ja "Tühista ost" kinnitusega, uus PIN, kutse). Laua mockupi paneelide asemel üks
+  detailvaade mõlemal laiusel (nagu tooted). PIN `components/modals/NewPinModal.vue`-s üks kord. Liikmetasemete paneel
+  on F22. Vead `utils/members.js` (`memberErrorFor`) kaudu.
 
 ## Verstapost 5 — Admini ülevaade
 

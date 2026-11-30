@@ -25,6 +25,7 @@ const routes = [
   { path: '/admin/payments', name: 'admin-payments', component: () => import('@/views/AdminPaymentsView.vue'), meta: { admin: true } },
   { path: '/admin/organisation', name: 'admin-organisation', component: () => import('@/views/AdminOrganisationView.vue'), meta: { admin: true } },
   { path: '/admin/members', name: 'admin-members', component: () => import('@/views/AdminMembersView.vue'), meta: { admin: true } },
+  { path: '/admin/members/:id(\\d+)', name: 'admin-member', component: () => import('@/views/AdminMemberView.vue'), meta: { admin: true } },
   { path: '/admin/fees', name: 'admin-fees', component: () => import('@/views/AdminFeesView.vue'), meta: { admin: true } },
   { path: '/admin/invoices', name: 'admin-invoices', component: () => import('@/views/AdminInvoicesView.vue'), meta: { admin: true } },
   { path: '/admin/events', name: 'admin-events', component: () => import('@/views/AdminEventsView.vue'), meta: { admin: true } },

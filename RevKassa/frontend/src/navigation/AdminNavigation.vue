@@ -10,6 +10,8 @@
       <router-link v-for="tab in desktopTabs" :key="tab.routeName" :to="{ name: tab.routeName }" class="admin-tab"
                    :class="{ 'admin-tab--active': isActive(tab) }" :aria-current="isActive(tab) ? 'page' : null">
         {{ tab.label }}
+        <span v-if="tab.routeName === 'admin-payments' && pendingCount > 0" class="tab-badge"
+              :aria-label="pendingCount + ' kinnitamata'">{{ pendingCount }}</span>
       </router-link>
     </nav>
 
@@ -25,12 +27,16 @@
     <router-link v-for="tab in phoneTabs" :key="tab.routeName" :to="{ name: tab.routeName }" class="admin-phone-tab"
                  :class="{ 'admin-phone-tab--active': isActive(tab) }" :aria-current="isActive(tab) ? 'page' : null">
       {{ tab.label }}
+      <span v-if="tab.routeName === 'admin-payments' && pendingCount > 0" class="tab-badge"
+            :aria-label="pendingCount + ' kinnitamata'">{{ pendingCount }}</span>
     </router-link>
   </nav>
 </template>
 
 <script>
+import AdminPaymentService from '@/api-services/AdminPaymentService'
 import BrandMark from '@/components/common/BrandMark.vue'
+import { PAYMENTS_CHANGED_EVENT } from '@/utils/events'
 import { logout } from '@/utils/session'
 
 export default {
@@ -39,13 +45,15 @@ export default {
   data() {
     return {
       isLoggingOut: false,
+      // Pending member payments, as a badge on "Maksed"
+      pendingCount: 0,
       desktopTabs: [
         { label: 'Ülevaade', routeName: 'admin-dashboard', activeOn: ['admin-dashboard'] },
         { label: 'Tooted', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product'] },
         { label: 'Tarne', routeName: 'admin-delivery', activeOn: ['admin-delivery'] },
         { label: 'Inventuur', routeName: 'admin-stocktake', activeOn: ['admin-stocktake'] },
         { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
-        { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members'] },
+        { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members', 'admin-member'] },
         { label: 'Liikmemaks', routeName: 'admin-fees', activeOn: ['admin-fees'] },
         { label: 'Arved', routeName: 'admin-invoices', activeOn: ['admin-invoices'] },
         { label: 'Üritused', routeName: 'admin-events', activeOn: ['admin-events', 'admin-event'] },
@@ -56,13 +64,26 @@ export default {
         { label: 'Ülevaade', routeName: 'admin-dashboard', activeOn: ['admin-dashboard', 'admin-reports', 'admin-devices'] },
         { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
         { label: 'Ladu', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product', 'admin-delivery', 'admin-stocktake'] },
-        { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members'] },
+        { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members', 'admin-member'] },
         { label: 'Tasud', routeName: 'admin-fees', activeOn: ['admin-fees', 'admin-invoices'] },
         { label: 'Üritused', routeName: 'admin-events', activeOn: ['admin-events', 'admin-event'] }
       ]
     }
   },
+  watch: {
+    // Counted again on every admin page change, so the badge is never far behind
+    $route() {
+      this.loadPendingCount()
+    }
+  },
   methods: {
+    loadPendingCount() {
+      AdminPaymentService.getPayments('PENDING')
+        .then(response => this.pendingCount = response.data.length)
+        .catch(() => {
+          // Only a badge: a failure here must not disturb the page
+        })
+    },
     isActive(tab) {
       return tab.activeOn.includes(this.$route.name)
     },
@@ -70,11 +91,45 @@ export default {
       this.isLoggingOut = true
       logout().finally(() => this.isLoggingOut = false)
     }
+  },
+  beforeMount() {
+    this.loadPendingCount()
+    window.addEventListener(PAYMENTS_CHANGED_EVENT, this.loadPendingCount)
+  },
+  beforeUnmount() {
+    window.removeEventListener(PAYMENTS_CHANGED_EVENT, this.loadPendingCount)
   }
 }
 </script>
 
 <style scoped>
+/* "Maksed" count of pending payments. On the desktop menu it sits on the tab's corner, so the menu does not get wider. */
+.admin-tab {
+  position: relative;
+}
+
+.admin-tab .tab-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  margin-left: 0;
+}
+
+.tab-badge {
+  min-width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-gold);
+  color: #1A1408;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 /* Desktop first: one header row with the brand, the full menu (wraps onto more rows when narrow) and "Logi välja" */
 .admin-header {
   position: sticky;

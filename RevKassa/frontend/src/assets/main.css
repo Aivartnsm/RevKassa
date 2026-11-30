@@ -160,6 +160,12 @@ button:disabled {
   background: var(--color-surface-raised);
 }
 
+.btn-danger {
+  background: var(--color-debt);
+  color: #2A1208;
+  font-weight: 700;
+}
+
 .btn-link {
   background: transparent;
   border: 0;

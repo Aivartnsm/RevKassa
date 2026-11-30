@@ -246,12 +246,6 @@ export default {
   padding: 0 14px;
 }
 
-.btn-danger {
-  background: var(--color-debt);
-  color: #2A1208;
-  font-weight: 700;
-}
-
 .revoked-note {
   font-size: 14px;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centsToEuroInput, formatDate, formatEuro, formatIban, parseEuroInput, parseWholeNumberInput } from './format'
+import { centsToEuroInput, formatDate, formatEuro, formatIban, parseEuroInput, parseSignedEuroInput, parseWholeNumberInput } from './format'
 
 const NBSP = ' '
 const MINUS = '−'
@@ -117,5 +117,22 @@ describe('formatIban', () => {
 
   it('missingIban_isEmpty', () => {
     expect(formatIban(null)).toBe('')
+  })
+})
+
+describe('parseSignedEuroInput', () => {
+  it('minusOrMinusSign_makesItNegative', () => {
+    expect(parseSignedEuroInput('-5,00')).toBe(-500)
+    expect(parseSignedEuroInput('−2,5')).toBe(-250)
+  })
+
+  it('withoutSign_isPositive', () => {
+    expect(parseSignedEuroInput('5')).toBe(500)
+  })
+
+  it('invalid_isNull', () => {
+    for (const text of ['', '-', '--5', '+5', 'abc']) {
+      expect(parseSignedEuroInput(text)).toBeNull()
+    }
   })
 })
