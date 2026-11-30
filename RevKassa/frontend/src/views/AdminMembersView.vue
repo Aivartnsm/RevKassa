@@ -2,7 +2,10 @@
   <main class="admin-page">
     <div class="page-header">
       <h1>Liikmed</h1>
-      <button type="button" class="btn btn-primary btn-header" @click="openCreateForm">Lisa liige</button>
+      <div class="page-actions">
+        <button type="button" class="btn btn-secondary" @click="isLevelsOpen = !isLevelsOpen">Liikmetasemed</button>
+        <button type="button" class="btn btn-primary btn-header" @click="openCreateForm">Lisa liige</button>
+      </div>
     </div>
 
     <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
@@ -11,6 +14,8 @@
       <button type="button" class="btn btn-secondary" @click="load">Laadi uuesti</button>
     </div>
     <p v-else-if="pageError" class="alert-danger" role="alert">{{ pageError }}</p>
+
+    <LevelsPanel v-if="isLevelsOpen" :levels="levels" @event-changed="load" @event-close="isLevelsOpen = false" />
 
     <section v-if="isFormOpen" class="panel" aria-label="Lisa liige">
       <h2 class="panel-title">Lisa liige</h2>
@@ -97,6 +102,7 @@
 import AdminLevelService from '@/api-services/AdminLevelService'
 import AdminMemberService from '@/api-services/AdminMemberService'
 import StatusPill from '@/components/common/StatusPill.vue'
+import LevelsPanel from '@/components/forms/LevelsPanel.vue'
 import MemberForm from '@/components/forms/MemberForm.vue'
 import NewPinModal from '@/components/modals/NewPinModal.vue'
 import { getErrorMessageFor } from '@/utils/errorMessages'
@@ -105,7 +111,7 @@ import { memberErrorFor, ROLE_LABELS, toMemberUpdateRequest } from '@/utils/memb
 
 export default {
   name: 'AdminMembersView',
-  components: { MemberForm, NewPinModal, StatusPill },
+  components: { LevelsPanel, MemberForm, NewPinModal, StatusPill },
   data() {
     return {
       members: [],
@@ -115,6 +121,7 @@ export default {
       isConflict: false,
       successMessage: '',
       isFormOpen: false,
+      isLevelsOpen: false,
       isSaving: false,
       formError: { message: '', field: '' },
       // The member whose quick action is running

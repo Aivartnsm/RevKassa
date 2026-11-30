@@ -325,32 +325,44 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 7 — Üritused
 
-- [ ] **F22 · Liikmetasemed** (S) — vajab B27
+- [x] **F22 · Liikmetasemed** (S) — vajab B27
   Liikmete vaates paneel "Liikmetasemed" (ümbernimetamine, järjestamine, lisamine,
   mahavõtmine; liikmete arv taseme kohta); taseme valik liikme lisamisel/muutmisel ja veerg "Tase".
   "Kustuta" ainult siis, kui `deletable`. Taseme valikus ainult aktiivsed tasemed + liikme praegune.
   Koodid: 135 → "Selle nimega tase on juba olemas"; 136 → "Tase on kasutusel, võta see kasutusest maha";
   137 → "Vähemalt üks tase peab jääma aktiivseks"; 138 → "See tase on kasutusest maha võetud".
+  Tehtud: `components/forms/LevelsPanel.vue` liikmete lehel (nupp "Liikmetasemed"): nimi muutub Enteri või välja
+  lahkumisega, ↑/↓ kirjutab järjekorra 1, 2, 3 … uuesti, Kasutusel/Peidetud, "Kustuta" ainult `deletable` korral.
+  Veakoodide 135–138 ja 153–155 tekstid on `utils/errorMessages.js`-is taski sõnastuses.
 
-- [ ] **F23 · Ürituste nimekiri ja redaktor** (M) — vajab B28
+- [x] **F23 · Ürituste nimekiri ja redaktor** (M) — vajab B28
   Menüüpunkt "Üritused": kaardid (nimi, kuupäev, staatus Mustand/Avaldatud/Suletud/Tühistatud, osalejad,
   tasudest laekuv, eelarve tulemus), vorm "Uus üritus" (nimi, kuupäev ja kellaaeg, koht, kirjeldus; luuakse
   mustandina). Detaili päises Avalda / Võta tagasi mustandiks / Sulge / Tühista (kinnitusdialoog; sulgemine ütleb, et
   järelejäänud tasud võetakse, tühistamine, et võetud tasud tagastatakse).
+  Tehtud: `AdminEventsView` (kaardid, "Uus üritus" → detail), `AdminEventView` (päis, olekunupud kinnitusaknaga,
+  registreerimise lüliti, "Muuda andmeid"), `components/forms/EventForm.vue`. Kuupäev+kellaaeg on klubi aeg:
+  `tallinnLocalToIso` / `isoToTallinnLocal` (`utils/dateRanges.js`, talvel +02:00, suvel +03:00, testidega).
+  "Võta tagasi mustandiks" on osalejatega keelatud. Detailis segmendid Osalejad · Tasud · Eelarve mõlemal laiusel.
 
-- [ ] **F24 · Tasud ja osalejad** (M) — vajab B29
+- [x] **F24 · Tasud ja osalejad** (M) — vajab B29
   Tasude tabel: read tasemed, veerud hinnaperioodid ("Algusest", "Alates 01.12", lisa/eemalda periood; € väljad,
   salvesta; hoiatus, et juba liitunud jäävad oma tasuga). Lüliti "Registreerimine avatud" (ainult avaldatud
   üritusel). Osalejate nimekiri (nimi, tase, tasu, "ise" / "lisas admin", võetud / võtmata, Muuda tasu,
   Eemalda) ja "Lisa osalejaid": otsitav liikmete nimekiri linnukestega, mis näitab iga liikme tasu enne
   lisamist. Nupp "Võta tasud (N osalejat, X €)". Kokkuvõtted: arv, tasudest laekuv, võtmata.
+  Tehtud: `components/forms/EventFeesTable.vue` (perioodi lisamine/eemaldamine, tühi = tasuta, 409 → laadi uuesti),
+  `components/tables/EventParticipants.vue` (otsing, tasu tänase hinnaperioodi järgi `utils/eventFees.js`, Muuda tasu
+  koos märkusega võetud tasul, Eemalda ja Võta tasud kinnitusaknaga).
 
-- [ ] **F25 · Ürituse eelarve** (M) — vajab B30
+- [x] **F25 · Ürituse eelarve** (M) — vajab B30
   Read kategooriate kaupa (Joogid, Snäkid, Toit, Meelelahutus, Ruum, Kaunistus, Muu)
   planeeritud/tegeliku summa väljadega; lisa rida; kokkuvõte: kulud planeeritud/tegelik,
   tasudest laekuv, tulemus (punane, kui negatiivne). "AI" märk vastu võetud ettepanekutel.
+  Tehtud: `components/forms/EventBudget.vue`: summad salvestuvad välja lahkumisel, tühi tegelik = ostmata; lisaks
+  tegelik tulemus ja "N real tegelik summa sisestamata". Tühistatud üritusel ainult vaatamiseks.
 
-- [ ] **F27 · Liige: üritused** (M) — vajab B33
+- [x] **F27 · Liige: üritused** (M) — vajab B33
   Liikme tab "Üritused" (telefoni tabiriba Osta · Üritused · Konto · Logi välja; tahvlil päises):
   avaldatud eelseisvad üritused kuupäeva, koha, kirjelduse ja oma tasuga (ning "alates 01.12 25 €", kui hind
   tõuseb); "Registreeru" (kui registreerimine on avatud) → kinnitusleht "Tasu X lisatakse sinu saldole, kui
@@ -358,12 +370,16 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   adminiga" (tühistamise nuppu pole). PIN-sessioonis (baaritahvel) "Registreeru" asemel vihje "Registreerumiseks
   logi oma seadmes sisse e-posti ja parooliga" (backend vastaks 155). Vead: 153 → "Registreerimine on suletud",
   154 → "Oled juba kirjas", 155 → sama vihje.
+  Tehtud: `EventsView`: tasu ("Sinu tasu täna" / registreerunul "Sinu tasu"), hinnatõus `nextFee` järgi, kinnitus
+  kaardil, PIN-sessioonis vihje nupu asemel. 153/154 järel laaditakse nimekiri uuesti.
 
-- [ ] **F28 · Üritused telefonis (admin)** (S) — koos F23–F25
+- [x] **F28 · Üritused telefonis (admin)** (S) — koos F23–F25
   Admini ürituste vaated töötavad 390px juures: nimekiri → detail segmentidega Osalejad ·
   Tasud · Eelarve, registreerimise lüliti, osalejate lisamine/eemaldamine, eelarveread
   tegelike summadega, abilise kiirnupud. Admini mobiilne tabiriba: Ülevaade · Maksed · Ladu ·
   Liikmed · Tasud · Üritused.
+  Tehtud: samad vaated 390px juures (segmendid, kaardid, tabelid kerivad oma kasti sees). Abilise kiirnupud tulevad
+  F26-ga (verstapost 8).
 
 ## Verstapost 8 — AI abiline (valikuline)
 

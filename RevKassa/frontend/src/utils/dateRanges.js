@@ -68,3 +68,48 @@ export function addMonths(yearMonth, months) {
   const index = year * 12 + (month - 1) + months
   return Math.floor(index / 12) + '-' + String(index % 12 + 1).padStart(2, '0')
 }
+
+// Today in club time as "YYYY-MM-DD"
+export function todayInTallinn(now = new Date()) {
+  return tallinnDay(now)
+}
+
+// A date-time field ("2026-12-12T19:00", club time) → ISO with the Tallinn offset of that moment
+// ("2026-12-12T19:00:00+02:00"; in summer +03:00)
+export function tallinnLocalToIso(local) {
+  const [day, time] = local.split('T')
+  const [year, month, date] = day.split('-').map(Number)
+  const [hours, minutes] = time.split(':').map(Number)
+  const asIfUtc = Date.UTC(year, month - 1, date, hours, minutes)
+  // The offset at the guessed moment, then once more at the corrected one (matters only around the DST switch)
+  let offsetMinutes = tallinnOffsetMinutes(asIfUtc)
+  offsetMinutes = tallinnOffsetMinutes(asIfUtc - offsetMinutes * 60000)
+  const sign = offsetMinutes >= 0 ? '+' : '-'
+  const absolute = Math.abs(offsetMinutes)
+  return day + 'T' + time.slice(0, 5) + ':00' + sign + String(Math.floor(absolute / 60)).padStart(2, '0') + ':'
+    + String(absolute % 60).padStart(2, '0')
+}
+
+// ISO from the API → a date-time field value in club time
+export function isoToTallinnLocal(iso) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+  }).formatToParts(new Date(iso)).map(part => [part.type, part.value]))
+  return parts.year + '-' + parts.month + '-' + parts.day + 'T' + parts.hour + ':' + parts.minute
+}
+
+function tallinnOffsetMinutes(epochMillis) {
+  const name = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, timeZoneName: 'longOffset' })
+    .formatToParts(new Date(epochMillis)).find(part => part.type === 'timeZoneName').value
+  const match = /GMT([+-])(\d{2}):(\d{2})/.exec(name)
+  if (!match) {
+    return 0
+  }
+  const minutes = Number(match[2]) * 60 + Number(match[3])
+  return match[1] === '-' ? -minutes : minutes
+}
+
+// "2026-12-01" + 7 → "2026-12-08"
+export function addDaysToDay(day, days) {
+  return addDays(day, days)
+}

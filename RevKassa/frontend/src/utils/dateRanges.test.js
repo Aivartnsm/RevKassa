@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addMonths, currentMonth, matchingPreset, presetRange } from './dateRanges'
+import { addMonths, currentMonth, isoToTallinnLocal, matchingPreset, presetRange, tallinnLocalToIso, todayInTallinn } from './dateRanges'
 
 // 30.11.2026 10:00 in Tallinn
 const now = new Date('2026-11-30T08:00:00Z')
@@ -68,5 +68,32 @@ describe('addMonths', () => {
   it('backAcrossTheYear', () => {
     expect(addMonths('2026-01', -1)).toBe('2025-12')
     expect(addMonths('2026-03', -14)).toBe('2025-01')
+  })
+})
+
+describe('todayInTallinn', () => {
+  it('isTheTallinnDay', () => {
+    expect(todayInTallinn(new Date('2026-11-30T23:30:00Z'))).toBe('2026-12-01')
+  })
+})
+
+describe('tallinnLocalToIso', () => {
+  it('winter_isPlusTwo', () => {
+    expect(tallinnLocalToIso('2026-12-12T19:00')).toBe('2026-12-12T19:00:00+02:00')
+  })
+
+  it('summer_isPlusThree', () => {
+    expect(tallinnLocalToIso('2027-07-15T12:30')).toBe('2027-07-15T12:30:00+03:00')
+  })
+})
+
+describe('isoToTallinnLocal', () => {
+  it('showsClubTime_whateverTheOffsetGiven', () => {
+    expect(isoToTallinnLocal('2026-12-12T17:00:00Z')).toBe('2026-12-12T19:00')
+    expect(isoToTallinnLocal('2027-07-15T12:30:00+03:00')).toBe('2027-07-15T12:30')
+  })
+
+  it('roundTrip', () => {
+    expect(isoToTallinnLocal(tallinnLocalToIso('2027-03-28T10:00'))).toBe('2027-03-28T10:00')
   })
 })
