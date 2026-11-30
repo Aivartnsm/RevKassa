@@ -139,12 +139,14 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   ikka töötama. Puuduv token → kohe "Link ei kehti"; aegunud/kasutatud selgub salvestamisel (121), sest serveril
   pole (ega peagi olema) tokeni kontrolli endpointi. Kutse kirja nime ("Tere, Rasmus!") leht ei näita samal põhjusel.
 
-- [ ] **F31 · Admin: seadmed** (S) — vajab B38
+- [x] **F31 · Admin: seadmed** (S) — vajab B38
   Admini menüüpunkt "Seadmed": nimekiri (nimi, registreeritud, viimati kasutatud, Tühistatud),
   "Tühista" kinnitusega; nupp "Registreeri see seade baaritahvliks" (nimi) — näidatakse, kui see
   seade pole veel usaldatud, selgitusega, et pärast seda saab siin PIN-iga sisse logida.
   Usaldatud olek tuleb `GET /api/auth/device`-ist. Veakoodid eesti keelde: 119 (seade on juba
   tühistatud), 120 (see seade on juba registreeritud).
+  Tehtud: `AdminDevicesView`; tühistamine kahe sammuga ("Tühistada?" → Tühista). Server ei ütle, milline rida on see
+  seade, seega näidatakse "See seade on usaldatud (nimi)" `GET /api/auth/device` vastusest.
 
 ## Verstapost 2 — Admin: tooted ja ladu
 
@@ -174,7 +176,7 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 3 — Ostmine (liige, mobile-first)
 
-- [ ] **F10 · Ostuvaade** (M) — vajab B07, B13
+- [x] **F10 · Ostuvaade** (M) — vajab B07, B13
   Kõigepealt "Sinu lemmikud" ruudustik (liikme järjekorras), siis "Kõik muu"; ruudule
   vajutus lisab, koguse märk, "Viimased" vihje. Ostukorv `utils/basket.js` abil
   `sessionStorage`'is (tühjeneb väljalogimisel). Kleepuv alumine riba
@@ -182,8 +184,12 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   Tahvel (≥1024px): 4-veeruline ruudustik ja paremal alati nähtav tellimuspaneel
   (read −/+, summa, saldo pärast, Kinnita nupp) — F11 tellimuse samm jääb seal vahele.
   Valmis, kui: töötab ühe käega 390px juures (2 veergu) ja 1280×800 juures (4 veergu + paneel).
+  Tehtud: `utils/basket.js` (+ testid; korv `{ lines, requestId }`, viimane ost done-vaate jaoks), `ProductTile`,
+  `OrderPanel` (tahvli paneel ja telefoni tellimuse leht, sama kinnitusloogika), `BottomBar` (telefonis tabiriba
+  kohal fikseeritud). "Viimased" = laos 1–6 (mockupi järgi). Ostuvaade värskendab saldo `GET /api/me` kaudu.
+  Peidetud toode (laadimisel või 126 järel) võetakse korvist välja (`keepOnly`).
 
-- [ ] **F11 · Tellimus, kinnitus, valmis, tagasivõtmine** (M) — vajab B11, B12
+- [x] **F11 · Tellimus, kinnitus, valmis, tagasivõtmine** (M) — vajab B11, B12
   Tellimuse vaade −/+ ridadega, summa, saldo pärast, külaliste vihje; alumisel ribal
   "Lisa x € minu saldole". Valmis-vaade: summa, uus saldo, Osta veel, Valmis (logib välja),
   Võta tagasi (peidetud 10 min pärast). Topeltvajutus ei saada kaks korda (nupp keelatud päringu ajal).
@@ -194,9 +200,15 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   uue summaga ("Kas ostad ikka? x €"); nõustumisel saada uuesti uue summaga (sama `requestId`).
   403 `126` → "Mõni toode pole enam müügil", laadi tooted uuesti. "Võta tagasi" peitmise aeg =
   vastuse `undoableUntil` (serveri aeg, mitte tahvli kell).
+  Tehtud: nupu tekst mockupi järgi "Võta x € minu saldolt" ja "Tühista see ost". `undoMillisLeft` arvutab
+  järelejäänud aja serveri `undoableUntil − createdAt` ja vastuse saabumisest möödunud kohaliku aja järgi (tahvli kell
+  ei puutu serveri aegadega kokku). Võrguvea korral teade "Ühendus katkes…" ja korduskatse sama `requestId`-ga
+  (läbi proovitud: kadunud vastus → üks ost, üks makse). Done-vaade loeb viimase ostu `sessionStorage`'ist; ilma
+  selleta → `/buy`. Tühistamise järel "Ost tühistatud" ja saldo uueneb päises.
 
-- [ ] **F12 · Lemmikute kohandamine** (S) — vajab B13
+- [x] **F12 · Lemmikute kohandamine** (S) — vajab B13
   Tärn sisse/välja, liiguta üles/alla, "Valmis" salvestab `PUT /api/me/favourites` kaudu.
+  Tehtud: `CustomiseView`; peidetud tooted jäävad lemmikute nimekirja alles (ei kuvata, ei kao salvestamisel).
 
 ## Verstapost 4 — Konto ja maksed
 
