@@ -64,6 +64,8 @@ sidumise tõttu (Windowsis tehtud `npm install`), vt projekti märkmeid: Linuxi 
 
 ## E-post arenduses
 Ilma `spring.mail.host`-ita kirjutab rakendus arve e-kirjad logisse (otsi `Mailer` logiridu).
+Kõigi kirjade bränditud eelvaated näidisandmetega: `./gradlew mailPreviews` → `backend/build/mail-previews/*.html`
+(ava brauseris; mallifailid `src/main/resources/mail/` üksi brändingut ei näita, sest layout lisatakse kirja ehitamisel).
 HTML-versioon salvestatakse faili `${java.io.tmpdir}/revkassa-mail/` (WSL-is `/tmp/revkassa-mail/`, Windowsis
 `%TEMP%\revkassa-mail\`); täpne tee on logireal "HTML version of the email saved for preview". Ava see brauseris.
 Ära kunagi suuna arendust päris SMTP serverile päris liikmete aadressidega.

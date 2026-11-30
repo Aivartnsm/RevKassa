@@ -82,3 +82,14 @@ tasks.named('bootJar') {
 		}
 	}
 }
+
+// Email previews: renders every email with sample data, layout and coat of arms into build/mail-previews/*.html,
+// to open in a browser. The template files alone cannot show the branding: the layout is added when an email is built.
+tasks.register('mailPreviews', JavaExec) {
+	description = 'Renders all emails with sample data into build/mail-previews/'
+	group = 'mail'
+	dependsOn 'testClasses'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'ee.revkassa.infrastructure.mail.MailPreviews'
+	args layout.buildDirectory.dir('mail-previews').get().asFile.path
+}
