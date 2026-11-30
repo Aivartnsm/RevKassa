@@ -61,6 +61,11 @@ public class Product {
     @Column(name = "active", nullable = false)
     private Boolean active;
 
+    // null = no picture; grows with every upload, the picture URL carries it so browsers fetch the new one.
+    // Changed only by ProductRepository with one SQL update, never through this field (it does not change version)
+    @Column(name = "image_version")
+    private Integer imageVersion;
+
     @NotNull
     @ColumnDefault("now()")
     @Column(name = "created_at", nullable = false)

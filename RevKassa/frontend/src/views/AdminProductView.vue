@@ -68,6 +68,11 @@
                       @event-save="writeOff" />
       </section>
 
+      <section class="card section" aria-labelledby="image-title">
+        <h2 id="image-title">Pilt</h2>
+        <ProductImageForm :product="product" @event-image-changed="product.imageVersion = $event.imageVersion" />
+      </section>
+
       <section class="card section" aria-labelledby="edit-title">
         <h2 id="edit-title">Muuda toodet</h2>
         <ProductForm :product="product" :can-cancel="false" save-label="Salvesta muudatused" :is-saving="isSavingProduct"
@@ -86,6 +91,7 @@ import AdminProductService from '@/api-services/AdminProductService'
 import AdminStockService from '@/api-services/AdminStockService'
 import StatusPill from '@/components/common/StatusPill.vue'
 import ProductForm from '@/components/forms/ProductForm.vue'
+import ProductImageForm from '@/components/forms/ProductImageForm.vue'
 import WriteOffForm from '@/components/forms/WriteOffForm.vue'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro, parseEuroInput, parseWholeNumberInput } from '@/utils/format'
@@ -97,7 +103,7 @@ const MAX_UNIT_COST_CENTS = 1000000
 
 export default {
   name: 'AdminProductView',
-  components: { ProductForm, StatusPill, WriteOffForm },
+  components: { ProductForm, ProductImageForm, StatusPill, WriteOffForm },
   data() {
     return {
       product: null,

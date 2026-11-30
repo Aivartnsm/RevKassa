@@ -45,6 +45,7 @@ CREATE TABLE product (
     low_stock_threshold integer     NOT NULL DEFAULT 6,
     sort_order          integer     NOT NULL DEFAULT 0,
     active              boolean     NOT NULL DEFAULT true,
+    image_version       integer,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
     version             bigint      NOT NULL DEFAULT 0,
@@ -54,6 +55,16 @@ CREATE TABLE product (
 );
 
 -- Table: purchase
+-- The product's picture for the buy view, already shrunk by the server. Kept in the database so the backup has it.
+CREATE TABLE product_image (
+    product_id   bigint      NOT NULL,
+    content_type text        NOT NULL,
+    image_data   bytea       NOT NULL,
+    updated_at   timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT product_image_pk PRIMARY KEY (product_id),
+    CONSTRAINT ck_product_image_content_type CHECK (content_type IN ('image/jpeg', 'image/png'))
+);
+
 CREATE TABLE purchase (
     id          bigint      GENERATED ALWAYS AS IDENTITY,
     member_id   bigint      NOT NULL,
@@ -307,6 +318,7 @@ ALTER TABLE purchase ADD CONSTRAINT fk_purchase_member_id FOREIGN KEY (member_id
 ALTER TABLE purchase ADD CONSTRAINT fk_purchase_reversed_by FOREIGN KEY (reversed_by) REFERENCES member (id);
 
 ALTER TABLE purchase_line ADD CONSTRAINT fk_purchase_line_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
+ALTER TABLE product_image ADD CONSTRAINT fk_product_image_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 ALTER TABLE purchase_line ADD CONSTRAINT fk_purchase_line_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 
 ALTER TABLE payment ADD CONSTRAINT fk_payment_member_id FOREIGN KEY (member_id) REFERENCES member (id);

@@ -23,6 +23,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
@@ -120,6 +123,20 @@ public class RestExceptionHandler {
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ApiError handleMethodArgumentTypeMismatchException() {
+        return createApiError(Error.INVALID_REQUEST);
+    }
+
+    // A picture over the upload limit (spring.servlet.multipart.max-file-size)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ApiError handleMaxUploadSizeExceededException() {
+        return createApiError(Error.IMAGE_INVALID);
+    }
+
+    // An upload without its file part, or not a multipart request at all
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler({MissingServletRequestPartException.class, MultipartException.class})
+    public ApiError handleMissingServletRequestPartException() {
         return createApiError(Error.INVALID_REQUEST);
     }
 

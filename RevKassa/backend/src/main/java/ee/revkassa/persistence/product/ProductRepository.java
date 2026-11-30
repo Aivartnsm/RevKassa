@@ -34,6 +34,15 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("select count(p) from Product p where p.id in :productIds")
     long countByIds(List<Long> productIds);
 
+    // One statement each: a new picture must not change the product's version, so an open product form can still save
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Product p set p.imageVersion = coalesce(p.imageVersion, 0) + 1 where p.id = :productId")
+    void nextImageVersion(Long productId);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update Product p set p.imageVersion = null where p.id = :productId")
+    void removeImageVersion(Long productId);
+
     @Query("select p.stockQty from Product p where p.id = :productId")
     int findStockQty(Long productId);
 

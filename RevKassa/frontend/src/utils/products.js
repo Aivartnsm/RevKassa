@@ -37,3 +37,21 @@ export function toProductUpdateRequest(product, changes = {}) {
     ...changes
   }
 }
+
+// The picture's address, or null when the product has none. The version makes a new picture a new address,
+// so the browser's cached copy of the old one is never shown.
+export function productImageUrl(product) {
+  if (product.imageVersion === null || product.imageVersion === undefined) {
+    return null
+  }
+  return '/api/products/' + product.id + '/image?v=' + product.imageVersion
+}
+
+// The longest side of a picture before upload: the server shrinks it further, this keeps a phone photo small
+export const UPLOAD_MAX_SIDE = 1024
+
+// The size a picture is drawn at before upload: never larger than it is
+export function fitWithin(width, height, maxSide) {
+  const scale = Math.min(1, maxSide / Math.max(width, height))
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
+}

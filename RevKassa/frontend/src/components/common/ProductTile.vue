@@ -2,21 +2,27 @@
   <!-- One drink in the buy view: a tap adds one to the basket -->
   <button type="button" class="product-tile" :class="{ 'product-tile--in-basket': quantity > 0 }"
           :aria-label="ariaLabel" @click="$emit('event-add', product)">
-    <span class="tile-top">
-      <span class="tile-name">{{ product.name }}</span>
-      <span v-if="quantity > 0" class="tile-quantity" aria-hidden="true">{{ quantity }}</span>
+    <span class="tile-text">
+      <span class="tile-top">
+        <span class="tile-name">{{ product.name }}</span>
+        <span v-if="quantity > 0" class="tile-quantity" aria-hidden="true">{{ quantity }}</span>
+      </span>
+      <span class="tile-meta">{{ metaText }}</span>
+      <span class="tile-spacer"></span>
+      <span class="tile-bottom">
+        <span class="tile-price">{{ priceText }}</span>
+        <span v-if="isLastOnes" class="tile-note">Viimased</span>
+      </span>
     </span>
-    <span class="tile-meta">{{ metaText }}</span>
-    <span class="tile-spacer"></span>
-    <span class="tile-bottom">
-      <span class="tile-price">{{ priceText }}</span>
-      <span v-if="isLastOnes" class="tile-note">Viimased</span>
+    <span v-if="imageUrl" class="tile-image">
+      <img :src="imageUrl" alt="" loading="lazy" draggable="false" @error="imageFailed = true">
     </span>
   </button>
 </template>
 
 <script>
 import { formatEuro } from '@/utils/format'
+import { productImageUrl } from '@/utils/products'
 
 // "Viimased": only a few left in the fridge
 const FEW_LEFT = 6
@@ -34,7 +40,16 @@ export default {
     }
   },
   emits: ['event-add'],
+  data() {
+    return {
+      // A picture that does not load (e.g. removed meanwhile) leaves the tile as it was without one
+      imageFailed: false
+    }
+  },
   computed: {
+    imageUrl() {
+      return this.imageFailed ? null : productImageUrl(this.product)
+    },
     metaText() {
       return [this.product.style, this.product.volumeMl ? this.product.volumeMl + ' ml' : null].filter(part => part).join(' · ')
     },
@@ -48,6 +63,11 @@ export default {
       const inBasket = this.quantity > 0 ? ', korvis ' + this.quantity : ''
       return 'Lisa ' + this.product.name + ', ' + this.priceText + inBasket
     }
+  },
+  watch: {
+    'product.imageVersion'() {
+      this.imageFailed = false
+    }
   }
 }
 </script>
@@ -57,14 +77,36 @@ export default {
   min-height: 132px;
   padding: 12px;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   text-align: left;
   border-radius: 14px;
   border: 2px solid var(--color-line);
   background: var(--color-surface);
   color: var(--color-text);
   touch-action: manipulation;
+}
+
+.tile-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* The picture on the right, as tall as the tile allows, never stretched */
+.tile-image {
+  flex: 0 0 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.tile-image img {
+  max-width: 100%;
+  max-height: 104px;
+  object-fit: contain;
 }
 
 .product-tile:active {
@@ -132,6 +174,14 @@ export default {
 }
 
 @media (min-width: 1024px) {
+  .tile-image {
+    flex-basis: 76px;
+  }
+
+  .tile-image img {
+    max-height: 112px;
+  }
+
   .tile-name {
     font-size: 19px;
   }

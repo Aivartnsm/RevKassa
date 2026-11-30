@@ -111,8 +111,19 @@ Link kehtib, kui `used_at is null` ja `expires_at > now()`. Ühekordne.
 | low_stock_threshold | integer not null default 6 | ülevaate hoiatuse piir |
 | sort_order | integer not null default 0 | järjekord ostuvaates |
 | active | boolean not null default true | peidetud ostuvaatest, kui false |
+| image_version | integer | null = pilti pole; suureneb iga üleslaadimisega (pildi URL-is `?v=`, et brauser võtaks uue). Muudetakse eraldi päringuga, mis ei puuduta `version`-it |
 | created_at, updated_at | timestamptz not null | |
 | version | bigint not null default 0 | optimistlik lukk |
+
+### product_image
+| veerg | tüüp | märkused |
+|---|---|---|
+| product_id | bigint PK FK→product | üks pilt toote kohta |
+| content_type | text not null | `image/jpeg` või `image/png` (läbipaistvusega pilt jääb PNG-ks) |
+| image_data | bytea not null | serveri vähendatud pilt (max 240×240), mitte originaal |
+| updated_at | timestamptz not null | |
+
+Pilt on andmebaasis, et öine varukoopia sisaldaks ka pilte. Pildi eemaldamisel rida kustutatakse ja `product.image_version` = null.
 
 ### purchase
 | veerg | tüüp | märkused |

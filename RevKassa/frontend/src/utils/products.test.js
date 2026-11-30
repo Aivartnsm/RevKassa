@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compareProducts, PRODUCT_STATUS, productStatus, toProductUpdateRequest } from './products'
+import { compareProducts, fitWithin, productImageUrl, PRODUCT_STATUS, productStatus, toProductUpdateRequest } from './products'
 
 const product = { active: true, stockQty: 22, lowStockThreshold: 10 }
 
@@ -53,5 +53,27 @@ describe('toProductUpdateRequest', () => {
 
   it('changesOverrideFields', () => {
     expect(toProductUpdateRequest(loaded, { active: false }).active).toBe(false)
+  })
+})
+
+describe('productImageUrl', () => {
+  it('noPicture_isNull', () => {
+    expect(productImageUrl({ id: 3, imageVersion: null })).toBeNull()
+    expect(productImageUrl({ id: 3 })).toBeNull()
+  })
+
+  it('carriesTheVersion', () => {
+    expect(productImageUrl({ id: 3, imageVersion: 2 })).toBe('/api/products/3/image?v=2')
+  })
+})
+
+describe('fitWithin', () => {
+  it('shrinksTheLongestSide', () => {
+    expect(fitWithin(4000, 3000, 1024)).toEqual({ width: 1024, height: 768 })
+    expect(fitWithin(1000, 2000, 1024)).toEqual({ width: 512, height: 1024 })
+  })
+
+  it('neverEnlarges', () => {
+    expect(fitWithin(300, 200, 1024)).toEqual({ width: 300, height: 200 })
   })
 })

@@ -15,4 +15,6 @@ public class ProductDto implements Serializable {
     private Integer volumeMl;
     private Long priceCents;
     private Integer stockQty;
+    // null = no picture; otherwise put into the picture URL (?v=) so a new picture is fetched again
+    private Integer imageVersion;
 }

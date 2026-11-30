@@ -57,6 +57,7 @@ const MESSAGES_BY_ERROR_CODE = {
   156: 'Abiline pole seadistatud.',
   157: 'Abiline ei vastanud. Proovi hiljem uuesti.',
   158: 'Tänased küsimused on otsas, proovi homme.',
+  159: 'See fail ei sobi pildiks. Vali JPEG-, PNG- või WebP-pilt (kuni 5 MB).',
   500: GENERIC_ERROR_MESSAGE
 }
 

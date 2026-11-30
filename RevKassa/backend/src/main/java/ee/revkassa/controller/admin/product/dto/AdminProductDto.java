@@ -23,4 +23,6 @@ public class AdminProductDto implements Serializable {
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
     private Long version;
+    // null = no picture; changing the picture does not change version
+    private Integer imageVersion;
 }

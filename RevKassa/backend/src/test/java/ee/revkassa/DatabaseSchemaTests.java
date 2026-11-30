@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DatabaseSchemaTests {
 
 	private static final List<String> TABLES = List.of(
-			"member", "product", "purchase", "purchase_line", "payment", "member_favourite",
+			"member", "product", "product_image", "purchase", "purchase_line", "payment", "member_favourite",
 			"account_entry", "stock_movement", "membership_fee", "membership_charge", "invoice",
 			"membership_level", "event", "event_level_fee", "event_participant", "event_budget_line",
 			"trusted_device", "password_token", "organisation");

@@ -646,7 +646,7 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   `GET /api/admin/dashboard` lisab `recentPurchases`: viimased 10 ostu (ka tühistatud) — aeg, liige, read
   (`quantity`, `name`), summa, olek, makseviis.
 
-- [ ] **B42 · Toote pilt** (M) — pärast B07
+- [x] **B42 · Toote pilt** (M) — pärast B07
   Admin laeb toote pildi üles (`PUT /api/admin/products/{id}/image`, multipart, JPEG/PNG/WebP, kuni 5 MB) ja
   saab selle eemaldada (`DELETE`). Server vähendab pildi ruuduks (max 240×240, JPEG) ja hoiab seda andmebaasis
   (tabel `product_image`, nii et varukoopia sisaldab pilte). `GET /api/products/{id}/image` (sisselogitud liige)
