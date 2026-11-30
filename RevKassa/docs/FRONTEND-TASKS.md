@@ -148,20 +148,29 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 2 — Admin: tooted ja ladu
 
-- [ ] **F07 · Tooted** (M) — vajab B07
+- [x] **F07 · Tooted** (M) — vajab B07
   Nimekiri hinna, laoseisu, staatusesildi (OK / Vähe / Loe üle / Peidetud) ja näita/peida
   lülitiga; loomise/muutmise vorm (nimi, stiil, maht, hind eurodes, ostuhind eurodes (valikuline, `costCents`,
   ainult admin), madala laoseisu piir, järjekord). Laual tabel, telefonis nimekiri → detail. Muutmisel saada tagasi laaditud `version`;
   409 (`105`) → "Keegi muutis seda toodet vahepeal, laadi uuesti". Laoseisu siin ei muudeta (tarne/inventuur).
+  Tehtud: `AdminProductsView` (laual `ProductsTable` + `ProductForm` paneelis, "Uus toode" ja "Muuda"), telefonis
+  sama komponendi nimekiri → uus route `/admin/products/:id` (`AdminProductView`: laoseis, tarne (F08), loendus ja
+  mahakandmine (F09), muutmine, peida/näita). Olek: Korras / Vähe / Loe üle / Peidetud (`utils/products.js`).
+  Euro väljad `parseEuroInput` / `centsToEuroInput` (`utils/format.js`). 409 → teade + "Laadi uuesti", mis avab vormi
+  värske tootega. Laoseisu muutused ei tõsta toote `version`-it (JPQL update), seega avatud vorm jääb kehtima.
 
-- [ ] **F08 · Tarne sisestamine** (S) — vajab B08
+- [x] **F08 · Tarne sisestamine** (S) — vajab B08
   Laual üks rida toote kohta koguse ja valikulise ühiku hinnaga. Telefonis toote detail
   −/+ ja +6 / +20 / +24 kiirnuppudega. Näitab tulemuseks tulevat laoseisu.
+  Tehtud: `AdminDeliveryView` (veerg "Pärast", kokku tk, valikuline märkus; hind ilma koguseta on viga; peidetud
+  tooted nimekirja lõpus). Telefoni −/+ ja kiirnupud on `AdminProductView`-s.
 
-- [ ] **F09 · Inventuur ja mahakandmine** (S) — vajab B09
+- [x] **F09 · Inventuur ja mahakandmine** (S) — vajab B09
   Loetud koguse väljad elava vahega; tühjad read jäetakse vahele; mahakandmine märkusega.
   Lõplik vahe tuleb vastusest (`difference`): server arvutab selle salvestamise hetke laoseisust, nii et
   vahepeal müüdud pudelid lähevad arvesse. Veakood 125 → "Toode on loendis kaks korda".
+  Tehtud: `AdminStocktakeView` (elav vahe, "N / M toodet loetud", pärast salvestamist serveri tulemus: muutunud
+  read `eelmine → loetud (vahe)`). Mahakandmine ühise `WriteOffForm`-iga (laual toote valik, telefonis üks toode).
 
 ## Verstapost 3 — Ostmine (liige, mobile-first)
 

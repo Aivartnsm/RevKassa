@@ -23,7 +23,7 @@ const MESSAGES_BY_ERROR_CODE = {
   122: 'Liiga palju päringuid. Proovi hiljem uuesti.',
   123: 'E-kirja ei õnnestunud saata. Proovi hiljem uuesti.',
   124: 'Praegune parool on vale.',
-  125: 'Mõni toode on loendatud mitu korda.',
+  125: 'Toode on loendis kaks korda.',
   126: 'Mõni toode ei ole enam müügil.',
   127: 'Hinnad muutusid. Kontrolli uut summat ja kinnita uuesti.',
   128: 'See ost on juba tagasi võetud.',

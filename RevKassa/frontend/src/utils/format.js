@@ -19,6 +19,40 @@ export function formatEuro(cents) {
   return euroFormat.format(cents / 100)
 }
 
+// "2,50", "2.5", "2", " 2,50 € ": up to two decimals, comma or dot, no thousands separators
+const EURO_INPUT = /^(\d+)(?:[.,](\d{1,2}))?$/
+
+/**
+ * Reads a euro amount typed by the admin into cents: "2,50" → 250, "2.5" → 250, "2" → 200, "0" → 0.
+ * Returns null when the text is not a plain non-negative amount ("", "-1", "2,505", "abc").
+ */
+export function parseEuroInput(text) {
+  const match = EURO_INPUT.exec(String(text).replace('€', '').trim())
+  if (!match) {
+    return null
+  }
+  const decimals = (match[2] || '').padEnd(2, '0')
+  return Number(match[1]) * 100 + Number(decimals)
+}
+
+/**
+ * Reads a whole number typed into a quantity field: "12" → 12, " 3 " → 3. Returns null for "", "-1", "1,5", "abc".
+ */
+export function parseWholeNumberInput(text) {
+  const trimmed = String(text).trim()
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : null
+}
+
+/**
+ * The other way round, for prefilling an input: 250 → "2,50". null stays "" (empty field).
+ */
+export function centsToEuroInput(cents) {
+  if (cents === null || cents === undefined) {
+    return ''
+  }
+  return (cents / 100).toFixed(2).replace('.', ',')
+}
+
 /**
  * Formats a date from the API in Tallinn time.
  * value: "2026-10-16" (a calendar date) or an ISO date-time such as "2026-10-16T19:30:00+03:00".

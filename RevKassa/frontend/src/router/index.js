@@ -19,6 +19,7 @@ const routes = [
 
   { path: '/admin', name: 'admin-dashboard', component: () => import('@/views/AdminDashboardView.vue'), meta: { admin: true } },
   { path: '/admin/products', name: 'admin-products', component: () => import('@/views/AdminProductsView.vue'), meta: { admin: true } },
+  { path: '/admin/products/:id(\\d+)', name: 'admin-product', component: () => import('@/views/AdminProductView.vue'), meta: { admin: true } },
   { path: '/admin/delivery', name: 'admin-delivery', component: () => import('@/views/AdminDeliveryView.vue'), meta: { admin: true } },
   { path: '/admin/stocktake', name: 'admin-stocktake', component: () => import('@/views/AdminStocktakeView.vue'), meta: { admin: true } },
   { path: '/admin/payments', name: 'admin-payments', component: () => import('@/views/AdminPaymentsView.vue'), meta: { admin: true } },

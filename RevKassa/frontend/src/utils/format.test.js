@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatEuro } from './format'
+import { centsToEuroInput, formatDate, formatEuro, parseEuroInput, parseWholeNumberInput } from './format'
 
 const NBSP = ' '
 const MINUS = '−'
@@ -54,5 +54,54 @@ describe('formatDate', () => {
 
   it('unknownStyle_throws', () => {
     expect(() => formatDate('2026-10-16', 'long')).toThrow('Unknown date style')
+  })
+})
+
+describe('parseEuroInput', () => {
+  it('commaOrDot_isReadAsDecimalSeparator', () => {
+    expect(parseEuroInput('2,50')).toBe(250)
+    expect(parseEuroInput('2.50')).toBe(250)
+  })
+
+  it('oneDecimalOrNone_isFilledWithZeros', () => {
+    expect(parseEuroInput('2,5')).toBe(250)
+    expect(parseEuroInput('2')).toBe(200)
+    expect(parseEuroInput('0')).toBe(0)
+  })
+
+  it('spacesAndEuroSign_areIgnored', () => {
+    expect(parseEuroInput(' 12,05 € ')).toBe(1205)
+  })
+
+  it('invalidText_isNull', () => {
+    for (const text of ['', ' ', '-1', '2,505', 'abc', '1 000', '2,', ',5']) {
+      expect(parseEuroInput(text)).toBeNull()
+    }
+  })
+})
+
+describe('centsToEuroInput', () => {
+  it('cents_becomeCommaDecimal', () => {
+    expect(centsToEuroInput(250)).toBe('2,50')
+    expect(centsToEuroInput(5)).toBe('0,05')
+  })
+
+  it('missingAmount_isEmpty', () => {
+    expect(centsToEuroInput(null)).toBe('')
+    expect(centsToEuroInput(undefined)).toBe('')
+  })
+})
+
+describe('parseWholeNumberInput', () => {
+  it('digits_areANumber', () => {
+    expect(parseWholeNumberInput('12')).toBe(12)
+    expect(parseWholeNumberInput(' 3 ')).toBe(3)
+    expect(parseWholeNumberInput('0')).toBe(0)
+  })
+
+  it('anythingElse_isNull', () => {
+    for (const text of ['', '-1', '1,5', '1.5', 'abc', '2 0']) {
+      expect(parseWholeNumberInput(text)).toBeNull()
+    }
   })
 })
