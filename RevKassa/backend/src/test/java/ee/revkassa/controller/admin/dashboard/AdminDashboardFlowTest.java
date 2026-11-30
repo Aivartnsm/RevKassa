@@ -208,6 +208,38 @@ class AdminDashboardFlowTest {
 
     // ---- access ----
 
+    // ---- latest purchases ----
+
+    @Test
+    void recentPurchases_newestFirstWithBuyerLinesAndUndoneOnes() throws Exception {
+        Member buyer = memberWithBalance("Viimane Ostja", 0, true);
+        Product beer = product("Viimaste õlu", 250, 6, true);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        purchase(buyer, now.minusMinutes(5), PurchaseStatusEnum.REVERSED, beer, 1);
+        purchase(buyer, now.minusMinutes(1), PurchaseStatusEnum.COMPLETED, beer, 2);
+
+        send()
+                .andExpect(jsonPath("$.recentPurchases[0].memberName").value("Viimane Ostja"))
+                .andExpect(jsonPath("$.recentPurchases[0].memberId").value(buyer.getId().intValue()))
+                .andExpect(jsonPath("$.recentPurchases[0].status").value("COMPLETED"))
+                .andExpect(jsonPath("$.recentPurchases[0].totalCents").value(2 * beer.getPriceCents()))
+                .andExpect(jsonPath("$.recentPurchases[0].lines[0].name").value(beer.getName()))
+                .andExpect(jsonPath("$.recentPurchases[0].lines[0].quantity").value(2))
+                .andExpect(jsonPath("$.recentPurchases[1].status").value("REVERSED"));
+    }
+
+    @Test
+    void recentPurchases_holdAtMostTen() throws Exception {
+        Member buyer = memberWithBalance("Sage Ostja", 0, true);
+        Product beer = product("Sage õlu", 250, 6, true);
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        for (int i = 0; i < 12; i++) {
+            purchase(buyer, now.minusMinutes(i), PurchaseStatusEnum.COMPLETED, beer, 1);
+        }
+
+        send().andExpect(jsonPath("$.recentPurchases.length()").value(10));
+    }
+
     @Test
     void byMember_returns403() throws Exception {
         mockMvc.perform(get("/api/admin/dashboard").with(csrf()).session(testSessions.memberSession()))

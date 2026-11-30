@@ -28,4 +28,6 @@ public class DashboardDto implements Serializable {
     private List<TopProductDto> topProducts;
     // Planned events from now on, soonest first ("Tulevad üritused")
     private List<UpcomingEventDto> upcomingEvents;
+    // The latest purchases, newest first, undone ones included ("Viimased ostud")
+    private List<RecentPurchaseDto> recentPurchases;
 }

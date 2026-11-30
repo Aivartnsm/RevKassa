@@ -407,3 +407,28 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   Tehtud (koos B20-ga): Vite `base` jääb `/` (rakendus juurtees). Läbi proovitud `java -jar`-iga: sisselogimine,
   `/account`, `/admin/members`, `/admin/events/1` taaslaadimine, tundmatu route, failid ja vahemälu päised; kõik lehed
   390px juures ilma külgkerimiseta. `.table-card` sai `position: relative` (ekraanilugeja peidetud sildid ei laienda lehte).
+
+## Verstapost 10 — Täiendused (30.11.2026)
+
+- [x] **F41 · Ostukorvi tühjendamine** (S)
+  Nupp "Tühjenda" tahvli tellimuspaneelil ja telefoni tellimuse lehel.
+
+- [x] **F42 · Müügiaruande toodete filter** (S) — pärast F18
+  Mitme valikuga rippmenüü toote nime järgi; tabel ja kokkurida arvutatakse valitud toodete järgi.
+
+- [x] **F43 · Viimased ostud ülevaatel** (S) — vajab B41
+  Ülevaates väike tabel: aeg, liige, mida osteti, summa (tühistatud märgiga, sularaha märgiga).
+
+- [ ] **F44 · Toote pilt** (M) — vajab B42
+  Toote vormis pildi üleslaadimine ja eemaldamine (eelvaatega); ostuvaate ruudul pilt paremal küljel.
+
+- [ ] **F45 · Sularaha ja kassa** (M) — vajab B43
+  Tellimuses valik "Võta saldolt" / "Maksan sularahas". Admini leht "Kassa" (Maksete all): jääk, read,
+  väljavõtt/sissemakse/parandus märkusega.
+
+- [ ] **F46 · Kohustuslikud tasemed üritusel** (S) — vajab B44
+  Ürituse vormis tasemete linnukesed "Osalemine kohustuslik"; detailis märge ja nupp "Lisa puuduvad kohustuslikud".
+
+- [ ] **F47 · 35€ klubi** (S) — vajab B45
+  Liikme vormis linnuke "35€ klubi" (summa praeguse klubitasu järgi), liikmete tabelis märk; liikmemaksu lehel
+  klubitasu ja selle muutmine alates kuust.

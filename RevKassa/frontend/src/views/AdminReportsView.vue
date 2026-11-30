@@ -9,6 +9,11 @@
                 :class="{ 'preset--active': activePreset === preset.id }" :aria-pressed="activePreset === preset.id"
                 @click="choosePreset(preset.id)">{{ preset.label }}</button>
       </div>
+      <div class="product-filter">
+        <span class="field-label">Tooted</span>
+        <MultiSelectDropdown label="Tooted" :options="productOptions" :selected="selectedProductIds" all-text="Kõik tooted"
+                             @event-change="selectedProductIds = $event" />
+      </div>
       <div class="dates">
         <label class="field">
           Alates
@@ -38,7 +43,7 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="product in report.products" :key="product.productId" :class="{ 'row-unsold': product.quantity === 0 }">
+            <tr v-for="product in shownProducts" :key="product.productId" :class="{ 'row-unsold': product.quantity === 0 }">
               <td class="product-name">
                 {{ product.name }}<span v-if="!product.active" class="text-muted"> (peidetud)</span>
               </td>
@@ -62,16 +67,16 @@
             <tr>
               <td>Kokku</td>
               <td class="text-muted">{{ rangeText }}</td>
-              <td class="num">{{ report.totalQuantity }}</td>
-              <td class="num">{{ formatEuro(report.totalRevenueCents) }}</td>
-              <td class="num">{{ formatEuro(report.totalCostCents) }}</td>
-              <td class="num">{{ marginText(report.totalMarginCents, revenueWithCost) }}</td>
+              <td class="num">{{ totals.totalQuantity }}</td>
+              <td class="num">{{ formatEuro(totals.totalRevenueCents) }}</td>
+              <td class="num">{{ formatEuro(totals.totalCostCents) }}</td>
+              <td class="num">{{ marginText(totals.totalMarginCents, totals.revenueWithCostCents) }}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-      <p v-if="report.unitsWithoutCost > 0" class="text-muted cost-note">
-        {{ report.unitsWithoutCost }} tk ilma ostuhinnata, marginaalist välja jäetud. Lisa ostuhind toote juures või tarnel.
+      <p v-if="totals.unitsWithoutCost > 0" class="text-muted cost-note">
+        {{ totals.unitsWithoutCost }} tk ilma ostuhinnata, marginaalist välja jäetud. Lisa ostuhind toote juures või tarnel.
       </p>
     </template>
   </main>
@@ -81,18 +86,23 @@
 import AdminReportService from '@/api-services/AdminReportService'
 import { matchingPreset, presetRange, RANGE_PRESETS } from '@/utils/dateRanges'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
+import MultiSelectDropdown from '@/components/forms/MultiSelectDropdown.vue'
 import { formatDate, formatEuro, formatMonth } from '@/utils/format'
+import { reportTotals } from '@/utils/report'
 
 const DATE_RANGE_INVALID = 142
 const DEFAULT_PRESET = 'thisMonth'
 
 export default {
   name: 'AdminReportsView',
+  components: { MultiSelectDropdown },
   data() {
     return {
       presets: RANGE_PRESETS,
       range: presetRange(DEFAULT_PRESET),
       report: null,
+      // Product filter; empty = all products. Kept when the dates change.
+      selectedProductIds: [],
       isLoading: false,
       errorMessage: '',
       // Only the newest request may fill the table when dates change quickly
@@ -113,11 +123,20 @@ export default {
       }
       return (this.report.from ? formatDate(this.report.from) : '…') + ' – ' + (this.report.to ? formatDate(this.report.to) : '…')
     },
-    // The margin % of the total is counted only over products whose every unit has a purchase price
-    revenueWithCost() {
-      return this.report.products
-        .filter(product => product.marginCents !== null)
-        .reduce((sum, product) => sum + product.revenueCents, 0)
+    productOptions() {
+      return this.report ? [...this.report.products]
+        .sort((first, second) => first.name.localeCompare(second.name, 'et'))
+        .map(product => ({ value: product.productId, label: product.name })) : []
+    },
+    shownProducts() {
+      if (this.selectedProductIds.length === 0) {
+        return this.report.products
+      }
+      return this.report.products.filter(product => this.selectedProductIds.includes(product.productId))
+    },
+    // The totals row follows the filter; the margin % only over products with a purchase price
+    totals() {
+      return reportTotals(this.shownProducts)
     }
   },
   watch: {
@@ -217,6 +236,18 @@ export default {
 .preset--active {
   border-color: var(--color-primary);
   background: var(--color-primary);
+}
+
+.product-filter {
+  flex: 1 1 220px;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field-label {
+  font-weight: 600;
 }
 
 .dates {

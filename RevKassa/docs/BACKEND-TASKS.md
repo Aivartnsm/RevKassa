@@ -639,3 +639,32 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
     `docs/tootmine/` (paigaldus, uuendamine, varukoopiad ja taastamine). Kontrollitakse lokaalselt: prod profiil
     käivitub vajalike seadetega ja keeldub ilma; varukoopia ja taastamise kontroll arendusbaasi vastu (R2 üleslaadimine
     kuivkäivitusena).
+
+## Verstapost 10 — Täiendused (30.11.2026)
+
+- [x] **B41 · Viimased ostud ülevaatel** (S) — pärast B18
+  `GET /api/admin/dashboard` lisab `recentPurchases`: viimased 10 ostu (ka tühistatud) — aeg, liige, read
+  (`quantity`, `name`), summa, olek, makseviis.
+
+- [ ] **B42 · Toote pilt** (M) — pärast B07
+  Admin laeb toote pildi üles (`PUT /api/admin/products/{id}/image`, multipart, JPEG/PNG/WebP, kuni 5 MB) ja
+  saab selle eemaldada (`DELETE`). Server vähendab pildi ruuduks (max 240×240, JPEG) ja hoiab seda andmebaasis
+  (tabel `product_image`, nii et varukoopia sisaldab pilte). `GET /api/products/{id}/image` (sisselogitud liige)
+  serveerib pildi `ETag`-i ja vahemäluga; toote DTO-des `imageVersion` (null = pilti pole), mida UI paneb URL-i.
+
+- [ ] **B43 · Sularahamakse ja kassa** (M) — pärast B11, B12
+  Ostul `paymentMethod`: `BALANCE` (vaikimisi) või `CASH`. Sularahaostu korral liikme saldo ei muutu; summa
+  läheb uude pearaamatusse `cash_movement` (ainult lisatav: `SALE`, `SALE_REVERSAL`, `WITHDRAWAL`, `DEPOSIT`,
+  `CORRECTION`, märgiga summa). Kassa jääk = ridade summa. Tühistatud sularahaost → `SALE_REVERSAL` (raha
+  tagastatakse kassast). Admin: `GET /api/admin/cash` (jääk + read lehtedena), `POST /api/admin/cash/movements`
+  (väljavõtt panka, sissemakse, loenduse parandus; kohustuslik märkus). Müügiaruanne sisaldab ka sularahaoste.
+
+- [ ] **B44 · Kohustuslik osalemine taseme järgi** (M) — pärast B28, B29
+  Üritusel `mandatoryLevelIds` (tabel `event_mandatory_level`), muudetav loomisel ja `PUT`-iga. Avaldamisel
+  lisatakse nende tasemete aktiivsed liikmed osalejateks (tasu nende taseme järgi, `selfSignup = false`);
+  `POST /api/admin/events/{id}/participants/mandatory` lisab hiljem puuduolevad. Admin saab neid eemaldada.
+
+- [ ] **B45 · 35€ klubi** (M) — pärast B22, B24, B29
+  Liikmel lipp `flatFeeClub`. Klubi liige maksab liikmemaksu asemel klubitasu (tabel `club_fee`: summa alates
+  kuust, admin muudab nagu tasemete tasusid, algväärtus 35 €) ja tema ürituse osalustasu on alati 0 €.
+  Kuutasu võtmisel saab klubi liige `membership_charge` rea klubitasuga (märgiga, et see on klubitasu).

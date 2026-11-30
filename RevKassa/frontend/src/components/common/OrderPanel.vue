@@ -6,6 +6,9 @@
       <h2>Sinu tellimus</h2>
       <span class="text-muted">{{ itemCountText }}</span>
     </div>
+    <div v-if="lines.length > 0" class="clear-row">
+      <button type="button" class="btn-link clear-button" :disabled="isSubmitting" @click="clearAll">Tühjenda tellimus</button>
+    </div>
 
     <div class="order-lines">
       <p v-if="lines.length === 0" class="text-muted empty">
@@ -136,6 +139,16 @@ export default {
     formatEuro(cents) {
       return formatEuro(cents)
     },
+    // Every line out at once; the basket keeps its requestId, so a retry of an earlier attempt stays safe
+    clearAll() {
+      this.errorMessage = ''
+      this.isPriceChangeShown = false
+      let basket = this.basket
+      for (const line of this.lines) {
+        basket = setQuantity(line.product.id, 0)
+      }
+      this.$emit('event-basket-changed', basket)
+    },
     changeQuantity(line, change) {
       this.errorMessage = ''
       this.$emit('event-basket-changed', setQuantity(line.product.id, line.quantity + change))
@@ -198,6 +211,21 @@ export default {
 
 .order-header h2 {
   font-size: 30px;
+}
+
+.clear-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.clear-button {
+  min-height: var(--touch-min);
+  padding: 0 4px;
+  color: var(--color-text-muted);
+}
+
+.order--panel .clear-row {
+  padding: 0 20px 4px;
 }
 
 .order-lines {

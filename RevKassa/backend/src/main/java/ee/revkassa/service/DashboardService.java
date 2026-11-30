@@ -1,6 +1,7 @@
 package ee.revkassa.service;
 
 import ee.revkassa.controller.admin.dashboard.dto.DashboardDto;
+import ee.revkassa.controller.admin.dashboard.dto.RecentPurchaseDto;
 import ee.revkassa.controller.admin.dashboard.dto.StockCheckStatusEnum;
 import ee.revkassa.controller.admin.dashboard.dto.StockToCheckDto;
 import ee.revkassa.infrastructure.config.ClockConfig;
@@ -11,6 +12,9 @@ import ee.revkassa.persistence.payment.PaymentRepository;
 import ee.revkassa.persistence.payment.PaymentTotal;
 import ee.revkassa.persistence.product.ProductMapper;
 import ee.revkassa.persistence.product.ProductRepository;
+import ee.revkassa.persistence.purchase.Purchase;
+import ee.revkassa.persistence.purchase.PurchaseRepository;
+import ee.revkassa.persistence.purchaseline.PurchaseLine;
 import ee.revkassa.persistence.purchaseline.PurchaseLineMapper;
 import ee.revkassa.persistence.purchaseline.PurchaseLineRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +26,8 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * The admin's overview: what needs attention (debts, payments to confirm, stock to refill or count) and the month's
@@ -34,12 +40,14 @@ public class DashboardService {
     public static final int LARGEST_DEBTS = 5;
     public static final int TOP_PRODUCTS = 5;
     public static final int UPCOMING_EVENTS = 3;
+    public static final int RECENT_PURCHASES = 10;
 
     private final MemberRepository memberRepository;
     private final MemberMapper memberMapper;
     private final PaymentRepository paymentRepository;
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
+    private final PurchaseRepository purchaseRepository;
     private final PurchaseLineRepository purchaseLineRepository;
     private final PurchaseLineMapper purchaseLineMapper;
     private final EventService eventService;
@@ -53,6 +61,7 @@ public class DashboardService {
         addStockToCheck(dto);
         addTopProductsOf(YearMonth.now(clock), dto);
         dto.setUpcomingEvents(eventService.getUpcomingEvents(UPCOMING_EVENTS));
+        addRecentPurchases(dto);
         return dto;
     }
 
@@ -86,6 +95,28 @@ public class DashboardService {
         dto.setMonth(month);
         dto.setTopProducts(purchaseLineMapper.toTopProductDtos(purchaseLineRepository.findTopSellers(
                 startOf(month), startOf(month.plusMonths(1)), PageRequest.of(0, TOP_PRODUCTS))));
+    }
+
+    private void addRecentPurchases(DashboardDto dto) {
+        List<Purchase> purchases = purchaseRepository.findRecent(PageRequest.of(0, RECENT_PURCHASES));
+        Map<Long, List<PurchaseLine>> linesByPurchaseId = purchases.isEmpty() ? Map.of()
+                : purchaseLineRepository.findAllByPurchaseIds(purchases.stream().map(Purchase::getId).toList()).stream()
+                .collect(Collectors.groupingBy(line -> line.getPurchase().getId()));
+        dto.setRecentPurchases(purchases.stream()
+                .map(purchase -> toRecentPurchaseDto(purchase, linesByPurchaseId.getOrDefault(purchase.getId(), List.of())))
+                .toList());
+    }
+
+    private RecentPurchaseDto toRecentPurchaseDto(Purchase purchase, List<PurchaseLine> lines) {
+        RecentPurchaseDto dto = new RecentPurchaseDto();
+        dto.setPurchaseId(purchase.getId());
+        dto.setCreatedAt(purchase.getCreatedAt());
+        dto.setMemberId(purchase.getMember().getId());
+        dto.setMemberName(purchase.getMember().getDisplayName());
+        dto.setStatus(purchase.getStatus());
+        dto.setTotalCents(purchase.getTotalCents());
+        dto.setLines(purchaseLineMapper.toPurchaseLineDtos(lines));
+        return dto;
     }
 
     private static OffsetDateTime startOf(YearMonth month) {

@@ -72,6 +72,37 @@
           </router-link>
         </section>
       </div>
+
+      <section class="list-card recent" aria-labelledby="recent-title">
+        <h2 id="recent-title">Viimased ostud</h2>
+        <p v-if="dashboard.recentPurchases.length === 0" class="empty text-muted">Oste veel pole.</p>
+        <div v-else class="table-card recent-table">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Aeg</th>
+                <th>Liige</th>
+                <th>Mida osteti</th>
+                <th class="num">Summa</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="purchase in dashboard.recentPurchases" :key="purchase.purchaseId"
+                  :class="{ 'row-reversed': purchase.status === 'REVERSED' }">
+                <td class="nowrap">{{ formatDate(purchase.createdAt) }}</td>
+                <td>
+                  <router-link :to="{ name: 'admin-member', params: { id: purchase.memberId } }">{{ purchase.memberName }}</router-link>
+                </td>
+                <td>
+                  {{ linesText(purchase) }}
+                  <StatusPill v-if="purchase.status === 'REVERSED'" label="tühistatud" tone="muted" />
+                </td>
+                <td class="num nowrap">{{ formatEuro(purchase.totalCents) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </template>
   </main>
 </template>
@@ -139,6 +170,10 @@ export default {
     },
     formatEuro(cents) {
       return formatEuro(cents)
+    },
+    // "2 × Saku, 1 × Kohv"
+    linesText(purchase) {
+      return purchase.lines.map(line => line.quantity + ' × ' + line.name).join(', ')
     },
     formatDate(value) {
       return formatDate(value, 'dateTime')
@@ -208,6 +243,27 @@ export default {
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 20px;
   align-items: start;
+}
+
+.recent {
+  margin-top: 20px;
+}
+
+.recent-table {
+  border: 0;
+  border-radius: 0;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.row-reversed td {
+  color: var(--color-text-muted);
+}
+
+.row-reversed .num {
+  text-decoration: line-through;
 }
 
 .list-card {
