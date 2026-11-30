@@ -4,6 +4,7 @@ import ee.revkassa.infrastructure.config.RevkassaProperties;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.mail.MailMessage;
+import ee.revkassa.infrastructure.mail.MailTemplates;
 import ee.revkassa.infrastructure.mail.Mailer;
 import ee.revkassa.infrastructure.security.PasswordService;
 import ee.revkassa.infrastructure.security.TokenService;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Map;
 
 /**
  * One-time links for setting a password: INVITE (new account, 7 days) and RESET ("Forgot password?", 1 hour).
@@ -35,6 +37,7 @@ public class PasswordLinkService {
     private final PasswordService passwordService;
     private final PasswordTokenRepository passwordTokenRepository;
     private final Mailer mailer;
+    private final MailTemplates mailTemplates;
     private final RevkassaProperties properties;
     private final Clock clock;
 
@@ -94,26 +97,10 @@ public class PasswordLinkService {
     }
 
     private MailMessage createEmail(Member member, PasswordTokenPurposeEnum purpose, String token) {
-        String link = createLink(token);
+        Map<String, Object> variables = Map.of("name", member.getDisplayName(), "link", createLink(token));
         return switch (purpose) {
-            case INVITE -> new MailMessage(member.getEmail(), "RevKassa: määra oma parool", """
-                    Tere, %s!
-
-                    Sulle on loodud RevKassa konto. Parooli määramiseks ava see link (kehtib 7 päeva):
-                    %s
-
-                    Seejärel saad sisse logida oma e-posti ja parooliga. Baaritahvlis saad edasi kasutada oma PIN-koodi.
-
-                    Kui sa seda kirja ei oodanud, võid selle lihtsalt kustutada.
-                    """.formatted(member.getDisplayName(), link));
-            case RESET -> new MailMessage(member.getEmail(), "RevKassa: parooli lähtestamine", """
-                    Tere, %s!
-
-                    Keegi (loodetavasti sina) palus RevKassa parooli lähtestamist. Uue parooli määramiseks ava see link (kehtib 1 tund):
-                    %s
-
-                    Kui sa seda ei palunud, ignoreeri seda kirja: sinu parool jääb samaks.
-                    """.formatted(member.getDisplayName(), link));
+            case INVITE -> mailTemplates.render(member.getEmail(), "RevKassa: määra oma parool", "password-invite", variables);
+            case RESET -> mailTemplates.render(member.getEmail(), "RevKassa: parooli lähtestamine", "password-reset", variables);
         };
     }
 

@@ -1,0 +1,73 @@
+// Estonian text for each backend errorCode (backend: infrastructure/error/Error.java). ApiError.message is English
+// and meant for developers; the user always sees the text from here. A new Error value needs a line here too.
+export const GENERIC_ERROR_MESSAGE = 'Midagi läks valesti. Proovi uuesti.'
+export const CONNECTION_ERROR_MESSAGE = 'Serveriga ei saanud ühendust. Kontrolli internetiühendust ja proovi uuesti.'
+
+const MESSAGES_BY_ERROR_CODE = {
+  101: 'Kirjet ei leitud.',
+  102: 'Andmeid ei leitud.',
+  103: 'Kontrolli välju.',
+  104: 'Vigane päring. Proovi uuesti.',
+  105: 'Keegi muutis vahepeal andmeid. Laadi leht uuesti.',
+  111: 'Vale PIN-kood.',
+  112: 'Konto ei ole aktiivne. Pöördu admini poole.',
+  113: 'Liiga palju valesid PIN-koode. Proovi hiljem uuesti.',
+  114: 'Vale e-post või parool.',
+  115: 'Sessioon aegus. Logi uuesti sisse.',
+  116: 'PIN-koodiga saab sisse logida ainult baari tahvlis.',
+  117: 'Liiga palju ebaõnnestunud katseid. Proovi hiljem uuesti.',
+  118: 'Ligipääs puudub. Laadi leht uuesti ja proovi uuesti.',
+  119: 'Seade on juba tühistatud.',
+  120: 'See seade on juba registreeritud.',
+  121: 'Link on aegunud või juba kasutatud. Küsi uus link.',
+  122: 'Liiga palju päringuid. Proovi hiljem uuesti.',
+  123: 'E-kirja ei õnnestunud saata. Proovi hiljem uuesti.',
+  124: 'Praegune parool on vale.',
+  125: 'Mõni toode on loendatud mitu korda.',
+  126: 'Mõni toode ei ole enam müügil.',
+  127: 'Hinnad muutusid. Kontrolli uut summat ja kinnita uuesti.',
+  128: 'See ost on juba tagasi võetud.',
+  129: 'Ostu saab tagasi võtta ainult 10 minuti jooksul.',
+  130: 'Sellist toodet ei ole.',
+  131: 'Makse andmed on veel seadistamata.',
+  132: 'See makse on juba kinnitatud või tagasi lükatud.',
+  133: 'See e-post on juba teisel liikmel kasutusel.',
+  134: 'Vähemalt üks aktiivne admin peab alles jääma.',
+  135: 'Sellise nimega liikmetase on juba olemas.',
+  136: 'See liikmetase on kasutusel ja seda ei saa kustutada. Muuda see mitteaktiivseks.',
+  137: 'Vähemalt üks liikmetase peab jääma aktiivseks.',
+  138: 'See liikmetase ei ole aktiivne.',
+  139: 'Liikmemaksu saab määrata alates jooksvast kuust.',
+  140: 'Selle kuu liikmemaks on sellele tasemele juba arvestatud.',
+  141: 'See tasu on juba tühistatud.',
+  142: 'Alguskuupäev ei tohi olla lõpukuupäevast hilisem.',
+  143: 'Praegune PIN-kood on vale.',
+  144: 'Seda PIN-koodi ei saa kasutada. Vali teine.',
+  145: 'Uus PIN-kood peab olema eelmisest erinev.',
+  146: 'Sellel liikmel ei ole võlga, mille kohta arve saata.',
+  147: 'See arve on juba saadetud.',
+  148: 'Üritus on lõpetatud või tühistatud ja seda ei saa enam muuta.',
+  149: 'Üritus on juba avaldatud.',
+  150: 'Üritus ei ole avaldatud.',
+  151: 'Üritusel on osalejad, seda ei saa avaldamata olekusse tagasi viia.',
+  152: 'See liige on üritusest juba eemaldatud.',
+  153: 'Üritusele registreerimine on suletud.',
+  154: 'Oled sellele üritusele juba registreerunud.',
+  155: 'Registreerumiseks logi sisse e-posti ja parooliga.',
+  156: 'Ürituse abiline ei ole seadistatud.',
+  157: 'Ürituse abiline ei vastanud. Proovi hiljem uuesti.',
+  158: 'Tänane abilise küsimuste limiit on täis. Proovi homme uuesti.',
+  500: GENERIC_ERROR_MESSAGE
+}
+
+export function getErrorMessage(errorCode) {
+  return MESSAGES_BY_ERROR_CODE[errorCode] || GENERIC_ERROR_MESSAGE
+}
+
+// For an axios error: no response means the request never reached the server (network down, server stopped)
+export function getErrorMessageFor(error) {
+  if (!error.response) {
+    return CONNECTION_ERROR_MESSAGE
+  }
+  return getErrorMessage(error.response.data && error.response.data.errorCode)
+}

@@ -53,7 +53,7 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   401 korral tühjendab interceptor praegu `sessionStorage`'i ise; F03 asendab selle `logout()`-iga.
   Router'is on seni ainult `/` (ajutine `LoginView.vue`, mille F04/F06 ehitavad).
 
-- [ ] **F03 · Router, sessioon ja navigatsioon** (M) — vajab B04
+- [x] **F03 · Router, sessioon ja navigatsioon** (M) — vajab B04
   Route'id: `/` sisselogimine (PIN või parool, F04/F06), `/set-password`, `/forgot-password`,
   `/buy`, `/buy/customise`, `/order`, `/done`, `/account`, `/admin/...`,
   `meta: { member: true }` / `meta: { admin: true }`.
@@ -74,8 +74,18 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   Valmis, kui: guard'id suunavad õigesti ja mõlemad navigatsioonid töötavad mõlemal laiusel; pärast
   väljalogimist (ka ebaõnnestunud logout-päringu korral) on `sessionStorage` tühi, päises pole eelmise
   liikme nime ega saldot ja "tagasi" nupp ei näita eelmise liikme lehti.
+  Tehtud: route'id ka `/events` ja kõigile admini vaadetele (loudend.md registri järgi); veel ehitamata vaated
+  näitavad `components/common/PagePlaceholder.vue` kaudu, mis task need lisab. Guard loeb ainult `sessionStorage`'it:
+  sessiooniga `/` → `/buy` (parooliga admin → `/admin`); liige `/admin/**` → `/buy`; PIN-iga admin → `/buy` +
+  teade "Admini lehtedele logi sisse parooliga." (`setNotice`/`takeNotice`). Päis loeb sessiooni uuesti igal
+  route'i vahetusel ja sündmusel `revkassa-session-changed` (`saveSession` saadab selle), nii et saldo uueneb kohe.
+  Telefoni admini tabid nagu AdminMobile mockupil (Ülevaade · Maksed · Ladu · Liikmed · Tasud · Üritused), laual
+  kõik 11. Väljalogimise järel jääb `sessionStorage`'isse ainult vue-routeri enda `vue-router:scroll` (kerimisasendid,
+  liikme andmeid pole). F05 lisab `logout()`-i taimeri peatamise.
+  Lisatud (30.11): liikme menüüs tab "Admin" (→ `/admin`) ainult parooliga sisse loginud adminile; admini päises
+  link "Osta" (→ `/buy`). Sisseloginu `/` → alati `/buy` (ka admin, F06 järgi).
 
-- [ ] **F04 · Avaleht ja PIN-i klahvistik** (M) — vajab B04, B05, B35
+- [x] **F04 · Avaleht ja PIN-i klahvistik** (M) — vajab B04, B05, B35
   `LoginView.vue` (`/`) küsib `GET /api/auth/device`: usaldatud seadmes näitab PIN-i
   klahvistikku (komponent `PinPad.vue`) ja väikest linki "Logi sisse parooliga", muidu ainult
   parooli vormi (F06). PIN-i klahvistik: kuus täppi, 3×4 klahvistik (C, 0, ⌫), automaatne saatmine 6. numbri järel,
@@ -83,20 +93,36 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   klahvistik keelatud, näitab ka järgmise lukustuse pikkust), töötavad ka klaviatuuri numbrid.
   Õnnestumine → `/buy`.
   Valmis, kui: backendi vastu testitud, k.a lukustus.
+  Tehtud: `components/forms/PinPad.vue` (täpid, klahvid, klaviatuur: numbrid, Backspace, Escape/Delete tühjendab;
+  sõnumid tulevad vanemalt `<slot>`-iga täppide ja klahvide vahele; 6. numbri järel `event-pin-entered` ja täpid
+  tühjenevad kohe). `utils/errorMessages.js` (kõik `Error` koodid eesti keeles, `getErrorMessageFor(error)` ka
+  võrguvea jaoks) ja `utils/lockout.js` (katsete, loenduri ja järgmise lukustuse tekstid) koos testidega.
+  Lukustuse kestuse ja järgmise taseme otsustab server; leht näitab ainult loendurit (`Retry-After`). Pärast lehe
+  uuesti laadimist on klahvistik lahti, aga server vastab ka õigele PIN-ile 429 ja loendur ilmub uuesti.
+  Seadme tühistamisel (116) lülitub vaade parooli vormile. Parooli vorm ise on F06 (praegu kohatäide).
 
-- [ ] **F05 · Tegevusetuse väljalogimine** (S) — pärast F03
+- [x] **F05 · Tegevusetuse väljalogimine** (S) — pärast F03
   `utils/idleLogout.js` (`start(ms, onExpire)`, `stop()`), käivitatakse `App.vue`-st: lähtestub
   puudutuse/klahvi/kerimise peale; aegumisel kutsub F03 `logout()`-i (tühjendab `sessionStorage`'i —
   sessioon + ostukorv — ja naaseb avalehele `/`); aeg sõltub `loginMethod`-ist: PIN **1 min**,
   parool **30 min**. Serveri 401 teeb sama.
   Valmis, kui: ühiktest võltstaimeritega; käsitsi kontroll, et ostukorv tühjeneb.
+  Tehtud: `idleLogout.start(ms, onExpire, onActivity)` — kolmas parameeter on valikuline. `App.vue` käivitab taimeri
+  sessiooni olemasolul (aeg `idleMinutesFor(session)`, `utils/session.js`) ja kasutab `onActivity`-t **keep-alive**'iks:
+  tegevuse ajal `GET /api/me` kõige rohkem iga 1/3 aegumisaja järel (PIN: 20 s), sest server näeb ainult päringuid,
+  mitte puudutusi — muidu aeguks 1-min PIN-sessioon serveris, kui liige alles valib tooteid. See värskendab ka päise
+  saldot. Une/taustal oleku järel kontrollitakse aega `visibilitychange` peale. `logout()` peatab taimeri.
+  Läbi proovitud: 90 s tegevust → sessioon elus; seejärel 1 min jõudeolekut → PIN-klahvistik, `sessionStorage` tühi.
 
-- [ ] **F06 · Parooliga sisselogimine** (S) — vajab B04, B05
+- [x] **F06 · Parooliga sisselogimine** (S) — vajab B04, B05
   `LoginView.vue` parooli vorm (komponent `PasswordLoginForm.vue`): e-post, parool, veateade,
   lukustuse teade (429), link "Unustasid parooli?". Õnnestumine → `/buy` (admin samuti; admini
   menüüsse pääseb päisest). Telefonis ja arvutis on see ainus sisselogimise viis.
+  Tehtud: `PasswordLoginForm.vue` teeb päringu ise ja annab sessiooni `event-logged-in`-iga `LoginView`-le (sama
+  `completeLogin` kui PIN-il). Lukustuse kast on ühine komponent `components/common/LockoutNotice.vue` (ka PIN-il).
+  Vale parooli korral tühjeneb parooliväli; usaldatud tahvlis on ka link tagasi PIN-i juurde.
 
-- [ ] **F30 · Parooli määramine ja unustatud parool** (S) — vajab B36
+- [x] **F30 · Parooli määramine ja unustatud parool** (S) — vajab B36
   Paroolireeglid (sama mis backendis `PasswordRules`): vähemalt 10 märki (kuni 72 baiti), suur- ja väiketäht, erimärk; sama märk ega järjestikune täht/number (`aaa`, `abc`, `123`, `321`) ei tohi olla kolm korda järjest. Kontrolli neid juba
   sisestamisel (`utils/passwordRules.js`, kasutab ka F32) ja näita nimekirjana, mis on täidetud.
   `SetPasswordView.vue` (`/set-password?token=`): uus parool kaks korda (paroolireeglid, kattuvad),
@@ -107,6 +133,11 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   hiljem), 103 `fieldErrors.password` (rikutud paroolireegel). Admini "Saada kutse uuesti": 123 (e-kirja
   ei õnnestunud saata, proovi uuesti).
   Valmis, kui: töötab 390px juures ja logiva saatjaga (link võetakse backendi logist).
+  Tehtud: `utils/passwordRules.js` (+ testid, samad reeglid mis backendis; 72 baidi reegel ilmub ainult rikkumisel),
+  `components/forms/PasswordRulesList.vue` (elav nimekiri, F32 kasutab), `components/common/AuthPage.vue` (vapp + veerg).
+  Token jääb aadressiribale meelega: telefonibrauser laeb vahelehe rakenduste vahetamisel uuesti ja link peab siis
+  ikka töötama. Puuduv token → kohe "Link ei kehti"; aegunud/kasutatud selgub salvestamisel (121), sest serveril
+  pole (ega peagi olema) tokeni kontrolli endpointi. Kutse kirja nime ("Tere, Rasmus!") leht ei näita samal põhjusel.
 
 - [ ] **F31 · Admin: seadmed** (S) — vajab B38
   Admini menüüpunkt "Seadmed": nimekiri (nimi, registreeritud, viimati kasutatud, Tühistatud),

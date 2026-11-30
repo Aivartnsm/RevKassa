@@ -15,7 +15,9 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.DataNotFoundException;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.infrastructure.mail.MailMessage;
 import ee.revkassa.infrastructure.mail.MailSendFailedException;
+import ee.revkassa.infrastructure.mail.MailTemplates;
 import ee.revkassa.infrastructure.mail.Mailer;
 import ee.revkassa.persistence.invoice.Invoice;
 import ee.revkassa.persistence.invoice.InvoiceMapper;
@@ -70,6 +72,7 @@ public class InvoiceService {
     private final OrganisationRepository organisationRepository;
     private final AccountEntryService accountEntryService;
     private final Mailer mailer;
+    private final MailTemplates mailTemplates;
     private final RevkassaProperties properties;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
@@ -103,7 +106,7 @@ public class InvoiceService {
         }
         // Not saved: the same email the member would get now, with the next free number
         Invoice invoice = createInvoice(member, balanceCents, null);
-        InvoiceEmail email = composeEmail(invoice, organisation);
+        MailMessage email = toMailMessage(composeEmail(invoice, organisation));
         return new InvoicePreviewDto(invoice.getNumber(), invoice.getAmountCents(), invoice.getDueDate(),
                 email.to(), email.subject(), email.body());
     }
@@ -219,7 +222,7 @@ public class InvoiceService {
 
     private void send(Invoice invoice, Organisation organisation) {
         try {
-            mailer.send(composeEmail(invoice, organisation).toMailMessage());
+            mailer.send(toMailMessage(composeEmail(invoice, organisation)));
             invoice.setStatus(InvoiceStatusEnum.SENT);
             invoice.setSentAt(now());
             invoice.setError(null);
@@ -244,6 +247,10 @@ public class InvoiceService {
         return new InvoiceEmail(invoice.getEmailTo(), invoice.getMember().getDisplayName(), invoice.getNumber(),
                 invoice.getAmountCents(), invoice.getDueDate(), organisation.getName(), organisation.getIban(),
                 periodStart, openingBalanceCents, entries, periodEnd);
+    }
+
+    private MailMessage toMailMessage(InvoiceEmail email) {
+        return mailTemplates.render(email.to(), email.subject(), "invoice", email.variables());
     }
 
     private OffsetDateTime periodStartFor(Long memberId, OffsetDateTime periodEnd) {

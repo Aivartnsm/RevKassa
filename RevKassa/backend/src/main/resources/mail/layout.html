@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!--/* Shared frame of every HTML email. Light on purpose: mail apps' dark modes garble dark emails. Tables and inline
+       styles, because Outlook and Gmail ignore most other CSS. The coat of arms is attached to the email (cid:crest)
+       and always shown in its original colours. */-->
+<html lang="et" th:fragment="email(title, preheader, content)" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title th:text="${title}">RevKassa</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #EEF1EF;">
+<!--/* The first line mail apps show in the inbox list, hidden in the email itself */-->
+<div style="display: none; max-height: 0; overflow: hidden; mso-hide: all;" th:text="${preheader}">Eelvaade</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #EEF1EF;">
+  <tr>
+    <td align="center" style="padding: 24px 12px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
+             style="max-width: 560px; background-color: #FFFFFF; border: 1px solid #D9DFDC; border-radius: 12px;">
+        <!--/* Flag colours: green and black band at the top */-->
+        <tr>
+          <td style="height: 6px; line-height: 6px; font-size: 0; background-color: #0F7A3E; border-radius: 12px 12px 0 0;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td style="height: 6px; line-height: 6px; font-size: 0; background-color: #0B0D0C;">&nbsp;</td>
+        </tr>
+        <tr>
+          <td align="center" style="padding: 28px 32px 8px;">
+            <img src="cid:crest" width="96" height="95" alt="Revelia vapp"
+                 style="display: block; width: 96px; height: auto; border: 0;">
+            <div style="padding-top: 12px; font-family: 'Arial Narrow', Arial, Helvetica, sans-serif; font-size: 22px;
+                        font-weight: bold; letter-spacing: 4px; text-transform: uppercase; color: #0B0D0C;">Revelia</div>
+            <div style="width: 40px; height: 2px; margin: 10px auto 0; background-color: #C9A24A; font-size: 0; line-height: 2px;">&nbsp;</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding: 16px 32px 32px; font-family: Arial, Helvetica, sans-serif; font-size: 16px; line-height: 1.5;
+                     color: #1A1F1D;">
+            <div th:replace="${content}">Sisu</div>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding: 18px 32px; background-color: #F6F8F7; border-top: 1px solid #E3E8E5; border-radius: 0 0 12px 12px;
+                     font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: 1.5; color: #5F6B66;">
+            <div th:if="${organisationName}" th:text="${organisationName}" style="font-weight: bold; color: #1A1F1D;">MTÜ Revelia</div>
+            <div>See on RevKassa automaatne kiri. RevKassa ei küsi sinult kunagi e-postiga parooli ega PIN-koodi.</div>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

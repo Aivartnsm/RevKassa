@@ -1,0 +1,10 @@
+Tere, [(${name})]!
+
+[(${changedBy})] muutis [(${changedAt})] RevKassas ühingu IBAN-i, kuhu liikmed raha kannavad.
+
+Vana IBAN: [(${oldIban})]
+Uus IBAN:  [(${newIban})]
+Saaja:     [(${payeeName})]
+
+Kui see muudatus on teile teada, pole vaja midagi teha.
+Kui mitte, logi kohe sisse, pane õige IBAN tagasi ja vaheta adminide paroolid.

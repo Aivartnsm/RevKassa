@@ -6,6 +6,7 @@ import ee.revkassa.infrastructure.config.ClockConfig;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.mail.MailMessage;
+import ee.revkassa.infrastructure.mail.MailTemplates;
 import ee.revkassa.infrastructure.mail.MailSendFailedException;
 import ee.revkassa.infrastructure.mail.Mailer;
 import ee.revkassa.infrastructure.validation.Iban;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -42,6 +44,7 @@ public class OrganisationService {
     private final OrganisationMapper organisationMapper;
     private final MemberRepository memberRepository;
     private final Mailer mailer;
+    private final MailTemplates mailTemplates;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -105,22 +108,14 @@ public class OrganisationService {
         log.info("IBAN change emailed to admins: changedBy={}", changedBy.getId());
     }
 
-    private static MailMessage createIbanChangedEmail(Member admin, String oldIban, Organisation organisation,
-                                                      Member changedBy) {
+    private MailMessage createIbanChangedEmail(Member admin, String oldIban, Organisation organisation, Member changedBy) {
         String changedAt = organisation.getUpdatedAt().atZoneSameInstant(ClockConfig.APP_ZONE).format(EMAIL_TIME);
-        return new MailMessage(admin.getEmail(), "RevKassa: ühingu IBAN muudeti", """
-                Tere, %s!
-
-                %s muutis %s RevKassas ühingu IBAN-i, kuhu liikmed raha kannavad.
-
-                Vana IBAN: %s
-                Uus IBAN:  %s
-                Saaja:     %s
-
-                Kui see muudatus on teile teada, pole vaja midagi teha.
-                Kui mitte, logi kohe sisse, pane õige IBAN tagasi ja vaheta adminide paroolid.
-                """.formatted(admin.getDisplayName(), changedBy.getDisplayName(), changedAt,
-                oldIban == null ? NO_IBAN : Iban.group(oldIban), Iban.group(organisation.getIban()),
-                organisation.getName()));
+        return mailTemplates.render(admin.getEmail(), "RevKassa: ühingu IBAN muudeti", "iban-changed", Map.of(
+                "name", admin.getDisplayName(),
+                "changedBy", changedBy.getDisplayName(),
+                "changedAt", changedAt,
+                "oldIban", oldIban == null ? NO_IBAN : Iban.group(oldIban),
+                "newIban", Iban.group(organisation.getIban()),
+                "payeeName", organisation.getName()));
     }
 }

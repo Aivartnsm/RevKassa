@@ -36,6 +36,7 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --touch-min: 44px;
+  --tabbar-height: 64px;
 
   color-scheme: dark;
 }
@@ -226,6 +227,21 @@ button:disabled {
   background: var(--color-error-bg);
   border: 1px solid var(--color-debt);
   color: var(--color-error-text);
+}
+
+/* Error under a form */
+.form-error {
+  color: var(--color-error-text);
+}
+
+/* Read by screen readers, not shown */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,16 +2,18 @@ package ee.revkassa.service;
 
 import ee.revkassa.controller.me.dto.AccountEntryDto;
 import ee.revkassa.infrastructure.config.ClockConfig;
-import ee.revkassa.infrastructure.mail.MailMessage;
 import ee.revkassa.infrastructure.validation.Iban;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
- * The text of one invoice email, in Estonian with Estonian formats ("27,40 €", "30.10.2026"). The balance lines start
+ * The data of one invoice email, in Estonian with Estonian formats ("27,40 €", "30.10.2026"). The balance lines start
  * from the opening balance and end at the closing balance, which is the debt, so the lines always add up.
  */
 public record InvoiceEmail(String to, String memberName, String number, long amountCents, LocalDate dueDate,
@@ -23,40 +25,40 @@ public record InvoiceEmail(String to, String memberName, String number, long amo
     private static final char MINUS = '−';
     private static final char THOUSANDS_SEPARATOR = ' ';
 
-    public MailMessage toMailMessage() {
-        return new MailMessage(to, subject(), body());
-    }
-
     public String subject() {
         return "Arve " + number + " · " + payeeName;
     }
 
-    public String body() {
-        return """
-                Tere, %s!
+    /** For the invoice.txt and invoice.html templates (MailTemplates). */
+    public Map<String, Object> variables() {
+        return Map.of(
+                "memberName", memberName,
+                "number", number,
+                "amount", formatEuro(amountCents),
+                "dueDate", formatDate(dueDate),
+                "payeeName", payeeName,
+                "iban", Iban.group(iban),
+                "balanceLines", balanceLines(),
+                "lines", lineRows());
+    }
 
-                Sinu RevKassa saldo on miinuses. Palun tasu võlg hiljemalt %s.
+    // The same lines as balanceLines(), as table rows for the HTML version
+    private List<Map<String, Object>> lineRows() {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        rows.add(row(periodStart, "Algsaldo", openingBalanceCents, true));
+        for (AccountEntryDto entry : entries) {
+            rows.add(row(entry.getCreatedAt(), entry.getDescription(), entry.getAmountCents(), false));
+        }
+        rows.add(row(periodEnd, "Lõppsaldo", -amountCents, true));
+        return rows;
+    }
 
-                Arve number:        %s
-                Tasumisele kuulub:  %s
-                Maksetähtaeg:       %s
-
-                Makseandmed
-                Saaja:     %s
-                IBAN:      %s
-                Selgitus:  Arve %s
-                Summa:     %s
-
-                Saldo muutused
-                %s
-
-                Kui oled juba maksnud, teata maksest RevKassas (Konto → Teata maksest) ja admin kinnitab selle.
-                See arve on maksenõue, mitte käibemaksuarve.
-
-                Tervitades
-                %s
-                """.formatted(memberName, formatDate(dueDate), number, formatEuro(amountCents), formatDate(dueDate),
-                payeeName, Iban.group(iban), number, formatEuro(amountCents), balanceLines(), payeeName);
+    private static Map<String, Object> row(OffsetDateTime at, String description, long amountCents, boolean isBalance) {
+        return Map.of("date", formatDate(at.atZoneSameInstant(ClockConfig.APP_ZONE).toLocalDate()),
+                "description", Objects.requireNonNullElse(description, ""),
+                "amount", formatEuro(amountCents),
+                "negative", amountCents < 0,
+                "balance", isBalance);
     }
 
     private String balanceLines() {

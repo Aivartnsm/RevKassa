@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<!--/* Pieces shared by the HTML emails */-->
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--/* A green button that also works in Outlook (a table cell, not CSS on the link alone) */-->
+<table th:fragment="button(link, label)" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin: 24px 0;">
+  <tr>
+    <td style="border-radius: 10px; background-color: #0F7A3E;">
+      <a th:href="${link}" th:text="${label}" href="#"
+         style="display: inline-block; padding: 14px 28px; font-family: Arial, Helvetica, sans-serif; font-size: 16px;
+                font-weight: bold; color: #FFFFFF; text-decoration: none; border-radius: 10px;">Nupp</a>
+    </td>
+  </tr>
+</table>
+
+<!--/* The link written out, for mail apps that hide buttons and for people who copy it */-->
+<p th:fragment="linkFallback(link)" style="margin: 0 0 16px; font-size: 13px; line-height: 1.5; color: #5F6B66;">
+  Kui nupp ei tööta, kopeeri see aadress brauserisse:<br>
+  <a th:href="${link}" th:text="${link}" href="#" style="color: #0F7A3E; word-break: break-all;">link</a>
+</p>
+
+</body>
+</html>

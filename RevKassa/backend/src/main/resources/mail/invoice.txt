@@ -1,0 +1,22 @@
+Tere, [(${memberName})]!
+
+Sinu RevKassa saldo on miinuses. Palun tasu võlg hiljemalt [(${dueDate})].
+
+Arve number:        [(${number})]
+Tasumisele kuulub:  [(${amount})]
+Maksetähtaeg:       [(${dueDate})]
+
+Makseandmed
+Saaja:     [(${payeeName})]
+IBAN:      [(${iban})]
+Selgitus:  Arve [(${number})]
+Summa:     [(${amount})]
+
+Saldo muutused
+[(${balanceLines})]
+
+Kui oled juba maksnud, teata maksest RevKassas (Konto → Teata maksest) ja admin kinnitab selle.
+See arve on maksenõue, mitte käibemaksuarve.
+
+Tervitades
+[(${payeeName})]

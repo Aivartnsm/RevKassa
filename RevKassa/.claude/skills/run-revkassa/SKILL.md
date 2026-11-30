@@ -56,6 +56,8 @@ cd frontend && npm run build    # kompileerimise kontroll
 
 ## E-post arenduses
 Ilma `spring.mail.host`-ita kirjutab rakendus arve e-kirjad logisse (otsi `Mailer` logiridu).
+HTML-versioon salvestatakse faili `${java.io.tmpdir}/revkassa-mail/` (WSL-is `/tmp/revkassa-mail/`, Windowsis
+`%TEMP%\revkassa-mail\`); täpne tee on logireal "HTML version of the email saved for preview". Ava see brauseris.
 Ära kunagi suuna arendust päris SMTP serverile päris liikmete aadressidega.
 
 ## Muudatuse kontrollimine

@@ -100,6 +100,25 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   `REVKASSA_INVOICE_DUE_DAYS` (org-name ja iban viis B39 andmebaasi).
   Valmis, kui: testid näitavad, et ilma hostita kasutatakse logivat saatjat ja seaded seotakse.
 
+- [x] **B40 · Bränditud HTML e-kirjad** (S) — pärast B25, B26, B36, B39
+  Kõik e-kirjad (parooli kutse ja lähtestamine, arve, IBAN-i muutmise teade) saadetakse HTML + tekst (multipart)
+  kujul ühingu identiteediga. Mallid koodis, mitte rakenduses muudetavad (lingid ja makseandmed on turvatundlikud):
+  Thymeleaf'i tuum (mitte web starter) ja kaust `src/main/resources/mail/` — iga kirja kohta `<nimi>.html` ja
+  `<nimi>.txt` ning ühine `layout.html` (rohe-must lipuriba, vapp originaalvärvides kirja sees manusena `cid:crest`,
+  ~240px PNG, nimi "Revelia", jalusesse ühingu nimi andmebaasist (B39)). Hele taust (kirjarakenduste tume režiim
+  rikub tumedaid kirju), tabelipaigutus ja inline-stiilid, roheline nupp + link välja kirjutatuna. Tekstiversioon
+  jääb sõna-sõnalt samaks nagu enne (testid ja lingi kuju). Kirjade sõnastus ainult mallides, teenused annavad
+  muutujad. Arenduses (`LoggingMailer`) salvestatakse HTML faili, mida saab brauseris avada (tee logis).
+  Valmis, kui: testid katavad mallide renderdamise (nimi HTML-is escape'itud, link olemas), multipart-kirja koos
+  vapiga, olemasolevad e-kirja testid läbivad muutmata tekstiga, ja kirjad on läbi vaadatud brauseris.
+  Tehtud: `infrastructure/mail/MailTemplates.render(to, subject, template, variables)` → `MailMessage(to, subject,
+  body, htmlBody)` (tekst on alati olemas; 3-argumendiline konstruktor jääb lihttekstiks). Igale mallile lisanduvad
+  `organisationName` (andmebaasist, võib puududa) ja `appUrl`. Mallid: `password-invite`, `password-reset`, `invoice`,
+  `iban-changed` + `layout.html`, `parts.html` (nupp, lingi varuvariant), `crest.png` (240px vapist). `SmtpMailer`
+  saadab HTML-iga kirja multipart'ina (`cid:crest` manusena), `LoggingMailer` salvestab HTML-i kausta
+  `${java.io.tmpdir}/revkassa-mail/` (vapp faili sees data-URI-na, tee logis). Arve eelvaade (`GET …/preview`) näitab
+  endiselt tekstiversiooni. CRLF-iga mallid (Windowsi checkout) normaliseeritakse `\n`-iks.
+
 - [x] **B36 · Parooli lingid** (M) — pärast B04, B25
   `PasswordToken` entiteet (`persistence/passwordtoken/`). `PasswordLinkService.send(member,
   purpose, createdBy)`: tühistab liikme kehtivad lingid (`used_at = now`), loob tokeni
