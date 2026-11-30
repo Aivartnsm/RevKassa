@@ -44,7 +44,7 @@ export default {
         { label: 'Tooted', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product'] },
         { label: 'Tarne', routeName: 'admin-delivery', activeOn: ['admin-delivery'] },
         { label: 'Inventuur', routeName: 'admin-stocktake', activeOn: ['admin-stocktake'] },
-        { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments'] },
+        { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
         { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members'] },
         { label: 'Liikmemaks', routeName: 'admin-fees', activeOn: ['admin-fees'] },
         { label: 'Arved', routeName: 'admin-invoices', activeOn: ['admin-invoices'] },
@@ -54,7 +54,7 @@ export default {
       ],
       phoneTabs: [
         { label: 'Ülevaade', routeName: 'admin-dashboard', activeOn: ['admin-dashboard', 'admin-reports', 'admin-devices'] },
-        { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments'] },
+        { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
         { label: 'Ladu', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product', 'admin-delivery', 'admin-stocktake'] },
         { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members'] },
         { label: 'Tasud', routeName: 'admin-fees', activeOn: ['admin-fees', 'admin-invoices'] },

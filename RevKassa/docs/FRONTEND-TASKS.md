@@ -212,25 +212,34 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 4 — Konto ja maksed
 
-- [ ] **F33 · Admin: ühingu andmed** (S) — vajab B39
+- [x] **F33 · Admin: ühingu andmed** (S) — vajab B39
   Vorm: saaja nimi ja IBAN (kuvatakse nelja kaupa grupeeritult). Vigane IBAN → 400 teade välja juures,
   409 → "Keegi muutis andmeid, laadi uuesti". Liikme makseekraan näitab neid andmeid (F14).
+  Tehtud: `AdminOrganisationView`, route `/admin/organisation` (mockupis pole; menüüs "Maksed" all, link Maksete
+  lehelt, sest 12. menüüpunkt laual ei mahu). IBAN grupeeritakse `formatIban` abil (ka välja lahkumisel), kontrollib
+  server; väljaviga välja all. Seadistamata andmete hoiatus. IBAN-i muutmise järel teade, et adminid said kirja.
 
-- [ ] **F13 · Minu konto** (M) — vajab B14, B15
+- [x] **F13 · Minu konto** (M) — vajab B14, B15
   Saldokaart ("Sinu võlg" / "Sinu ettemaks"), ootel maksed, ajalugu nupuga "Laadi veel".
   Tahvel: vasakul saldo ja maksevorm, paremal ootel maksed ja ajalugu.
+  Tehtud: `AccountView` (saldo värskelt `GET /api/me`-st, ootel maksed, ajalugu 20 kaupa + "Laadi veel", sissetulek
+  "+"-märgiga). Maksevorm lisandub F14-ga vasakusse veergu; seal on praegu PIN-i ja parooli muutmise nupud.
 
-- [ ] **F32 · Parooli muutmine** (S) — vajab B37
+- [x] **F32 · Parooli muutmine** (S) — vajab B37
   Konto lehel nupp "Muuda parooli" → praegune parool, uus kaks korda (paroolireeglid). Õnnestumisel
   "Parool muudetud".
   Veakoodid eesti keelde: 124 (praegune parool on vale, `remainingAttempts`), 429 + 117 (liiga palju
   valesid katseid, `Retry-After`), 103 `fieldErrors.newPassword`. Liige ilma paroolita (ainult PIN)
   saab 124 — tal tuleb parool määrata "Unustasid parooli?" lingiga.
+  Tehtud: `components/forms/ChangePasswordForm.vue` (paroolireeglite nimekiri, lukustus `LockoutNotice`-iga, 124 korral
+  vihje ja link "Unustasid parooli?").
 
-- [ ] **F29 · PIN-i muutmine** (S) — vajab B34
+- [x] **F29 · PIN-i muutmine** (S) — vajab B34
   Konto lehel nupp "Muuda PIN-koodi" → vorm: praegune PIN, uus PIN, uus PIN uuesti (numbriklaviatuur,
   peidetud sisestus). Frontendis kontroll: 6 numbrit, uued kattuvad. Õnnestumisel teade
   "PIN-kood muudetud", vead backendi `message` järgi.
+  Tehtud: `components/forms/ChangePinForm.vue`. Vead `errorCode` järgi eesti keeles (projekti reegel, mitte
+  ingliskeelne `message`): 143/144 koos `remainingAttempts`-iga, 145, 429 → lukustus. PIN-väljad tühjendatakse iga vea järel.
 
 - [ ] **F14 · Maksa või maksa ette** (S) — vajab B15
   Pangaülekande andmed (`GET /api/payments/details`): saaja, IBAN ja selgitus kopeerimisnuppudega.

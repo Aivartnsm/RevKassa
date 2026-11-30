@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centsToEuroInput, formatDate, formatEuro, parseEuroInput, parseWholeNumberInput } from './format'
+import { centsToEuroInput, formatDate, formatEuro, formatIban, parseEuroInput, parseWholeNumberInput } from './format'
 
 const NBSP = ' '
 const MINUS = '−'
@@ -103,5 +103,19 @@ describe('parseWholeNumberInput', () => {
     for (const text of ['', '-1', '1,5', '1.5', 'abc', '2 0']) {
       expect(parseWholeNumberInput(text)).toBeNull()
     }
+  })
+})
+
+describe('formatIban', () => {
+  it('groupsByFour', () => {
+    expect(formatIban('EE382200221020145685')).toBe('EE38 2200 2210 2014 5685')
+  })
+
+  it('spacesAndLowerCase_areNormalised', () => {
+    expect(formatIban('ee38 2200221020145685')).toBe('EE38 2200 2210 2014 5685')
+  })
+
+  it('missingIban_isEmpty', () => {
+    expect(formatIban(null)).toBe('')
   })
 })

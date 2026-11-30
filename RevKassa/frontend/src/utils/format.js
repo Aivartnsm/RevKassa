@@ -54,6 +54,16 @@ export function centsToEuroInput(cents) {
 }
 
 /**
+ * Groups an IBAN by four for reading and copying: "EE382200221020145685" → "EE38 2200 2210 2014 5685".
+ */
+export function formatIban(iban) {
+  if (!iban) {
+    return ''
+  }
+  return iban.replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ')
+}
+
+/**
  * Formats a date from the API in Tallinn time.
  * value: "2026-10-16" (a calendar date) or an ISO date-time such as "2026-10-16T19:30:00+03:00".
  * style: "date" → "16.10.2026", "short" → "16. okt", "dateTime" → "16.10.2026 19:30".
