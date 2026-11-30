@@ -93,6 +93,13 @@
         <button v-if="hasMorePurchases" type="button" class="btn btn-secondary" :disabled="isLoadingPurchases"
                 @click="loadPurchases(purchasePage + 1)">Laadi veel</button>
       </section>
+
+      <section class="card section" aria-labelledby="invoices-title">
+        <h2 id="invoices-title">Arved</h2>
+        <p v-if="invoices.length === 0" class="text-muted">Arveid pole saadetud.</p>
+        <InvoiceList :invoices="invoices" :show-member="false" @event-updated="replaceInvoice" />
+        <button v-if="hasMoreInvoices" type="button" class="btn btn-secondary" @click="loadInvoices(invoicePage + 1)">Laadi veel</button>
+      </section>
     </template>
 
     <NewPinModal v-if="shownPin" :member-name="member.displayName" :pin="shownPin" @event-close="shownPin = null" />
@@ -101,11 +108,13 @@
 
 <script>
 import AdminLevelService from '@/api-services/AdminLevelService'
+import AdminInvoiceService from '@/api-services/AdminInvoiceService'
 import AdminMemberService from '@/api-services/AdminMemberService'
 import PurchaseService from '@/api-services/PurchaseService'
 import StatusPill from '@/components/common/StatusPill.vue'
 import MemberForm from '@/components/forms/MemberForm.vue'
 import NewPinModal from '@/components/modals/NewPinModal.vue'
+import InvoiceList from '@/components/tables/InvoiceList.vue'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro, parseSignedEuroInput } from '@/utils/format'
 import { memberErrorFor, purchaseLinesText, ROLE_LABELS } from '@/utils/members'
@@ -115,7 +124,7 @@ const MAX_ADJUSTMENT_CENTS = 10000000
 
 export default {
   name: 'AdminMemberView',
-  components: { MemberForm, NewPinModal, StatusPill },
+  components: { InvoiceList, MemberForm, NewPinModal, StatusPill },
   data() {
     return {
       member: null,
@@ -133,6 +142,9 @@ export default {
       hasMorePurchases: false,
       isLoadingPurchases: false,
       confirmingPurchaseId: null,
+      invoices: [],
+      invoicePage: 0,
+      hasMoreInvoices: false,
       shownPin: null
     }
   },
@@ -165,6 +177,18 @@ export default {
         })
         .catch(error => this.pageError = getErrorMessageFor(error))
         .finally(() => this.isLoadingPurchases = false)
+    },
+    loadInvoices(page) {
+      AdminInvoiceService.getInvoices(page, this.memberId)
+        .then(response => {
+          this.invoices = page === 0 ? response.data.invoices : [...this.invoices, ...response.data.invoices]
+          this.invoicePage = response.data.page
+          this.hasMoreInvoices = response.data.hasMore
+        })
+        .catch(error => this.pageError = getErrorMessageFor(error))
+    },
+    replaceInvoice(updated) {
+      this.invoices = this.invoices.map(invoice => (invoice.invoiceId === updated.invoiceId ? updated : invoice))
     },
     updateMember(memberRequest) {
       this.startAction()
@@ -276,6 +300,7 @@ export default {
   beforeMount() {
     this.loadMember()
     this.loadPurchases(0)
+    this.loadInvoices(0)
   }
 }
 </script>

@@ -299,7 +299,7 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 6 — Tasud ja arved
 
-- [ ] **F20 · Admin: liikmemaksud** (S) — vajab B22, B24
+- [x] **F20 · Admin: liikmemaksud** (S) — vajab B22, B24
   Praegune tasu taseme kaupa ja ajalugu; "Muuda tasusid" (summa eurodes taseme kohta, alates
   kuust, vaikimisi järgmine kuu). Eurod sisestatakse komaga (nt 23,40) ja saadetakse sentides.
   `upcoming` → "Alates <kuu>: <summa>". Koodid: 139 → "Möödunud kuu tasusid ei saa muuta";
@@ -308,13 +308,20 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   kohustusliku märkusega. Menüüpunkt "Tasud".
   Märkuse välja juures vihje "Liige näeb põhjust oma saldo ajaloos". Tühistamine on lõplik (kinnitusdialoog).
   Kood 141 → "Tasu on juba tühistatud", laadi nimekiri uuesti.
+  Tehtud: `AdminFeesView` (`/admin/fees`, laual menüüs "Liikmemaks", telefonis "Tasud"): taseme tasu + "Alates <kuu>",
+  ajalugu kuude kaupa (`utils/fees.js`, tulevane märgiga "tulekul"), vorm kuu valikuga (jooksev kuu kuni +3, vaikimisi
+  järgmine; eeltäidetud tuleva või praeguse summaga), võetud tasud viimase 3 kuu kaupa. Tühistamine: põhjus + vihje,
+  siis `components/modals/ConfirmModal.vue`. Kuud `utils/dateRanges.js` (`currentMonth`, `addMonths`, Tallinna aeg).
 
-- [ ] **F21 · Admin: arvete saatmine** (M) — vajab B26
+- [x] **F21 · Admin: arvete saatmine** (M) — vajab B26
   Võlglased: nimi, võlg, e-post, viimane arve. Linnukesed, eelvalitud = 7 päeva jooksul
   arvet pole saadetud. "Eelvaade" näitab ühe liikme kirja. "Saada n arvet" (kinnitusdialoog, nupp keelatud
   saatmise ajal) → tulemus liikme kaupa (Saadetud / Ebaõnnestus + põhjus, Saada uuesti).
   Arvete ajalugu liikme detailis. Menüüpunkt "Arved".
   Valmis, kui: töötab laua ja telefoni laiusel; testitud logiva saatjaga.
+  Tehtud: `AdminInvoicesView` (linnukesed, "Vali kõik"/"Tühjenda", eelvaade tekstiversioonina, kinnitusaken, tulemus
+  liikme real, kokkuvõte; 131 → link ühingu andmetele). `components/tables/InvoiceList.vue` ("Saada uuesti" FAILED arvel)
+  arvete lehel ja liikme detailis (`GET /api/admin/invoices?memberId=`). Lehtede vahel lingid Liikmemaks ↔ Arved.
 
 ## Verstapost 7 — Üritused
 
