@@ -3,7 +3,8 @@
     <div class="page-header">
       <h1>Kinnitamata maksed</h1>
       <div class="page-actions">
-        <router-link :to="{ name: 'admin-cash' }" class="btn btn-secondary">Kassa</router-link>
+        <!-- On the desktop Kassa has its own tab; the phone tab bar has no room for it -->
+        <router-link :to="{ name: 'admin-cash' }" class="btn btn-secondary phone-only">Kassa</router-link>
         <router-link :to="{ name: 'admin-organisation' }" class="btn btn-secondary">Ühingu andmed</router-link>
         <button type="button" class="btn btn-primary btn-header" @click="openPaymentForm">Sisesta makse</button>
       </div>
@@ -214,6 +215,12 @@ export default {
 </script>
 
 <style scoped>
+@media (min-width: 768px) {
+  .phone-only {
+    display: none;
+  }
+}
+
 .payments-page {
   max-width: 960px;
 }

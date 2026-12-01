@@ -432,3 +432,17 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 - [x] **F47 · 35€ klubi** (S) — vajab B45
   Liikme vormis linnuke "35€ klubi" (summa praeguse klubitasu järgi), liikmete tabelis märk; liikmemaksu lehel
   klubitasu ja selle muutmine alates kuust.
+
+## Verstapost 11 — Logid ja valve (01.12.2026)
+
+- [ ] **F48 · Kassa oma vahelehele** (S)
+  "Kassa" admini menüüs eraldi, mitte Maksete all.
+
+- [ ] **F49 · Logid** (M) — vajab B46
+  Admini leht "Logid": tabel aeg, kes (ees- ja perenimi), mida tegi, millega, üksikasjad; filtrid (periood, liige,
+  kategooria, otsing); "Näita vanemaid".
+
+- [ ] **F50 · Valve** (M) — vajab B47
+  Lubatud liikmetele menüüs "Valve": viimase valve märkused; õllede loendus (nagu Inventuur); kassa loendus;
+  märkuste väli "Märkused viimasest valvest"; Salvesta. PIN-iga 30 min ooteaeg sellel lehel, nupp "Lõpeta valve".
+  Admin: valve tasemete valik ja kannete nimekiri.

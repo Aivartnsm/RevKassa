@@ -1,6 +1,5 @@
 <template>
   <main class="admin-page cash-page">
-    <router-link :to="{ name: 'admin-payments' }" class="back-link">‹ Maksed</router-link>
     <h1>Kassa</h1>
     <p class="text-muted">
       Sularahaostud lähevad siia, mitte liikme saldole. Kui viid raha panka, paned vahetusraha juurde või loed kassa

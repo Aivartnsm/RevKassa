@@ -13,6 +13,16 @@
         <span v-if="tab.routeName === 'admin-payments' && pendingCount > 0" class="tab-badge"
               :aria-label="pendingCount + ' kinnitamata'">{{ pendingCount }}</span>
       </router-link>
+      <!-- Pages used now and then, so the menu stays on one row -->
+      <div ref="more" class="more">
+        <button type="button" class="admin-tab more-toggle" :class="{ 'admin-tab--active': isMoreActive }"
+                :aria-expanded="isMoreOpen" aria-haspopup="true" @click="isMoreOpen = !isMoreOpen">Rohkem ▾</button>
+        <div v-if="isMoreOpen" class="more-menu">
+          <router-link v-for="tab in moreTabs" :key="tab.routeName" :to="{ name: tab.routeName }" class="more-item"
+                       :class="{ 'more-item--active': isActive(tab) }" :aria-current="isActive(tab) ? 'page' : null"
+                       @click="isMoreOpen = false">{{ tab.label }}</router-link>
+        </div>
+      </div>
     </nav>
 
     <div class="admin-actions">
@@ -52,17 +62,22 @@ export default {
         { label: 'Tooted', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product'] },
         { label: 'Tarne', routeName: 'admin-delivery', activeOn: ['admin-delivery'] },
         { label: 'Inventuur', routeName: 'admin-stocktake', activeOn: ['admin-stocktake'] },
+        { label: 'Kassa', routeName: 'admin-cash', activeOn: ['admin-cash'] },
         { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
         { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members', 'admin-member'] },
         { label: 'Liikmemaks', routeName: 'admin-fees', activeOn: ['admin-fees'] },
         { label: 'Arved', routeName: 'admin-invoices', activeOn: ['admin-invoices'] },
-        { label: 'Üritused', routeName: 'admin-events', activeOn: ['admin-events', 'admin-event'] },
+        { label: 'Üritused', routeName: 'admin-events', activeOn: ['admin-events', 'admin-event'] }
+      ],
+      moreTabs: [
         { label: 'Aruanne', routeName: 'admin-reports', activeOn: ['admin-reports'] },
         { label: 'Seadmed', routeName: 'admin-devices', activeOn: ['admin-devices'] }
       ],
+      isMoreOpen: false,
       phoneTabs: [
         { label: 'Ülevaade', routeName: 'admin-dashboard', activeOn: ['admin-dashboard', 'admin-reports', 'admin-devices'] },
-        { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
+        // The phone bar has room for six: the cash box opens from "Maksed"
+        { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation', 'admin-cash'] },
         { label: 'Ladu', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product', 'admin-delivery', 'admin-stocktake'] },
         { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members', 'admin-member'] },
         { label: 'Tasud', routeName: 'admin-fees', activeOn: ['admin-fees', 'admin-invoices'] },
@@ -70,10 +85,16 @@ export default {
       ]
     }
   },
+  computed: {
+    isMoreActive() {
+      return this.moreTabs.some(tab => this.isActive(tab))
+    }
+  },
   watch: {
     // Counted again on every admin page change, so the badge is never far behind
     $route() {
       this.loadPendingCount()
+      this.isMoreOpen = false
     }
   },
   methods: {
@@ -87,6 +108,16 @@ export default {
     isActive(tab) {
       return tab.activeOn.includes(this.$route.name)
     },
+    closeMoreOnOutside(event) {
+      if (this.isMoreOpen && this.$refs.more && !this.$refs.more.contains(event.target)) {
+        this.isMoreOpen = false
+      }
+    },
+    closeMoreOnEscape(event) {
+      if (event.key === 'Escape') {
+        this.isMoreOpen = false
+      }
+    },
     logOut() {
       this.isLoggingOut = true
       logout().finally(() => this.isLoggingOut = false)
@@ -95,9 +126,13 @@ export default {
   beforeMount() {
     this.loadPendingCount()
     window.addEventListener(PAYMENTS_CHANGED_EVENT, this.loadPendingCount)
+    document.addEventListener('pointerdown', this.closeMoreOnOutside)
+    document.addEventListener('keydown', this.closeMoreOnEscape)
   },
   beforeUnmount() {
     window.removeEventListener(PAYMENTS_CHANGED_EVENT, this.loadPendingCount)
+    document.removeEventListener('pointerdown', this.closeMoreOnOutside)
+    document.removeEventListener('keydown', this.closeMoreOnEscape)
   }
 }
 </script>
@@ -184,6 +219,51 @@ export default {
 .admin-tab--active,
 .admin-tab--active:hover {
   border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.more {
+  position: relative;
+}
+
+.more-toggle {
+  background: transparent;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+.more-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 170px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-raised);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.more-item {
+  min-height: var(--touch-min);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.more-item:hover {
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.more-item--active {
   background: var(--color-primary);
 }
 
