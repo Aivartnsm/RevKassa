@@ -13,6 +13,7 @@ export function toMemberUpdateRequest(member, changes = {}) {
     role: member.role,
     active: member.active,
     feeExempt: member.feeExempt,
+    flatFeeClub: member.flatFeeClub,
     levelId: member.levelId,
     version: member.version,
     ...changes

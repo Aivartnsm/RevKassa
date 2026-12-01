@@ -14,6 +14,7 @@ public interface MembershipChargeMapper {
     @Mapping(source = "member.displayName", target = "memberName")
     @Mapping(source = "level.name", target = "levelName")
     @Mapping(source = "amountCents", target = "amountCents")
+    @Mapping(source = "clubFee", target = "clubFee")
     @Mapping(source = "status", target = "status")
     @Mapping(source = "createdAt", target = "createdAt")
     @Mapping(source = "waivedAt", target = "waivedAt")

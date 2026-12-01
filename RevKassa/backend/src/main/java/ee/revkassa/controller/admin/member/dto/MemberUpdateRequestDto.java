@@ -34,6 +34,9 @@ public class MemberUpdateRequestDto implements Serializable {
     @NotNull
     private Boolean feeExempt;
 
+    // "35€ klubi"; null = unchanged
+    private Boolean flatFeeClub;
+
     // An inactive level only if the member already has it
     @NotNull
     @Positive

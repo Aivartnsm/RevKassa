@@ -51,7 +51,10 @@
                           :aria-label="'Saada parooli link uuesti: ' + member.displayName" @click="sendInvite(member)">Saada link uuesti</button>
                 </span>
               </td>
-              <td class="text-muted">{{ member.levelName }}</td>
+              <td class="text-muted">
+                {{ member.levelName }}
+                <StatusPill v-if="member.flatFeeClub" label="35€ klubi" tone="brand" />
+              </td>
               <td>{{ roleLabel(member.role) }}</td>
               <td class="num" :class="balanceClass(member)">{{ formatEuro(member.balanceCents) }}</td>
               <td>

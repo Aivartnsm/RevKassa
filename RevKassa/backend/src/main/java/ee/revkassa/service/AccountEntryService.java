@@ -41,6 +41,8 @@ public class AccountEntryService {
     private static final String ADJUSTMENT = "Parandus";
     private static final String MEMBERSHIP_FEE = "Liikmemaks";
     private static final String MEMBERSHIP_FEE_WAIVER = "Liikmemaksu tühistus";
+    private static final String CLUB_FEE = "Klubitasu";
+    private static final String CLUB_FEE_WAIVER = "Klubitasu tühistus";
     private static final String EVENT_FEE = "Ürituse tasu";
     private static final String EVENT_FEE_REVERSAL = "Ürituse tasu tagastus";
 
@@ -102,11 +104,16 @@ public class AccountEntryService {
             case PURCHASE_REVERSAL -> REVERSED_PURCHASE + purchaseDescriptions.get(entry.getPurchase().getId());
             case PAYMENT -> PAYMENT + NOTE_SEPARATOR + entry.getPayment().getMethod().getDescription();
             case ADJUSTMENT -> withNote(ADJUSTMENT, entry.getNote());
-            case MEMBERSHIP_FEE -> MEMBERSHIP_FEE + NOTE_SEPARATOR + monthOf(entry);
-            case MEMBERSHIP_FEE_WAIVER -> withNote(MEMBERSHIP_FEE_WAIVER + NOTE_SEPARATOR + monthOf(entry), entry.getNote());
+            case MEMBERSHIP_FEE -> (isClubFee(entry) ? CLUB_FEE : MEMBERSHIP_FEE) + NOTE_SEPARATOR + monthOf(entry);
+            case MEMBERSHIP_FEE_WAIVER -> withNote((isClubFee(entry) ? CLUB_FEE_WAIVER : MEMBERSHIP_FEE_WAIVER)
+                    + NOTE_SEPARATOR + monthOf(entry), entry.getNote());
             case EVENT_FEE -> withNote(EVENT_FEE + NOTE_SEPARATOR + eventOf(entry), entry.getNote());
             case EVENT_FEE_REVERSAL -> withNote(EVENT_FEE_REVERSAL + NOTE_SEPARATOR + eventOf(entry), entry.getNote());
         };
+    }
+
+    private static boolean isClubFee(AccountEntry entry) {
+        return entry.getMembershipCharge().getClubFee();
     }
 
     private static String monthOf(AccountEntry entry) {

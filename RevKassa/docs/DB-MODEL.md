@@ -65,6 +65,7 @@ erDiagram
 | balance_cents | bigint not null default 0 | vahemälu `sum(account_entry.amount_cents)`; negatiivne = võlg |
 | active | boolean not null default true | mitteaktiivne liige ei saa sisse logida |
 | fee_exempt | boolean not null default false | igakuist tasu ei võeta |
+| flat_fee_club | boolean not null default false | "35€ klubi": kuutasu on taseme tasu asemel `club_fee`, ürituste osalustasu alati 0 € |
 | level_id | bigint not null FK membership_level | liikmetase; määrab kuu- ja ürituse tasud |
 | pin_changed_at | timestamptz | |
 | created_at | timestamptz not null | |
@@ -243,6 +244,17 @@ hiliseim ≤ see kuu; rea puudumine = 0. Rida, mille kuu eest on sellelt tasemel
 kunagi (tasu kopeeritakse `membership_charge`-i), nii et ajalugu jääb nähtavaks ja tasu tõus ei muuda varasemaid
 kuid. Veel võtmata kuu rida võib admin asendada (vale summa parandamine). `2_create.sql` tasusid ei loo (adminid määravad).
 
+### club_fee
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| amount_cents | bigint not null | ≥ 0; algväärtus 3500 (35 €) |
+| valid_from | date not null | kuu esimene päev; unikaalne |
+| created_by | bigint FK member | null = skeemiga loodud algrida |
+| created_at | timestamptz not null | |
+
+"35€ klubi" kuutasu. Kehtib viimane rida, mis on alanud; admin muudab seda liikmemaksu lehel alates kuust.
+
 ### membership_charge
 | veerg | tüüp | märkused |
 |---|---|---|
@@ -256,6 +268,7 @@ kuid. Veel võtmata kuu rida võib admin asendada (vale summa parandamine). `2_c
 | waived_by | bigint FK member | admin |
 | waived_at | timestamptz | |
 | waive_note | text | kohustuslik, kui `WAIVED` |
+| club_fee | boolean not null default false | tasu on klubitasu (`club_fee`), mitte taseme tasu |
 
 Unikaalne `(member_id, month)` — liikmelt ei saa kunagi ühe kuu eest kaks korda tasu võtta.
 Kui tasu on 0, rida ei kirjutata.

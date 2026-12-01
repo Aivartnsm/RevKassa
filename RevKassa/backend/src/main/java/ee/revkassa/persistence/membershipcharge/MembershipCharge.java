@@ -64,4 +64,10 @@ public class MembershipCharge {
     @Column(name = "waive_note", length = Integer.MAX_VALUE)
     private String waiveNote;
 
+    // The club fee (club_fee) instead of the level's fee
+    @NotNull
+    @ColumnDefault("false")
+    @Column(name = "club_fee", nullable = false)
+    private Boolean clubFee = false;
+
 }

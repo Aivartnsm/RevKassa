@@ -429,6 +429,6 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 - [x] **F46 · Kohustuslikud tasemed üritusel** (S) — vajab B44
   Ürituse vormis tasemete linnukesed "Osalemine kohustuslik"; detailis märge ja nupp "Lisa puuduvad kohustuslikud".
 
-- [ ] **F47 · 35€ klubi** (S) — vajab B45
+- [x] **F47 · 35€ klubi** (S) — vajab B45
   Liikme vormis linnuke "35€ klubi" (summa praeguse klubitasu järgi), liikmete tabelis märk; liikmemaksu lehel
   klubitasu ja selle muutmine alates kuust.

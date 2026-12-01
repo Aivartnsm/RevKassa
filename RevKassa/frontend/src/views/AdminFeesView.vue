@@ -9,7 +9,8 @@
     </div>
     <p class="text-muted intro">
       Tasu sõltub liikmetasemest. See võetakse saldolt iga kuu 1. kuupäeval kõigilt aktiivsetelt liikmetelt, kes pole
-      vabastatud – summa vastavalt nende tasemele sel päeval. Vabastused märgi liikmete lehel.
+      vabastatud – summa vastavalt nende tasemele sel päeval (35€ klubi liikmetelt klubitasu). Vabastused ja klubi
+      liikmed märgi liikmete lehel.
     </p>
 
     <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
@@ -40,6 +41,7 @@
     </form>
 
     <div v-if="levels.length > 0" class="columns">
+      <div class="left-column">
       <section class="card fee-card" aria-labelledby="current-title">
         <h2 id="current-title">Kuutasu taseme järgi</h2>
         <div v-for="level in levels" :key="level.levelId" class="fee-row">
@@ -66,6 +68,9 @@
         </div>
       </section>
 
+      <ClubFeePanel />
+      </div>
+
       <section class="card charges-card" aria-labelledby="charges-title">
         <h2 id="charges-title">Võetud tasud</h2>
         <div class="month-choice" role="group" aria-label="Kuu">
@@ -81,7 +86,7 @@
         <div v-for="charge in charges ? charges.charges : []" :key="charge.chargeId" class="charge-row">
           <div class="charge-main">
             <span class="charge-name">{{ charge.memberName }}</span>
-            <span class="text-muted charge-level">{{ charge.levelName }}</span>
+            <span class="text-muted charge-level">{{ charge.clubFee ? '35€ klubi' : charge.levelName }}</span>
             <span class="charge-amount">{{ formatEuro(charge.amountCents) }}</span>
           </div>
           <div class="charge-status">
@@ -118,6 +123,7 @@
 <script>
 import AdminFeeService from '@/api-services/AdminFeeService'
 import StatusPill from '@/components/common/StatusPill.vue'
+import ClubFeePanel from '@/components/forms/ClubFeePanel.vue'
 import ConfirmModal from '@/components/modals/ConfirmModal.vue'
 import { addMonths, currentMonth } from '@/utils/dateRanges'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
@@ -131,7 +137,7 @@ const MAX_FEE_CENTS = 1000000
 
 export default {
   name: 'AdminFeesView',
-  components: { ConfirmModal, StatusPill },
+  components: { ClubFeePanel, ConfirmModal, StatusPill },
   data() {
     const thisMonth = currentMonth()
     return {
@@ -360,6 +366,13 @@ export default {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
   gap: 20px;
   align-items: start;
+}
+
+.left-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
 }
 
 .fee-card,

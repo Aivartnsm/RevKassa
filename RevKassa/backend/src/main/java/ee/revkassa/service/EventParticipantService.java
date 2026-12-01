@@ -74,7 +74,7 @@ public class EventParticipantService {
                 skipped.add(new SkippedMemberDto(memberId, reason));
                 continue;
             }
-            join(event, member, participant, fees.feeOn(EventFeeTable.dayOf(now), member.getLevel().getId()), admin, now);
+            join(event, member, participant, fees.feeFor(member, EventFeeTable.dayOf(now)), admin, now);
         }
         log.info("Event participants added: eventId={}, added={}, skipped={}, adminId={}",
                 eventId, memberIds.size() - skipped.size(), skipped.size(), adminId);
@@ -189,7 +189,7 @@ public class EventParticipantService {
         OffsetDateTime now = now();
         EventFeeTable fees = EventFeeTable.of(eventLevelFeeRepository.findEventFees(event.getId()));
         Member admin = memberRepository.getReferenceById(adminId);
-        missing.forEach(member -> join(event, member, null, fees.feeOn(EventFeeTable.dayOf(now), member.getLevel().getId()), admin, now));
+        missing.forEach(member -> join(event, member, null, fees.feeFor(member, EventFeeTable.dayOf(now)), admin, now));
         return missing.size();
     }
 

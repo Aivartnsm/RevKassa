@@ -1,12 +1,15 @@
 package ee.revkassa.controller.admin.membershipfee;
 
 import ee.revkassa.controller.admin.membershipfee.dto.ChargeWaiveRequestDto;
+import ee.revkassa.controller.admin.membershipfee.dto.ClubFeeDto;
+import ee.revkassa.controller.admin.membershipfee.dto.ClubFeeRequestDto;
 import ee.revkassa.controller.admin.membershipfee.dto.LevelFeesDto;
 import ee.revkassa.controller.admin.membershipfee.dto.MembershipChargeDto;
 import ee.revkassa.controller.admin.membershipfee.dto.MembershipFeesCreateRequestDto;
 import ee.revkassa.controller.admin.membershipfee.dto.MonthChargesDto;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.service.ClubFeeService;
 import ee.revkassa.service.MembershipChargeService;
 import ee.revkassa.service.MembershipFeeService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -37,6 +40,7 @@ public class AdminMembershipFeeController {
 
     private final MembershipFeeService membershipFeeService;
     private final MembershipChargeService membershipChargeService;
+    private final ClubFeeService clubFeeService;
 
     @GetMapping
     @Operation(summary = "Monthly fee per membership level: current amount, next scheduled change and history",
@@ -80,6 +84,40 @@ public class AdminMembershipFeeController {
     public List<LevelFeesDto> saveFees(@RequestBody @Valid MembershipFeesCreateRequestDto feesCreateRequest,
                                        @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
         return membershipFeeService.saveFees(feesCreateRequest, principal.memberId());
+    }
+
+    @GetMapping("/club")
+    @Operation(summary = "The \"35€ klubi\" fee: current amount, next scheduled change, history and member count",
+            description = "Club members pay this every month instead of their level's fee, and every event fee is 0 "
+                    + "for them. Admin password session only.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "OK"),
+            @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ClubFeeDto getClubFee() {
+        return clubFeeService.getClubFee();
+    }
+
+    @PostMapping("/club")
+    @Operation(summary = "Set the \"35€ klubi\" fee from a month on",
+            description = "validFrom as \"YYYY-MM\": the current month or later. Saving a month again replaces it while "
+                    + "no club fee is charged for that month. Needs the X-XSRF-TOKEN header.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Saved, with the club fee view"),
+            @ApiResponse(responseCode = "400", description = "Amount < 0 or > 10 000 € (103); malformed month (104)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Month in the past (139), month already charged (140), not "
+                    + "an admin password session or CSRF token missing (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ClubFeeDto saveClubFee(@RequestBody @Valid ClubFeeRequestDto clubFeeRequest,
+                                  @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return clubFeeService.saveClubFee(clubFeeRequest, principal.memberId());
     }
 
     @GetMapping("/charges")

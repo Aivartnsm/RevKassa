@@ -25,6 +25,7 @@ CREATE TABLE member (
     balance_cents  bigint      NOT NULL DEFAULT 0,
     active         boolean     NOT NULL DEFAULT true,
     fee_exempt     boolean     NOT NULL DEFAULT false,
+    flat_fee_club  boolean     NOT NULL DEFAULT false,
     level_id       bigint      NOT NULL,
     pin_changed_at timestamptz,
     created_at     timestamptz NOT NULL DEFAULT now(),
@@ -135,6 +136,18 @@ CREATE TABLE membership_fee (
 );
 
 -- Table: membership_charge
+-- The 35€ club's monthly fee, from a month on; it replaces the level's fee for club members
+CREATE TABLE club_fee (
+    id           bigint      GENERATED ALWAYS AS IDENTITY,
+    amount_cents bigint      NOT NULL,
+    valid_from   date        NOT NULL,
+    created_by   bigint,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT club_fee_pk PRIMARY KEY (id),
+    CONSTRAINT ck_club_fee_amount_cents CHECK (amount_cents >= 0),
+    CONSTRAINT ck_club_fee_valid_from CHECK (extract(day FROM valid_from) = 1)
+);
+
 CREATE TABLE membership_charge (
     id           bigint      GENERATED ALWAYS AS IDENTITY,
     member_id    bigint      NOT NULL,
@@ -146,6 +159,7 @@ CREATE TABLE membership_charge (
     waived_by    bigint,
     waived_at    timestamptz,
     waive_note   text,
+    club_fee     boolean     NOT NULL DEFAULT false,
     CONSTRAINT membership_charge_pk PRIMARY KEY (id),
     CONSTRAINT ck_membership_charge_amount_cents CHECK (amount_cents > 0),
     CONSTRAINT ck_membership_charge_month CHECK (extract(day FROM month) = 1),
@@ -357,6 +371,7 @@ ALTER TABLE payment ADD CONSTRAINT fk_payment_decided_by FOREIGN KEY (decided_by
 ALTER TABLE member_favourite ADD CONSTRAINT fk_member_favourite_member_id FOREIGN KEY (member_id) REFERENCES member (id) ON DELETE CASCADE;
 ALTER TABLE member_favourite ADD CONSTRAINT fk_member_favourite_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 
+ALTER TABLE club_fee ADD CONSTRAINT fk_club_fee_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 ALTER TABLE membership_fee ADD CONSTRAINT fk_membership_fee_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
 ALTER TABLE membership_fee ADD CONSTRAINT fk_membership_fee_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
@@ -420,6 +435,7 @@ CREATE UNIQUE INDEX ux_cash_movement_purchase_id_type ON cash_movement (purchase
 CREATE INDEX ix_stock_movement_product_id_created_at ON stock_movement (product_id, created_at DESC);
 CREATE UNIQUE INDEX ux_member_favourite_member_id_position ON member_favourite (member_id, position);
 CREATE UNIQUE INDEX ux_membership_fee_level_id_valid_from ON membership_fee (level_id, valid_from);
+CREATE UNIQUE INDEX ux_club_fee_valid_from ON club_fee (valid_from);
 CREATE UNIQUE INDEX ux_membership_charge_member_id_month ON membership_charge (member_id, month);
 CREATE INDEX ix_membership_charge_month ON membership_charge (month);
 CREATE UNIQUE INDEX ux_invoice_number ON invoice (number);
@@ -436,6 +452,8 @@ CREATE INDEX ix_event_participant_member_id ON event_participant (member_id);
 CREATE INDEX ix_event_budget_line_event_id_category ON event_budget_line (event_id, category);
 
 -- initial data: viis liikmetaset (adminid saavad ümber nimetada, lisada, järjestada, maha võtta)
+-- The club fee starts at 35 € (created_by null: set with the schema, not by an admin)
+INSERT INTO club_fee (amount_cents, valid_from) VALUES (3500, '2026-01-01');
 INSERT INTO membership_level (name, sort_order) VALUES ('Täisliige', 1);
 INSERT INTO membership_level (name, sort_order) VALUES ('Noorliige', 2);
 INSERT INTO membership_level (name, sort_order) VALUES ('Vilistlane', 3);

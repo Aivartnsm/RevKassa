@@ -9,6 +9,14 @@ export default {
   setFees(validFrom, fees) {
     return axios.post('/api/admin/fees', { validFrom: validFrom, fees: fees })
   },
+  // "35€ klubi": { currentAmountCents, upcoming, history, memberCount }
+  getClubFee() {
+    return axios.get('/api/admin/fees/club')
+  },
+  // From that month on ("YYYY-MM")
+  setClubFee(validFrom, amountCents) {
+    return axios.post('/api/admin/fees/club', { validFrom: validFrom, amountCents: amountCents })
+  },
   // A month's charges with totals; month "YYYY-MM"
   getCharges(month) {
     return axios.get('/api/admin/fees/charges', { params: { month: month } })

@@ -28,6 +28,7 @@ public interface MemberMapper {
     @Mapping(source = "role", target = "role")
     @Mapping(source = "active", target = "active")
     @Mapping(source = "feeExempt", target = "feeExempt")
+    @Mapping(source = "flatFeeClub", target = "flatFeeClub")
     @Mapping(source = "level.id", target = "levelId")
     @Mapping(source = "level.name", target = "levelName")
     @Mapping(source = "balanceCents", target = "balanceCents")
@@ -59,6 +60,7 @@ public interface MemberMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "level", ignore = true)
+    @Mapping(target = "flatFeeClub", expression = "java(Boolean.TRUE.equals(request.getFlatFeeClub()))")
     Member toMember(MemberCreateRequestDto request);
 
     @Mapping(target = "id", ignore = true)
@@ -74,5 +76,6 @@ public interface MemberMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "level", ignore = true)
+    @Mapping(target = "flatFeeClub", ignore = true)
     void updateMember(MemberUpdateRequestDto request, @MappingTarget Member member);
 }

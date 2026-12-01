@@ -44,6 +44,7 @@ public class MembershipChargeService {
     private final MemberRepository memberRepository;
     private final MembershipLevelRepository membershipLevelRepository;
     private final MembershipFeeService membershipFeeService;
+    private final ClubFeeService clubFeeService;
     private final AccountService accountService;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
@@ -91,11 +92,12 @@ public class MembershipChargeService {
             return false;
         }
         MembershipLevel level = getValidLevelForShareBy(member.getLevel().getId());
-        long amountCents = membershipFeeService.feeFor(level.getId(), month);
+        boolean clubFee = member.getFlatFeeClub();
+        long amountCents = clubFee ? clubFeeService.feeFor(month) : membershipFeeService.feeFor(level.getId(), month);
         if (amountCents == 0) {
             return false;
         }
-        MembershipCharge charge = membershipChargeRepository.save(createCharge(member, month, level, amountCents));
+        MembershipCharge charge = membershipChargeRepository.save(createCharge(member, month, level, amountCents, clubFee));
         accountService.post(AccountPosting.membershipFee(charge));
         log.info("Membership fee charged: chargeId={}, memberId={}, month={}", charge.getId(), memberId, month);
         return true;
@@ -194,12 +196,14 @@ public class MembershipChargeService {
         charge.setWaiveNote(note);
     }
 
-    private MembershipCharge createCharge(Member member, YearMonth month, MembershipLevel level, long amountCents) {
+    private MembershipCharge createCharge(Member member, YearMonth month, MembershipLevel level, long amountCents,
+                                          boolean clubFee) {
         MembershipCharge charge = new MembershipCharge();
         charge.setMember(member);
         charge.setMonth(month.atDay(1));
         charge.setLevel(level);
         charge.setAmountCents(amountCents);
+        charge.setClubFee(clubFee);
         charge.setStatus(MembershipChargeStatusEnum.CHARGED);
         charge.setCreatedAt(OffsetDateTime.now(clock));
         return charge;

@@ -59,6 +59,12 @@ public class Member {
     @Column(name = "fee_exempt", nullable = false)
     private Boolean feeExempt;
 
+    // "35€ klubi": the club fee instead of the level's monthly fee, and every event fee is 0
+    @NotNull
+    @ColumnDefault("false")
+    @Column(name = "flat_fee_club", nullable = false)
+    private Boolean flatFeeClub = false;
+
     @Column(name = "pin_changed_at")
     private OffsetDateTime pinChangedAt;
 

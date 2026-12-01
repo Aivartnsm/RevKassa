@@ -3,6 +3,7 @@ package ee.revkassa.service;
 import ee.revkassa.controller.event.dto.NextFeeDto;
 import ee.revkassa.infrastructure.config.ClockConfig;
 import ee.revkassa.persistence.eventlevelfee.EventLevelFee;
+import ee.revkassa.persistence.member.Member;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -34,6 +35,16 @@ final class EventFeeTable {
 
     long feeOn(LocalDate day, Long levelId) {
         return amountIn(periodStartOn(day), levelId);
+    }
+
+    // What this member pays when joining on this day: their level's fee, or 0 in the "35€ klubi"
+    long feeFor(Member member, LocalDate day) {
+        return member.getFlatFeeClub() ? 0 : feeOn(day, member.getLevel().getId());
+    }
+
+    // A club member's fee never changes
+    Optional<NextFeeDto> nextChangeFor(Member member, LocalDate day) {
+        return member.getFlatFeeClub() ? Optional.empty() : nextChangeAfter(day, member.getLevel().getId());
     }
 
     /**

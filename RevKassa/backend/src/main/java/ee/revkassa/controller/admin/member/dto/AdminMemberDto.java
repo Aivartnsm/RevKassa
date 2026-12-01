@@ -18,6 +18,8 @@ public class AdminMemberDto implements Serializable {
     private MemberRoleEnum role;
     private Boolean active;
     private Boolean feeExempt;
+    // "35€ klubi": the club fee instead of the level's fee, events free
+    private Boolean flatFeeClub;
     private Long levelId;
     private String levelName;
     private Long balanceCents;

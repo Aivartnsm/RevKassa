@@ -35,6 +35,9 @@ public class MemberCreateRequestDto implements Serializable {
     @NotNull
     private Boolean feeExempt;
 
+    // "35€ klubi"; false when left out
+    private Boolean flatFeeClub;
+
     @Positive
     private Long levelId;
 }

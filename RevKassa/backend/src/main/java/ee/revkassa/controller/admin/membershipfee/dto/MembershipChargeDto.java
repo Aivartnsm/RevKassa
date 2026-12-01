@@ -17,6 +17,8 @@ public class MembershipChargeDto implements Serializable {
     private String memberName;
     private String levelName;
     private Long amountCents;
+    // The club fee instead of the level's fee
+    private Boolean clubFee;
     private MembershipChargeStatusEnum status;
     private OffsetDateTime createdAt;
     private OffsetDateTime waivedAt;

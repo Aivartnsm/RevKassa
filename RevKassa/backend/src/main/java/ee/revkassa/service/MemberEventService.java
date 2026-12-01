@@ -83,7 +83,7 @@ public class MemberEventService {
         Member member = getValidMemberBy(memberId);
         OffsetDateTime now = OffsetDateTime.now(clock);
         long feeCents = EventFeeTable.of(eventLevelFeeRepository.findEventFees(eventId))
-                .feeOn(EventFeeTable.dayOf(now), member.getLevel().getId());
+                .feeFor(member, EventFeeTable.dayOf(now));
         eventParticipantService.join(event, member, previous, feeCents, member, now);
         log.info("Member signed up: eventId={}, memberId={}, again={}", eventId, memberId, previous != null);
         return toMemberEventDtos(List.of(event), member).getFirst();
@@ -132,9 +132,8 @@ public class MemberEventService {
             dto.setFeeCents(participation.getFeeCents());
             return dto;
         }
-        Long levelId = member.getLevel().getId();
-        dto.setFeeCents(fees.feeOn(today, levelId));
-        dto.setNextFee(fees.nextChangeAfter(today, levelId).orElse(null));
+        dto.setFeeCents(fees.feeFor(member, today));
+        dto.setNextFee(fees.nextChangeFor(member, today).orElse(null));
         return dto;
     }
 

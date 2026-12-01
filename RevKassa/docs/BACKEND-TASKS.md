@@ -664,7 +664,7 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   lisatakse nende tasemete aktiivsed liikmed osalejateks (tasu nende taseme järgi, `selfSignup = false`);
   `POST /api/admin/events/{id}/participants/mandatory` lisab hiljem puuduolevad. Admin saab neid eemaldada.
 
-- [ ] **B45 · 35€ klubi** (M) — pärast B22, B24, B29
+- [x] **B45 · 35€ klubi** (M) — pärast B22, B24, B29
   Liikmel lipp `flatFeeClub`. Klubi liige maksab liikmemaksu asemel klubitasu (tabel `club_fee`: summa alates
   kuust, admin muudab nagu tasemete tasusid, algväärtus 35 €) ja tema ürituse osalustasu on alati 0 €.
   Kuutasu võtmisel saab klubi liige `membership_charge` rea klubitasuga (märgiga, et see on klubitasu).

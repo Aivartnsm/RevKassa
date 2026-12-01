@@ -36,6 +36,11 @@
       <input v-model="form.feeExempt" type="checkbox">
       Vabastatud liikmemaksust
     </label>
+    <label class="checkbox-field">
+      <input v-model="form.flatFeeClub" type="checkbox">
+      35€ klubi
+      <span class="text-muted club-hint">– klubitasu liikmemaksu asemel, üritused tasuta</span>
+    </label>
 
     <p class="form-hint text-muted">
       <template v-if="member">Parooli määrab liige ise e-postiga saadud lingi kaudu. Admini õigused kehtivad ainult
@@ -146,6 +151,7 @@ export default {
         email: this.form.email,
         role: this.form.role,
         feeExempt: this.form.feeExempt,
+        flatFeeClub: this.form.flatFeeClub,
         levelId: this.form.levelId
       }
       if (this.member) {
@@ -156,7 +162,7 @@ export default {
     },
     formFor(member) {
       if (!member) {
-        return { displayName: '', email: '', role: 'MEMBER', active: true, feeExempt: false, levelId: this.defaultLevelId() }
+        return { displayName: '', email: '', role: 'MEMBER', active: true, feeExempt: false, flatFeeClub: false, levelId: this.defaultLevelId() }
       }
       return {
         displayName: member.displayName,
@@ -164,6 +170,7 @@ export default {
         role: member.role,
         active: member.active,
         feeExempt: member.feeExempt,
+        flatFeeClub: member.flatFeeClub,
         levelId: member.levelId
       }
     },
@@ -176,6 +183,11 @@ export default {
 </script>
 
 <style scoped>
+.club-hint {
+  font-size: 14px;
+  font-weight: 400;
+}
+
 .member-form {
   display: flex;
   flex-wrap: wrap;

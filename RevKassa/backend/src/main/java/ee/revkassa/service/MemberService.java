@@ -75,6 +75,9 @@ public class MemberService {
         MembershipLevel level = getValidLevelForMemberBy(request.getLevelId(), member);
         boolean emailChanged = !member.getEmail().equalsIgnoreCase(request.getEmail());
         memberMapper.updateMember(request, member);
+        if (request.getFlatFeeClub() != null) {
+            member.setFlatFeeClub(request.getFlatFeeClub());
+        }
         member.setDisplayName(request.getDisplayName().strip());
         member.setLevel(level);
         if (emailChanged) {
