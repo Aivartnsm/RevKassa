@@ -1,0 +1,18 @@
+{
+  "_kirjeldus": "Arenduse tooted (3_import.sql) → pildikogu pilt. lae-pildikogu.mjs annab pildi ainult tootele, millel pilti veel pole, nii et admini valik rakenduses jääb alles. Nimed võrreldakse suurtähtedest, täpitähtedest ja kirjavahemärkidest sõltumata.",
+  "tooted": {
+    "A. Le Coq Premium": "Premium",
+    "A. Le Coq Pilsner": "Pilsner",
+    "Saaremaa Tuulik": "Saaremaa Tuulik",
+    "Colorado IPA": "Colorado IPA",
+    "Imperial Extra Double Stout": "Imperial Extra Double Stout",
+    "A. Le Coq Porter": "A. Le Coq Porter",
+    "Fizz Original Dry": "Fizz Original Dry",
+    "A. Le Coq 0,0": "A. Le Coq 0,0",
+    "Alexander": "Alexander",
+    "Double Bock": "Double Bock",
+    "Saare Taar": "Saare Taar",
+    "Fizz Pear": "Fizz Pear",
+    "Hoggy's Hard Cider": "Hoggy's Hard Cider"
+  }
+}

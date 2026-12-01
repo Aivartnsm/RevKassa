@@ -39,29 +39,23 @@ INSERT INTO password_token (id, member_id, token_hash, purpose, expires_at, used
 -- organisation (Mari seadistas; IBAN on Swedbanki näidis-IBAN, kontrollsumma kehtib)
 UPDATE organisation SET name = 'MTÜ Näidisklubi', iban = 'EE382200221020145685', updated_by = 1, updated_at = '2026-08-01 10:00+03' WHERE id = 1;
 
--- product (laoseis lõpuks: 22, 15, 18, 12, 5, 3, 9, 10, 0)
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Saku Originaal', 'Lager', 500, 250, 110, 6, 1, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'A. Le Coq Premium', 'Lager', 500, 250, 110, 6, 2, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Saku Kuld', 'Lager', 500, 280, 130, 6, 3, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Õllenaut IPA', 'IPA', 330, 450, 240, 6, 4, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Pühaste Must', 'Stout', 330, 450, 250, 6, 5, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Põhjala Öö', 'Imperial porter', 330, 550, 320, 6, 6, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Sauna Session', 'Pale ale', 330, 400, 210, 6, 7, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Saku 0,0', 'Alkoholivaba', 500, 200, 90, 6, 8, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Alexander', 'Lager', 500, 300, null, 6, 9, false, '2026-08-01 10:00+03', '2026-09-30 18:00+03');
--- Drawn on the shelf until a picture is uploaded (B48): 330 ml are cans, label colours roughly as the real ones
-UPDATE product SET shape = 'CAN' WHERE volume_ml < 500;
-UPDATE product SET label_color = '#2D56A8' WHERE name = 'Saku Originaal';
-UPDATE product SET label_color = '#C2312F' WHERE name = 'A. Le Coq Premium';
-UPDATE product SET label_color = '#C9A24A' WHERE name = 'Saku Kuld';
-UPDATE product SET label_color = '#2E8C85' WHERE name = 'Õllenaut IPA';
-UPDATE product SET label_color = '#E9E2D0' WHERE name = 'Pühaste Must';
-UPDATE product SET label_color = '#3A2E52' WHERE name = 'Põhjala Öö';
-UPDATE product SET label_color = '#E07B2E' WHERE name = 'Sauna Session';
-UPDATE product SET label_color = '#5AA0D8' WHERE name = 'Saku 0,0';
+-- product: 12 müügil + Alexander peidetud (laoseis lõpuks: 22, 15, 18, 12, 5, 3, 9, 10, 0, 12, 18, 10, 8).
+-- Pildid tulevad pildikogust: docs/database/lae-pildikogu.mjs annab igale tootele pildi failist tootepildid.json
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'A. Le Coq Pilsner', 'Pilsner', 500, 250, 110, 6, 1, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'A. Le Coq Premium', 'Lager', 500, 250, 110, 6, 2, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Saaremaa Tuulik', 'Hele lager', 500, 280, 130, 6, 3, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Colorado IPA', 'IPA', 500, 450, 240, 6, 4, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Imperial Extra Double Stout', 'Stout', 330, 450, 250, 6, 5, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'A. Le Coq Porter', 'Porter', 500, 350, 180, 6, 6, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Fizz Original Dry', 'Siider', 330, 350, 170, 6, 7, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'A. Le Coq 0,0', 'Alkoholivaba', 500, 200, 90, 6, 8, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Alexander', 'Lager', 568, 300, null, 6, 13, false, 'CAN', '2026-08-01 10:00+03', '2026-09-30 18:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Double Bock', 'Bock', 500, 270, 160, 6, 9, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Saare Taar', 'Tume lager', 500, 300, 140, 6, 10, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Fizz Pear', 'Siider', 500, 380, 190, 6, 11, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Hoggy''s Hard Cider', 'Siider', 500, 400, 200, 6, 12, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
 
-
--- member_favourite (Mari: Õllenaut IPA, Saku Originaal — nagu lõuendil)
+-- member_favourite (Mari: Colorado IPA, A. Le Coq Pilsner)
 INSERT INTO member_favourite (member_id, product_id, position, created_at) VALUES (1, 4, 0, '2026-08-02 19:00+03');
 INSERT INTO member_favourite (member_id, product_id, position, created_at) VALUES (1, 1, 1, '2026-08-02 19:00+03');
 INSERT INTO member_favourite (member_id, product_id, position, created_at) VALUES (2, 1, 0, '2026-08-05 20:00+03');
@@ -195,7 +189,7 @@ INSERT INTO event_participant (id, event_id, member_id, level_id, fee_cents, sta
 
 
 -- event_budget_line
-INSERT INTO event_budget_line (id, event_id, category, description, planned_cents, actual_cents, note, source, sort_order, created_by, created_at, updated_at) VALUES (default, 1, 'DRINKS', 'Saku Originaal, 3 kasti', 9000, null, null, 'MANUAL', 0, 5, '2026-10-02 12:00+03', '2026-10-02 12:00+03');
+INSERT INTO event_budget_line (id, event_id, category, description, planned_cents, actual_cents, note, source, sort_order, created_by, created_at, updated_at) VALUES (default, 1, 'DRINKS', 'A. Le Coq Premium, 3 kasti', 9000, null, null, 'MANUAL', 0, 5, '2026-10-02 12:00+03', '2026-10-02 12:00+03');
 INSERT INTO event_budget_line (id, event_id, category, description, planned_cents, actual_cents, note, source, sort_order, created_by, created_at, updated_at) VALUES (default, 1, 'FOOD', 'Õhtusöök, toitlustaja', 30000, null, 'Pakkumine küsitud', 'MANUAL', 1, 5, '2026-10-02 12:00+03', '2026-10-02 12:00+03');
 INSERT INTO event_budget_line (id, event_id, category, description, planned_cents, actual_cents, note, source, sort_order, created_by, created_at, updated_at) VALUES (default, 1, 'SNACKS', 'Piparkoogid ja suupisted', 2500, null, null, 'AI', 2, 5, '2026-10-03 12:00+03', '2026-10-03 12:00+03');
 INSERT INTO event_budget_line (id, event_id, category, description, planned_cents, actual_cents, note, source, sort_order, created_by, created_at, updated_at) VALUES (default, 1, 'ENTERTAINMENT', 'DJ', 15000, null, null, 'MANUAL', 3, 5, '2026-10-02 12:00+03', '2026-10-02 12:00+03');
@@ -265,6 +259,10 @@ INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cent
 INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 7, 'DELIVERY', 12, 250, null, null, 5, '2026-08-01 11:00+03');
 INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 8, 'DELIVERY', 15, 90, null, null, 5, '2026-08-01 11:00+03');
 INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 9, 'DELIVERY', 6, 160, null, null, 5, '2026-08-01 11:00+03');
+INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 10, 'DELIVERY', 12, 160, null, null, 5, '2026-08-01 11:00+03');
+INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 11, 'DELIVERY', 18, 140, null, null, 5, '2026-08-01 11:00+03');
+INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 12, 'DELIVERY', 10, 190, null, null, 5, '2026-08-01 11:00+03');
+INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 13, 'DELIVERY', 8, 200, null, null, 5, '2026-08-01 11:00+03');
 INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 1, 'DELIVERY', 6, 150, null, null, 1, '2026-10-15 17:00+03');
 INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cents, purchase_id, note, created_by, created_at) VALUES (default, 4, 'DELIVERY', 7, 280, null, null, 1, '2026-10-15 17:00+03');
 -- müügid (created_by = ostja)

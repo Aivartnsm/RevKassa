@@ -27,6 +27,11 @@ Skeem tuleb failidest `docs/database/1_reset_database.sql`, `2_create.sql`, `3_i
 `muuda-andmebaasi-skeemi`). Kui tabelid puuduvad, küsi kasutajalt enne skriptide käivitamist —
 `1_reset_database.sql` kustutab kõik andmed.
 
+Pildikogu (tootepildid) pole skriptides (autoriõigus, maht): pärast reset'i laadi pildid uuesti töötava
+rakendusega, nt `node docs/database/lae-pildikogu.mjs C:\Users\aivar\Desktop\alecoq-pildid` (ainult localhost,
+arenduse admin 3_import.sql-ist; juba olemas nimed jäetakse vahele). Sama skript annab
+`docs/database/tootepildid.json` järgi arenduse toodetele pildid, kuid ainult neile, millel pilti veel pole.
+
 ## 2. Backend
 ```bash
 cd backend

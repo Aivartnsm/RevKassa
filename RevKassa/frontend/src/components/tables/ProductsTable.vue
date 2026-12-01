@@ -16,7 +16,13 @@
       </thead>
       <tbody>
         <tr v-for="product in products" :key="product.id">
-          <td class="product-name">{{ product.name }}</td>
+          <!-- The product page has the picture, delivery, count and write-off -->
+          <td>
+            <router-link :to="{ name: 'admin-product', params: { id: product.id } }" class="product-link">
+              <span class="product-thumb" aria-hidden="true"><ProductFigure :product="product" /></span>
+              <span class="product-name">{{ product.name }}</span>
+            </router-link>
+          </td>
           <td class="text-muted">{{ product.style || '—' }}</td>
           <td class="text-muted">{{ sizeOf(product) }}</td>
           <td class="num">{{ formatEuro(product.priceCents) }}</td>
@@ -57,13 +63,14 @@
 </template>
 
 <script>
+import ProductFigure from '@/components/common/ProductFigure.vue'
 import StatusPill from '@/components/common/StatusPill.vue'
 import { formatEuro } from '@/utils/format'
 import { productStatus } from '@/utils/products'
 
 export default {
   name: 'ProductsTable',
-  components: { StatusPill },
+  components: { ProductFigure, StatusPill },
   props: {
     products: {
       type: Array,
@@ -91,6 +98,30 @@ export default {
 </script>
 
 <style scoped>
+.product-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.product-link:hover .product-name {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+/* The product as it stands on the shelf, small: shows at once which ones still have no photo */
+.product-thumb {
+  --shelf-scale: 0.22;
+  width: 34px;
+  height: 56px;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
 .data-table {
   min-width: 800px;
 }

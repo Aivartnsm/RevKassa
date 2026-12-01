@@ -1,10 +1,11 @@
 <template>
   <!-- The product as it stands on the shelf: its cut-out picture, or a drawn bottle or can with the name on the label.
        Size: the parent sets --shelf-scale (1 = tablet: bottle 240 px, can 176 px tall) -->
-  <span class="product-figure" :class="['product-figure--' + shapeClass, { 'product-figure--glow': glow }]">
+  <span class="product-figure" :class="['product-figure--' + shapeClass, { 'product-figure--glow': glow, 'product-figure--tall': isTallCan }]">
     <img v-if="imageUrl" :src="imageUrl" alt="" draggable="false" class="figure-photo" @error="imageFailed = true">
     <template v-else>
-      <svg v-if="isCan" class="figure-drawing" viewBox="0 0 96 176" aria-hidden="true">
+      <!-- A tall can is the same drawing stretched upwards -->
+      <svg v-if="isCan" class="figure-drawing" viewBox="0 0 96 176" preserveAspectRatio="none" aria-hidden="true">
         <rect x="14" y="0" width="68" height="12" rx="4" fill="#B9C1BD"></rect>
         <rect x="6" y="6" width="84" height="168" rx="12" :fill="labelColor"></rect>
         <rect x="6" y="18" width="84" height="4" fill="#0B0D0C" opacity="0.18"></rect>
@@ -26,6 +27,7 @@
 <script>
 import { DEFAULT_LABEL_COLOR, labelTextColor, productImageUrl, SHAPE_CAN } from '@/utils/products'
 
+const TALL_CAN_FROM_ML = 500
 // Brown glass, like most beer bottles
 const GLASS_COLOR = '#5A3B17'
 const BOTTLE_PATH = 'M40 12 H60 V60 C60 76 88 82 88 104 V228 C88 235 83 240 76 240 H24 C17 240 12 235 12 228 V104 C12 82 40 76 40 60 Z'
@@ -64,6 +66,10 @@ export default {
     isCan() {
       return this.product.shape === SHAPE_CAN
     },
+    // A 0.5 l can stands taller than a 0.33 l one (still shorter than a bottle)
+    isTallCan() {
+      return this.isCan && this.product.volumeMl >= TALL_CAN_FROM_ML
+    },
     shapeClass() {
       return this.isCan ? 'can' : 'bottle'
     },
@@ -97,6 +103,11 @@ export default {
 
 .product-figure--can {
   --figure-height: calc(176px * var(--shelf-scale, 1));
+  --figure-width: calc(96px * var(--shelf-scale, 1));
+}
+
+.product-figure--can.product-figure--tall {
+  --figure-height: calc(212px * var(--shelf-scale, 1));
   --figure-width: calc(96px * var(--shelf-scale, 1));
 }
 
