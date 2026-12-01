@@ -195,7 +195,7 @@ export default {
   color: var(--color-accent);
 }
 
-/* Products standing side by side: no gap, so their shelf boards join into one shelf per row */
+/* Products standing side by side, bottoms on one line per row */
 .shelf {
   --shelf-scale: 0.72;
   display: grid;

@@ -219,13 +219,12 @@ export default {
   background: var(--color-surface);
 }
 
-/* The picture standing as on the shelf */
+/* The picture standing as in the buy view */
 .item-stage {
   height: 132px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  border-bottom: 6px solid var(--color-surface-raised);
 }
 
 .item-stage img {

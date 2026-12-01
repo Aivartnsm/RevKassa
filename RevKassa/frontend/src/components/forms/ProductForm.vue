@@ -315,14 +315,13 @@ export default {
   min-height: var(--touch-min);
 }
 
-/* The drawing as it stands on the shelf, smaller */
+/* The drawing as it stands in the buy view, smaller */
 .shelf-preview {
   --shelf-scale: 0.5;
   margin-left: auto;
   padding: 8px 18px 0;
   display: inline-flex;
   align-items: flex-end;
-  border-bottom: 6px solid var(--color-surface-raised);
 }
 
 .field .input-compact {

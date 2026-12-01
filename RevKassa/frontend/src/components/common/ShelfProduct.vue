@@ -1,5 +1,6 @@
 <template>
-  <!-- One drink on the shelf: the whole column (product, shelf, name, price) is the button; a tap adds one -->
+  <!-- One drink: the whole column (product, name, price) is the button; a tap adds one. The products stand on an
+       invisible shelf: bottles and cans share the same bottom line, without a drawn board -->
   <button type="button" class="shelf-product" :class="{ 'shelf-product--in-basket': quantity > 0 }"
           :aria-label="ariaLabel" @click="$emit('event-add', product)">
     <span class="shelf-stage">
@@ -8,7 +9,6 @@
         <span v-if="quantity > 0" class="shelf-quantity" aria-hidden="true">{{ quantity }}</span>
       </span>
     </span>
-    <span class="shelf-board" aria-hidden="true"></span>
     <span class="shelf-text">
       <span class="shelf-name">{{ product.name }}</span>
       <span class="shelf-price">{{ priceText }}</span>
@@ -123,14 +123,8 @@ export default {
   transform: translateY(2px);
 }
 
-.shelf-board {
-  height: 12px;
-  background: var(--color-surface-raised);
-  border-top: 2px solid var(--color-line-strong);
-}
-
 .shelf-text {
-  padding: 8px 4px 14px;
+  padding: 14px 4px 14px;
   display: flex;
   flex-direction: column;
   align-items: center;

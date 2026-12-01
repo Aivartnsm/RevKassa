@@ -135,7 +135,6 @@ export default {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  border-bottom: 6px solid var(--color-surface-raised);
 }
 
 .pick-stage img {
