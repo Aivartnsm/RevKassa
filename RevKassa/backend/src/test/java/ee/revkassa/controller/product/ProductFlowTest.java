@@ -2,6 +2,7 @@ package ee.revkassa.controller.product;
 
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.product.Product;
+import ee.revkassa.persistence.product.ProductShapeEnum;
 import ee.revkassa.persistence.product.ProductRepository;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
@@ -312,6 +313,68 @@ class ProductFlowTest {
     }
 
     // ---- helpers ----
+
+    // ---- shape and label colour (B48) ----
+
+    @Test
+    void create_withoutShape_takesItFromTheVolume() throws Exception {
+        create(adminSession, VALID_PRODUCT)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.shape").value("CAN"))
+                .andExpect(jsonPath("$.labelColor").doesNotExist());
+        create(adminSession, VALID_PRODUCT.replace("\"volumeMl\":330", "\"volumeMl\":500"))
+                .andExpect(jsonPath("$.shape").value("BOTTLE"));
+        create(adminSession, VALID_PRODUCT.replace("\"volumeMl\":330,", ""))
+                .andExpect(jsonPath("$.shape").value("BOTTLE"));
+    }
+
+    @Test
+    void create_withShapeAndColour_storesTheColourUpperCase() throws Exception {
+        String body = create(adminSession, VALID_PRODUCT.replace("\"active\":true", "\"active\":true,\"shape\":\"BOTTLE\",\"labelColor\":\"#2d56a8\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.shape").value("BOTTLE"))
+                .andExpect(jsonPath("$.labelColor").value("#2D56A8"))
+                .andReturn().getResponse().getContentAsString();
+
+        mockMvc.perform(get("/api/products").session(adminSession))
+                .andExpect(jsonPath("$[?(@.id == " + idOf(body) + ")].labelColor").value("#2D56A8"))
+                .andExpect(jsonPath("$[?(@.id == " + idOf(body) + ")].shape").value("BOTTLE"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"labelColor\":\"red\"", "\"labelColor\":\"#12345\"", "\"labelColor\":\"#GG0000\"", "\"shape\":\"KEG\""})
+    void create_invalidShapeOrColour_returns400(String field) throws Exception {
+        create(adminSession, VALID_PRODUCT.replace("\"active\":true", "\"active\":true," + field))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void update_withoutShape_keepsIt_emptyColour_clearsIt() throws Exception {
+        Product product = testData.product("Saku Test", 250, 5, true);
+        product.setShape(ProductShapeEnum.CAN);
+        product.setLabelColor("#C2312F");
+        entityManager.flush();
+
+        update(product.getId(), updateBody(250, product.getVersion()).replace("\"active\":true", "\"active\":true,\"labelColor\":\"\""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.shape").value("CAN"))
+                .andExpect(jsonPath("$.labelColor").doesNotExist());
+    }
+
+    @Test
+    void update_changesShapeAndColour_andLogsIt() throws Exception {
+        Product product = testData.product("Saku Test", 250, 5, true);
+        entityManager.flush();
+
+        update(product.getId(), updateBody(250, product.getVersion())
+                .replace("\"active\":true", "\"active\":true,\"shape\":\"CAN\",\"labelColor\":\"#E07B2E\""))
+                .andExpect(status().isOk());
+
+        String details = entityManager.createQuery("select a.details from AuditLog a where a.targetId = :id "
+                        + "and a.action = ee.revkassa.persistence.auditlog.AuditActionEnum.PRODUCT_UPDATED", String.class)
+                .setParameter("id", product.getId()).getSingleResult();
+        assertThat(details).isEqualTo("kuju pudel → purk; etiketi värv – → #E07B2E");
+    }
 
     private ResultActions create(MockHttpSession session, String body) throws Exception {
         return mockMvc.perform(post("/api/admin/products").with(csrf()).session(session)

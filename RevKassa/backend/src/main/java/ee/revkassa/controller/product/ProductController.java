@@ -47,7 +47,7 @@ public class ProductController {
     }
 
     @GetMapping("/{productId}/image")
-    @Operation(summary = "The product's picture (JPEG or PNG, at most 240x240)",
+    @Operation(summary = "The product's picture (JPEG or PNG, at most 480x480)",
             description = "Any logged-in member. The UI adds ?v=imageVersion to the URL, so the picture is cached "
                     + "privately for 30 days and a new picture gets a new URL.")
     @ApiResponses(value = {

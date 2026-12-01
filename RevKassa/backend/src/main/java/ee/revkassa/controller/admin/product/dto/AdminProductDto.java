@@ -1,5 +1,6 @@
 package ee.revkassa.controller.admin.product.dto;
 
+import ee.revkassa.persistence.product.ProductShapeEnum;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -25,4 +26,6 @@ public class AdminProductDto implements Serializable {
     private Long version;
     // null = no picture; changing the picture does not change version
     private Integer imageVersion;
+    private ProductShapeEnum shape;
+    private String labelColor;
 }

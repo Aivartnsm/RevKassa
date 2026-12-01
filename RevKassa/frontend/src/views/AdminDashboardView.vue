@@ -5,6 +5,7 @@
     <nav class="phone-more" aria-label="Rohkem">
       <router-link :to="{ name: 'admin-reports' }" class="btn btn-secondary">Aruanne</router-link>
       <router-link :to="{ name: 'admin-valve' }" class="btn btn-secondary">Valve</router-link>
+      <router-link :to="{ name: 'admin-image-library' }" class="btn btn-secondary">Pildikogu</router-link>
       <router-link :to="{ name: 'admin-logs' }" class="btn btn-secondary">Logid</router-link>
       <router-link :to="{ name: 'admin-devices' }" class="btn btn-secondary">Seadmed</router-link>
     </nav>

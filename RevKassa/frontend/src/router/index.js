@@ -36,6 +36,7 @@ const routes = [
   { path: '/admin/reports', name: 'admin-reports', component: () => import('@/views/AdminReportsView.vue'), meta: { admin: true } },
   { path: '/admin/devices', name: 'admin-devices', component: () => import('@/views/AdminDevicesView.vue'), meta: { admin: true } },
   { path: '/admin/logs', name: 'admin-logs', component: () => import('@/views/AdminLogsView.vue'), meta: { admin: true } },
+  { path: '/admin/image-library', name: 'admin-image-library', component: () => import('@/views/AdminImageLibraryView.vue'), meta: { admin: true } },
   { path: '/admin/valve', name: 'admin-valve', component: () => import('@/views/AdminValveView.vue'), meta: { admin: true } },
 
   { path: '/:pathMatch(.*)*', redirect: { name: 'login' } }

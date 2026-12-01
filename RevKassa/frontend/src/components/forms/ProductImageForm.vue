@@ -7,8 +7,8 @@
         <span v-else class="text-muted">Pilti pole</span>
       </div>
       <p class="text-muted hint">
-        Pilt on ostuvaates toote nupu paremal küljel. Sobib JPEG, PNG või WebP; läbipaistva taustaga pudelipilt näeb
-        kõige parem välja. Server vähendab pildi ise.
+        Pilt seisab ostuvaates riiulil. Parim on läbipaistva taustaga PNG või WebP, ainult toode: tühjad servad
+        lõigatakse ise ära. Ilma pildita joonistatakse pudel või purk etiketi värviga.
       </p>
     </div>
 
@@ -22,8 +22,13 @@
         <button type="button" class="btn btn-primary" :disabled="isBusy" @click="save">Salvesta pilt</button>
         <button type="button" class="btn-link" :disabled="isBusy" @click="clearPending">Loobu</button>
       </template>
-      <button v-else-if="currentUrl" type="button" class="btn-link remove" :disabled="isBusy" @click="remove">Eemalda pilt</button>
+      <button v-if="!pendingPicture" type="button" class="btn btn-secondary" :disabled="isBusy" @click="isPickerOpen = true">
+        Vali kogust
+      </button>
+      <button v-if="!pendingPicture && currentUrl" type="button" class="btn-link remove" :disabled="isBusy" @click="remove">Eemalda pilt</button>
     </div>
+    <LibraryPickerModal v-if="isPickerOpen" :product="product" @event-chosen="chosenFromLibrary"
+                        @event-cancel="isPickerOpen = false" />
     <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
     <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
   </div>
@@ -31,6 +36,7 @@
 
 <script>
 import AdminProductService from '@/api-services/AdminProductService'
+import LibraryPickerModal from '@/components/modals/LibraryPickerModal.vue'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { fitWithin, productImageUrl, UPLOAD_MAX_SIDE } from '@/utils/products'
 
@@ -39,6 +45,7 @@ const NOT_A_PICTURE = 'See fail ei sobi pildiks. Vali JPEG-, PNG- või WebP-pilt
 
 export default {
   name: 'ProductImageForm',
+  components: { LibraryPickerModal },
   props: {
     product: {
       type: Object,
@@ -49,6 +56,7 @@ export default {
   emits: ['event-image-changed'],
   data() {
     return {
+      isPickerOpen: false,
       // Shrunk in the browser, waiting for "Salvesta pilt"
       pendingPicture: null,
       pendingUrl: null,
@@ -102,6 +110,12 @@ export default {
         const type = file.type === 'image/jpeg' ? 'image/jpeg' : 'image/png'
         return new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('toBlob'))), type, 0.9))
       })
+    },
+    chosenFromLibrary(product) {
+      this.isPickerOpen = false
+      this.successMessage = 'Pilt valitud kogust.'
+      this.errorMessage = ''
+      this.$emit('event-image-changed', product)
     },
     save() {
       this.run(AdminProductService.saveImage(this.product.id, this.pendingPicture), response => {

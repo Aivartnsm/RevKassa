@@ -81,8 +81,8 @@ class ProductImageFlowTest {
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/jpeg"))
                 .andReturn().getResponse();
         BufferedImage served = ImageIO.read(new ByteArrayInputStream(response.getContentAsByteArray()));
-        assertThat(served.getWidth()).isEqualTo(240);
-        assertThat(served.getHeight()).isEqualTo(120);
+        assertThat(served.getWidth()).isEqualTo(480);
+        assertThat(served.getHeight()).isEqualTo(240);
         assertThat(response.getHeader(HttpHeaders.CACHE_CONTROL)).contains("private").contains("max-age=2592000");
         assertThat(response.getHeader(HttpHeaders.ETAG)).isNotBlank();
     }
@@ -98,8 +98,9 @@ class ProductImageFlowTest {
                 .andExpect(status().isNotModified());
     }
 
+    // The picture is a 200×800 green half with an empty right half: the empty half is cut off (B49)
     @Test
-    void upload_transparentPicture_staysPng() throws Exception {
+    void upload_transparentPicture_staysPng_andLosesItsEmptyEdge() throws Exception {
         upload(adminSession, picture(400, 800, true, "png")).andExpect(status().isOk());
         forget();
 
@@ -107,9 +108,22 @@ class ProductImageFlowTest {
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/png"))
                 .andReturn().getResponse();
         BufferedImage served = ImageIO.read(new ByteArrayInputStream(response.getContentAsByteArray()));
-        assertThat(served.getHeight()).isEqualTo(240);
+        assertThat(served.getHeight()).isEqualTo(480);
         assertThat(served.getWidth()).isEqualTo(120);
         assertThat(served.getColorModel().hasAlpha()).isTrue();
+    }
+
+    @Test
+    void upload_webp_isAccepted() throws Exception {
+        byte[] webp = ProductImageFlowTest.class.getResourceAsStream("/images/bottle-with-margins.webp").readAllBytes();
+
+        upload(adminSession, webp).andExpect(status().isOk());
+        forget();
+
+        byte[] served = mockMvc.perform(get(imageUrl()).session(testSessions.memberSession()))
+                .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/png"))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(ImageIO.read(new ByteArrayInputStream(served)).getHeight()).isEqualTo(100);
     }
 
     @Test

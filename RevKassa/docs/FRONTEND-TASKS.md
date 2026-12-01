@@ -446,3 +446,30 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
   Lubatud liikmetele menüüs "Valve": viimase valve märkused; õllede loendus (nagu Inventuur); kassa loendus;
   märkuste väli "Märkused viimasest valvest"; Salvesta. PIN-iga 30 min ooteaeg sellel lehel, nupp "Lõpeta valve".
   Admin: valve tasemete valik ja kannete nimekiri.
+
+## Verstapost 12 — Riiul (01.12.2026)
+
+Kujundus: "E · Päris pudelid riiulil", https://claude.ai/artifact/7scK2hcbh3QjgMRjDPykXn#artboard-Pudelid
+
+- [x] **F51 · Riiul ostuvaates** (L) — vajab B48, B49
+  `ProductTile` asemel toode riiulil: nupp on kogu veerg (toode, riiul, nimi, hind), `aria-label` nagu seni.
+  Toode on väljalõigatud pilt või, kui pilti pole (või see ei lae), joonistatud pudel/purk etiketi värviga ja
+  nimega etiketil (värvita: neutraalne hall etikett). Kõrgus konteineri järgi: 500 ml pudel kõrgem kui 330 ml purk.
+  Riiuliriba iga rea all; riiuli all nimi, roheline hind, "Viimased · stiil · maht". Korvis: roheline kuma
+  toote kontuuril, kogus "õlal", rohekas valgus riiulil. Tahvlis 5 rida kohta, telefonis 3 (väiksemad tooted).
+  Lemmikud ees nagu seni; vajutus lisab ühe (sama käitumine ja testid).
+
+- [x] **F52 · Toote kuju ja värv vormis** (S) — vajab B48
+  Toote vormis "Kuju" (Pudel / Purk) ja "Etiketi värv" (värvivalija + tühjenda) koos väikese eelvaatega, kuidas
+  toode riiulil välja näeb, kui pilti pole. Pildi üleslaadimise juures vihje: "Parim on läbipaistva taustaga
+  PNG või WebP, ainult toode."
+
+- [x] **F53 · Pildikogu leht** (M) — vajab B50
+  Admini leht "Pildikogu" (menüüs "Rohkem"): otsing, pildiruudustik nimedega, "Näita veel". Mitme faili
+  üleslaadimine korraga (lohista või vali), saadetakse ükshaaval eduribaga "12 / 92"; ebaõnnestunud failid nimekirjas
+  koos põhjusega. Nime muutmine kohapeal, kustutamine kinnitusega.
+
+- [x] **F54 · Vali pilt kogust** (S) — vajab B50, F52
+  Toote vormis pildi juures nupp "Vali kogust": aken otsinguga (eeltäidetud toote nime pikima sõnaga: "A. Le Coq Premium" → "Premium"), eelvaadete ruudustik
+  riiuli taustal, valik → pilt tootele (B50 koopia) ja eelvaade uueneb. Ka uue toote lisamisel: pilt valitakse
+  kohe pärast salvestamist samas vaates.

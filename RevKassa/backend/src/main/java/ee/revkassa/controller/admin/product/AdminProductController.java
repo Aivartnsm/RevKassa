@@ -104,8 +104,8 @@ public class AdminProductController {
 
     @PutMapping(value = "/{productId}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @Operation(summary = "Set or replace the product's picture for the buy view",
-            description = "Multipart part 'file': JPEG or PNG up to 5 MB (the UI converts other formats first). The server "
-                    + "shrinks it to fit 240x240 and keeps only that. Does not change the product's version. "
+            description = "Multipart part 'file': JPEG, PNG or WebP up to 5 MB. A transparent picture loses its empty edges, then the server "
+                    + "shrinks it to fit 480x480 and keeps only that. Does not change the product's version. "
                     + "Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Saved; the product with its new imageVersion"),
@@ -123,6 +123,25 @@ public class AdminProductController {
     public AdminProductDto saveProductImage(@PathVariable Long productId, @RequestPart("file") MultipartFile file,
                                             @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) throws IOException {
         return productImageService.saveImage(productId, file.getBytes(), principal.memberId());
+    }
+
+    @PutMapping("/{productId}/image/from-library/{libraryImageId}")
+    @Operation(summary = "Give the product a picture from the image library",
+            description = "Copies the library picture to the product, so later changes in the library do not touch "
+                    + "it. Raises imageVersion like an upload; does not change the product's version. Needs the "
+                    + "X-XSRF-TOKEN header.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Saved; the product with its new imageVersion"),
+            @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Not an admin password session or CSRF token missing (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such product or library picture (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public AdminProductDto copyImageFromLibrary(@PathVariable Long productId, @PathVariable Long libraryImageId,
+                                                @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return productImageService.copyFromLibrary(productId, libraryImageId, principal.memberId());
     }
 
     @DeleteMapping("/{productId}/image")

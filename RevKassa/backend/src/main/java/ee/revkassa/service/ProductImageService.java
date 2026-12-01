@@ -9,6 +9,7 @@ import ee.revkassa.infrastructure.image.ImageResizer;
 import ee.revkassa.infrastructure.image.ImageResizer.ResizedImage;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
+import ee.revkassa.persistence.libraryimage.LibraryImage;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.product.ProductMapper;
 import ee.revkassa.persistence.product.ProductRepository;
@@ -31,13 +32,14 @@ import java.time.OffsetDateTime;
 @RequiredArgsConstructor
 public class ProductImageService {
 
-    // Twice the tile's picture size, so it stays sharp on the tablet's screen
-    public static final int MAX_SIDE = 240;
+    // A bottle is shown up to 240 px tall on the tablet: twice that keeps it sharp on its screen
+    public static final int MAX_SIDE = 480;
 
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final ProductMapper productMapper;
     private final AuditLogService auditLogService;
+    private final ImageLibraryService imageLibraryService;
     private final Clock clock;
 
     @Transactional
@@ -47,17 +49,25 @@ public class ProductImageService {
             throw new BadRequestException(Error.IMAGE_INVALID);
         }
         ResizedImage resized = ImageResizer.resize(upload, MAX_SIDE);
-        // Locks the product row first, so two uploads at once are saved one after the other
-        productRepository.nextImageVersion(productId);
-        ProductImage image = productImageRepository.findById(productId).orElseGet(ProductImage::new);
-        image.setProductId(productId);
-        image.setContentType(resized.contentType());
-        image.setImageData(resized.data());
-        image.setUpdatedAt(OffsetDateTime.now(clock));
-        productImageRepository.save(image);
-        recordInAuditLog(AuditActionEnum.PRODUCT_IMAGE_SAVED, productId, adminId);
+        store(productId, resized.contentType(), resized.data());
+        recordInAuditLog(AuditActionEnum.PRODUCT_IMAGE_SAVED, productId, adminId, null);
         log.info("Product image saved: productId={}, contentType={}, bytes={}, adminId={}",
                 productId, resized.contentType(), resized.data().length, adminId);
+        return productMapper.toAdminProductDto(getValidProductBy(productId));
+    }
+
+    /**
+     * The product gets its own copy of the library picture (already prepared on upload), so the library can change
+     * without touching it.
+     */
+    @Transactional
+    public AdminProductDto copyFromLibrary(Long productId, Long libraryImageId, Long adminId) {
+        validateProductExists(productId);
+        LibraryImage libraryImage = imageLibraryService.getImage(libraryImageId);
+        store(productId, libraryImage.getContentType(), libraryImage.getImageData());
+        recordInAuditLog(AuditActionEnum.PRODUCT_IMAGE_SAVED, productId, adminId, "kogust: " + libraryImage.getName());
+        log.info("Product image copied from the library: productId={}, libraryImageId={}, adminId={}",
+                productId, libraryImageId, adminId);
         return productMapper.toAdminProductDto(getValidProductBy(productId));
     }
 
@@ -66,14 +76,8 @@ public class ProductImageService {
         validateProductExists(productId);
         productRepository.removeImageVersion(productId);
         productImageRepository.findById(productId).ifPresent(productImageRepository::delete);
-        recordInAuditLog(AuditActionEnum.PRODUCT_IMAGE_DELETED, productId, adminId);
+        recordInAuditLog(AuditActionEnum.PRODUCT_IMAGE_DELETED, productId, adminId, null);
         log.info("Product image removed: productId={}, adminId={}", productId, adminId);
-    }
-
-    private void recordInAuditLog(AuditActionEnum action, Long productId, Long adminId) {
-        Product product = getValidProductBy(productId);
-        auditLogService.record(adminId, AuditEntry.of(action)
-                .target(AuditTargetTypeEnum.PRODUCT, product.getId(), product.getName()));
     }
 
     @Transactional(readOnly = true)
@@ -91,5 +95,23 @@ public class ProductImageService {
     private Product getValidProductBy(Long productId) {
         return productRepository.findById(productId)
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
+    }
+
+    // Locks the product row first (new imageVersion), so two pictures saved at once are stored one after the other
+    private void store(Long productId, String contentType, byte[] data) {
+        productRepository.nextImageVersion(productId);
+        ProductImage image = productImageRepository.findById(productId).orElseGet(ProductImage::new);
+        image.setProductId(productId);
+        image.setContentType(contentType);
+        image.setImageData(data);
+        image.setUpdatedAt(OffsetDateTime.now(clock));
+        productImageRepository.save(image);
+    }
+
+    private void recordInAuditLog(AuditActionEnum action, Long productId, Long adminId, String details) {
+        Product product = getValidProductBy(productId);
+        auditLogService.record(adminId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.PRODUCT, product.getId(), product.getName())
+                .details(details));
     }
 }

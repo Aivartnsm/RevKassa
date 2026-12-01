@@ -113,6 +113,8 @@ Link kehtib, kui `used_at is null` ja `expires_at > now()`. Ühekordne.
 | sort_order | integer not null default 0 | järjekord ostuvaates |
 | active | boolean not null default true | peidetud ostuvaatest, kui false |
 | image_version | integer | null = pilti pole; suureneb iga üleslaadimisega (pildi URL-is `?v=`, et brauser võtaks uue). Muudetakse eraldi päringuga, mis ei puuduta `version`-it |
+| shape | text not null default 'BOTTLE' | `BOTTLE` \| `CAN` — nii joonistab ostuvaade toote, millel pilti pole |
+| label_color | text | `#RRGGBB` (suurtähed, CHECK); joonistatud etiketi värv, null = hall |
 | created_at, updated_at | timestamptz not null | |
 | version | bigint not null default 0 | optimistlik lukk |
 
@@ -416,6 +418,21 @@ Algul Täisliige. Admin valib tasemed (`PUT /api/admin/valve/levels`).
 
 Vähemalt üks: märkus, õlleloendus või kassaloendus (CHECK). Kanne, loendused ja logirida on üks transaktsioon.
 
+### image_library (pildikogu)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| name | text not null | nt "Double Bock"; üleslaadimisel failinimest, admin saab muuta |
+| search_name | text not null | nimi väiketähtedes, täpitähtedeta, kirjavahemärgid tühikuks (otsing) |
+| content_type | text not null | `image/png` \| `image/jpeg` (pildil ja eelvaatel sama) |
+| image_data | bytea not null | töödeldud nagu toote pilt: läbipaistvad servad maha, pikem külg ≤ 480 px |
+| thumbnail_data | bytea not null | eelvaade, pikem külg ≤ 160 px |
+| created_by | bigint not null FK member | admin |
+| created_at | timestamptz not null | |
+
+Pilti pärast üleslaadimist ei muudeta. Tootele valimisel **kopeeritakse** pilt `product_image`-sse, nii et kogu
+muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin laeb need üles.
+
 ## Indeksid
 - `member (lower(email))` unikaalne — parooliga sisselogimise otsing
 - `trusted_device (token_hash)` unikaalne
@@ -438,6 +455,7 @@ Vähemalt üks: märkus, õlleloendus või kassaloendus (CHECK). Kanne, loenduse
 - `event_budget_line (event_id, category)`
 - `audit_log (created_at desc, id desc)`; `audit_log (actor_id, created_at desc)`; `audit_log (category, created_at desc)`
 - `valve_report (created_at desc, id desc)`
+- `image_library (search_name)`
 
 ## Piirangud
 - `balance_cents` piirangut pole: positiivne = ettemaks, negatiivne = võlg.

@@ -47,12 +47,17 @@ CREATE TABLE product (
     sort_order          integer     NOT NULL DEFAULT 0,
     active              boolean     NOT NULL DEFAULT true,
     image_version       integer,
+    -- How the buy view draws the product while it has no picture (B48)
+    shape               text        NOT NULL DEFAULT 'BOTTLE',
+    label_color         text,
     created_at          timestamptz NOT NULL DEFAULT now(),
     updated_at          timestamptz NOT NULL DEFAULT now(),
     version             bigint      NOT NULL DEFAULT 0,
     CONSTRAINT product_pk PRIMARY KEY (id),
     CONSTRAINT ck_product_price_cents CHECK (price_cents > 0),
-    CONSTRAINT ck_product_cost_cents CHECK (cost_cents >= 0)
+    CONSTRAINT ck_product_cost_cents CHECK (cost_cents >= 0),
+    CONSTRAINT ck_product_shape CHECK (shape IN ('BOTTLE', 'CAN')),
+    CONSTRAINT ck_product_label_color CHECK (label_color ~ '^#[0-9A-F]{6}$')
 );
 
 -- Table: purchase
@@ -363,6 +368,20 @@ CREATE TABLE valve_report (
     CONSTRAINT ck_valve_report_not_empty CHECK (note IS NOT NULL OR products_counted IS NOT NULL OR cash_counted_cents IS NOT NULL)
 );
 
+-- Table: image_library — cut-out product pictures the admin picks from (B50); copied to a product when chosen
+CREATE TABLE image_library (
+    id                     bigint      GENERATED ALWAYS AS IDENTITY,
+    name                   text        NOT NULL,
+    search_name            text        NOT NULL,
+    content_type           text        NOT NULL,
+    image_data             bytea       NOT NULL,
+    thumbnail_data         bytea       NOT NULL,
+    created_by             bigint      NOT NULL,
+    created_at             timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT image_library_pk PRIMARY KEY (id),
+    CONSTRAINT ck_image_library_content_type CHECK (content_type IN ('image/png', 'image/jpeg'))
+);
+
 -- Table: stock_movement (laopearaamat, ainult lisatav)
 -- The cash box ledger (append only). Balance of the box = sum(amount_cents). A cash sale leaves the member's
 -- balance alone and puts the money here instead.
@@ -465,6 +484,7 @@ ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_created_by FOREIGN K
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_actor_id FOREIGN KEY (actor_id) REFERENCES member (id);
 ALTER TABLE valve_level ADD CONSTRAINT fk_valve_level_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id) ON DELETE CASCADE;
 ALTER TABLE valve_report ADD CONSTRAINT fk_valve_report_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE image_library ADD CONSTRAINT fk_image_library_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
 -- indexes
 CREATE UNIQUE INDEX ux_member_email ON member (lower(email));
@@ -501,6 +521,7 @@ CREATE INDEX ix_audit_log_created_at ON audit_log (created_at DESC, id DESC);
 CREATE INDEX ix_audit_log_actor_id_created_at ON audit_log (actor_id, created_at DESC);
 CREATE INDEX ix_audit_log_category_created_at ON audit_log (category, created_at DESC);
 CREATE INDEX ix_valve_report_created_at ON valve_report (created_at DESC, id DESC);
+CREATE INDEX ix_image_library_search_name ON image_library (search_name);
 
 -- initial data: viis liikmetaset (adminid saavad ümber nimetada, lisada, järjestada, maha võtta)
 -- The club fee starts at 35 € (created_by null: set with the schema, not by an admin)

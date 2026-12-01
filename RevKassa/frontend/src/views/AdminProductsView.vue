@@ -13,7 +13,14 @@
       <button type="button" class="btn btn-secondary" @click="reloadAfterConflict">Laadi uuesti</button>
     </div>
     <p v-else-if="pageError" class="alert-danger" role="alert">{{ pageError }}</p>
-    <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
+    <div v-if="successMessage" class="form-success created" role="status">
+      <span>{{ successMessage }}</span>
+      <!-- A new product can get its picture at once (B50: a product must exist before it has a picture) -->
+      <button v-if="newProduct && !newProduct.imageVersion" type="button" class="btn btn-secondary"
+              @click="isPickerOpen = true">Vali pilt kogust</button>
+    </div>
+    <LibraryPickerModal v-if="isPickerOpen" :product="newProduct" @event-chosen="pictureChosen"
+                        @event-cancel="isPickerOpen = false" />
 
     <section v-if="formMode !== ''" class="panel" :aria-label="formTitle">
       <h2 class="panel-title">{{ formTitle }}</h2>
@@ -35,6 +42,7 @@
 <script>
 import AdminProductService from '@/api-services/AdminProductService'
 import ProductForm from '@/components/forms/ProductForm.vue'
+import LibraryPickerModal from '@/components/modals/LibraryPickerModal.vue'
 import ProductsTable from '@/components/tables/ProductsTable.vue'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { compareProducts, toProductUpdateRequest } from '@/utils/products'
@@ -43,9 +51,12 @@ const HTTP_CONFLICT = 409
 
 export default {
   name: 'AdminProductsView',
-  components: { ProductForm, ProductsTable },
+  components: { LibraryPickerModal, ProductForm, ProductsTable },
   data() {
     return {
+      // The product just created, until another message replaces its one
+      newProduct: null,
+      isPickerOpen: false,
       products: [],
       isLoading: false,
       pageError: '',
@@ -125,8 +136,15 @@ export default {
       this.saveError = ''
       this.clearMessages()
     },
+    pictureChosen(product) {
+      this.isPickerOpen = false
+      this.replaceProduct(product)
+      this.newProduct = product
+      this.successMessage = 'Toode "' + product.name + '" salvestatud koos pildiga.'
+    },
     clearMessages() {
       this.successMessage = ''
+      this.newProduct = null
       this.pageError = ''
       this.isConflict = false
     },
@@ -137,8 +155,10 @@ export default {
       } else {
         this.replaceProduct(savedProduct)
       }
-      this.successMessage = 'Toode "' + savedProduct.name + '" salvestatud.'
+      const isNew = this.formMode === 'new'
       this.closeForm()
+      this.successMessage = 'Toode "' + savedProduct.name + '" salvestatud.'
+      this.newProduct = isNew ? savedProduct : null
     },
     handleSaveError(error) {
       if (error.response && error.response.status === HTTP_CONFLICT) {
@@ -172,6 +192,14 @@ export default {
 </script>
 
 <style scoped>
+.created {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
 .btn-header {
   min-height: var(--touch-min);
   font-size: 17px;

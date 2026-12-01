@@ -26,8 +26,8 @@
             </svg>
             Sinu lemmikud
           </h2>
-          <div class="tile-grid">
-            <ProductTile v-for="product in favouriteProducts" :key="product.id" :product="product"
+          <div class="shelf">
+            <ShelfProduct v-for="product in favouriteProducts" :key="product.id" :product="product"
                          :quantity="quantityOf(product)" @event-add="addToBasket" />
           </div>
         </template>
@@ -36,8 +36,8 @@
         </router-link>
 
         <h2 class="section-title">{{ favouriteProducts.length > 0 ? 'Kõik muu' : 'Kõik joogid' }}</h2>
-        <div class="tile-grid">
-          <ProductTile v-for="product in otherProducts" :key="product.id" :product="product"
+        <div class="shelf">
+          <ShelfProduct v-for="product in otherProducts" :key="product.id" :product="product"
                        :quantity="quantityOf(product)" @event-add="addToBasket" />
         </div>
       </template>
@@ -67,7 +67,7 @@ import MeService from '@/api-services/MeService'
 import ProductService from '@/api-services/ProductService'
 import OrderPanel from '@/components/common/OrderPanel.vue'
 import BottomBar from '@/components/common/BottomBar.vue'
-import ProductTile from '@/components/common/ProductTile.vue'
+import ShelfProduct from '@/components/common/ShelfProduct.vue'
 import { addOne, basketItemCount, basketLines, basketTotalCents, getBasket, keepOnly, quantityOf } from '@/utils/basket'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
@@ -75,7 +75,7 @@ import { getSession, saveSession, SESSION_CHANGED_EVENT } from '@/utils/session'
 
 export default {
   name: 'BuyView',
-  components: { BottomBar, OrderPanel, ProductTile },
+  components: { BottomBar, OrderPanel, ShelfProduct },
   data() {
     return {
       products: [],
@@ -195,10 +195,12 @@ export default {
   color: var(--color-accent);
 }
 
-.tile-grid {
+/* Products standing side by side: no gap, so their shelf boards join into one shelf per row */
+.shelf {
+  --shelf-scale: 0.72;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 0;
 }
 
 .favourites-hint {
@@ -256,9 +258,10 @@ export default {
     font-size: 19px;
   }
 
-  .tile-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 12px;
+  .shelf {
+    --shelf-scale: 1;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px 0;
   }
 
   .phone-only {

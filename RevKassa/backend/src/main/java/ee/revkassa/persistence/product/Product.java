@@ -66,6 +66,17 @@ public class Product {
     @Column(name = "image_version")
     private Integer imageVersion;
 
+    // How the buy view draws the product while it has no picture
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @ColumnDefault("'BOTTLE'")
+    @Column(name = "shape", nullable = false, length = Integer.MAX_VALUE)
+    private ProductShapeEnum shape = ProductShapeEnum.BOTTLE;
+
+    // "#2D56A8", the drawn label's colour; null = grey
+    @Column(name = "label_color", length = Integer.MAX_VALUE)
+    private String labelColor;
+
     @NotNull
     @ColumnDefault("now()")
     @Column(name = "created_at", nullable = false)

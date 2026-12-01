@@ -17,7 +17,7 @@ class DatabaseSchemaTests {
 			"member", "product", "product_image", "cash_movement", "event_mandatory_level", "club_fee", "purchase", "purchase_line", "payment", "member_favourite",
 			"account_entry", "stock_movement", "membership_fee", "membership_charge", "invoice",
 			"membership_level", "event", "event_level_fee", "event_participant", "event_budget_line",
-			"trusted_device", "password_token", "organisation", "audit_log", "valve_level", "valve_report");
+			"trusted_device", "password_token", "organisation", "audit_log", "valve_level", "valve_report", "image_library");
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;

@@ -38,8 +38,15 @@ public final class ImageResizer {
     public record ResizedImage(String contentType, byte[] data) {
     }
 
+    /**
+     * A picture with transparency (a cut-out product) loses its empty transparent edges first, so every bottle fills
+     * its picture the same way and stands as tall as the others. A picture without transparency is kept whole.
+     */
     public static ResizedImage resize(byte[] source, int maxSide) {
         BufferedImage original = read(source);
+        if (original.getColorModel().hasAlpha()) {
+            original = trimTransparentEdges(original);
+        }
         BufferedImage resized = scaleToFit(original, maxSide);
         try {
             return resized.getColorModel().hasAlpha()
@@ -73,6 +80,31 @@ public final class ImageResizer {
             }
             throw new BadRequestException(Error.IMAGE_INVALID);
         }
+    }
+
+    // A faint shadow or halo (alpha up to this) counts as empty, like in the pictures prepared by hand
+    private static final int VISIBLE_ALPHA = 24;
+
+    private static BufferedImage trimTransparentEdges(BufferedImage image) {
+        int top = image.getHeight();
+        int bottom = -1;
+        int left = image.getWidth();
+        int right = -1;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) >>> 24) > VISIBLE_ALPHA) {
+                    top = Math.min(top, y);
+                    bottom = y;
+                    left = Math.min(left, x);
+                    right = Math.max(right, x);
+                }
+            }
+        }
+        if (bottom < 0) {
+            // Nothing visible at all: not a picture of anything
+            throw new BadRequestException(Error.IMAGE_INVALID);
+        }
+        return image.getSubimage(left, top, right - left + 1, bottom - top + 1);
     }
 
     // Halves the picture in steps, then the last step to the exact size: smoother than one big bilinear step

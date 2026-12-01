@@ -35,6 +35,29 @@
              :aria-invalid="invalidField === 'sortOrder'">
     </label>
 
+    <!-- How the buy view draws the product while it has no picture -->
+    <fieldset class="shelf-fields">
+      <legend>Riiulil ilma pildita</legend>
+      <div class="shelf-fields-row">
+        <div class="shape-switch" role="radiogroup" aria-label="Kuju">
+          <button v-for="(label, shape) in shapeLabels" :key="shape" type="button" role="radio" class="chip"
+                  :class="{ 'chip--active': form.shape === shape }" :aria-checked="form.shape === shape"
+                  @click="chooseShape(shape)">{{ label }}</button>
+        </div>
+        <label class="color-field">
+          Etiketi värv
+          <input v-model="form.labelColor" type="color" class="color-input" @input="form.hasColor = true">
+        </label>
+        <button v-if="form.hasColor" type="button" class="btn btn-secondary btn-small" @click="form.hasColor = false">
+          Eemalda värv
+        </button>
+        <span v-else class="text-muted">värvi pole (hall)</span>
+        <span class="shelf-preview" aria-hidden="true">
+          <ProductFigure :product="previewProduct" drawing-only />
+        </span>
+      </div>
+    </fieldset>
+
     <p class="form-hint text-muted">
       <template v-if="product">Uus hind kehtib järgmistele ostudele; varasemad ostud jäävad vana hinnaga. </template>
       Ostuhinda näeb ainult admin (müügiaruande marginaal). Laoseisu muudavad tarne ja inventuur.
@@ -49,13 +72,18 @@
 </template>
 
 <script>
+import ProductFigure from '@/components/common/ProductFigure.vue'
 import { centsToEuroInput, parseEuroInput, parseWholeNumberInput } from '@/utils/format'
+import { DEFAULT_LABEL_COLOR, SHAPE_BOTTLE, SHAPE_CAN, SHAPE_LABELS } from '@/utils/products'
 
 const MAX_QUANTITY = 10000
 const DEFAULT_LOW_STOCK = 6
+// The same rule as the server: from 500 ml a bottle, less a can
+const BOTTLE_FROM_ML = 500
 
 export default {
   name: 'ProductForm',
+  components: { ProductFigure },
   props: {
     // The product being edited; null for a new one
     product: {
@@ -90,12 +118,22 @@ export default {
     return {
       form: this.formFor(this.product),
       validationMessage: '',
-      invalidField: ''
+      invalidField: '',
+      shapeLabels: SHAPE_LABELS,
+      // A new product's shape follows the volume until the admin picks one
+      isShapeChosen: this.product !== null
     }
   },
   computed: {
     shownError() {
       return this.validationMessage || this.errorMessage
+    },
+    previewProduct() {
+      return {
+        name: this.form.name || 'Toode',
+        shape: this.form.shape,
+        labelColor: this.form.hasColor ? this.form.labelColor : null
+      }
     }
   },
   watch: {
@@ -104,9 +142,20 @@ export default {
       this.form = this.formFor(product)
       this.validationMessage = ''
       this.invalidField = ''
+      this.isShapeChosen = product !== null
+    },
+    'form.volumeMl'(volumeMl) {
+      const volume = parseWholeNumberInput(volumeMl)
+      if (!this.isShapeChosen && volume !== null) {
+        this.form.shape = volume < BOTTLE_FROM_ML ? SHAPE_CAN : SHAPE_BOTTLE
+      }
     }
   },
   methods: {
+    chooseShape(shape) {
+      this.form.shape = shape
+      this.isShapeChosen = true
+    },
     save() {
       const problem = this.findProblem()
       this.invalidField = problem ? problem.field : ''
@@ -151,7 +200,9 @@ export default {
         costCents: this.form.cost === '' ? null : parseEuroInput(this.form.cost),
         lowStockThreshold: parseWholeNumberInput(this.form.lowStockThreshold),
         sortOrder: parseWholeNumberInput(this.form.sortOrder),
-        active: this.product ? this.product.active : true
+        active: this.product ? this.product.active : true,
+        shape: this.form.shape,
+        labelColor: this.form.hasColor ? this.form.labelColor.toUpperCase() : null
       }
       if (this.product) {
         request.version = this.product.version
@@ -162,7 +213,8 @@ export default {
       if (!product) {
         return {
           name: '', style: '', volumeMl: '', price: '', cost: '',
-          lowStockThreshold: String(DEFAULT_LOW_STOCK), sortOrder: String(this.defaultSortOrder)
+          lowStockThreshold: String(DEFAULT_LOW_STOCK), sortOrder: String(this.defaultSortOrder),
+          shape: SHAPE_BOTTLE, hasColor: false, labelColor: DEFAULT_LABEL_COLOR
         }
       }
       return {
@@ -172,7 +224,11 @@ export default {
         price: centsToEuroInput(product.priceCents),
         cost: centsToEuroInput(product.costCents),
         lowStockThreshold: String(product.lowStockThreshold),
-        sortOrder: String(product.sortOrder)
+        sortOrder: String(product.sortOrder),
+        shape: product.shape || SHAPE_BOTTLE,
+        hasColor: Boolean(product.labelColor),
+        // The colour input needs lower case "#rrggbb"
+        labelColor: (product.labelColor || DEFAULT_LABEL_COLOR).toLowerCase()
       }
     }
   }
@@ -197,6 +253,76 @@ export default {
 
 .field--narrow {
   flex: 0 1 130px;
+}
+
+.shelf-fields {
+  flex: 1 1 100%;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+}
+
+.shelf-fields legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+
+.shelf-fields-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.shape-switch {
+  display: flex;
+  gap: 6px;
+}
+
+.chip {
+  min-height: var(--touch-min);
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line-strong);
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.chip--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+.color-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.color-input {
+  width: 56px;
+  height: var(--touch-min);
+  padding: 2px;
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.btn-small {
+  min-height: var(--touch-min);
+}
+
+/* The drawing as it stands on the shelf, smaller */
+.shelf-preview {
+  --shelf-scale: 0.5;
+  margin-left: auto;
+  padding: 8px 18px 0;
+  display: inline-flex;
+  align-items: flex-end;
+  border-bottom: 6px solid var(--color-surface-raised);
 }
 
 .field .input-compact {

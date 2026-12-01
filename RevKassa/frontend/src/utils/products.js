@@ -33,6 +33,8 @@ export function toProductUpdateRequest(product, changes = {}) {
     lowStockThreshold: product.lowStockThreshold,
     sortOrder: product.sortOrder,
     active: product.active,
+    shape: product.shape,
+    labelColor: product.labelColor,
     version: product.version,
     ...changes
   }
@@ -45,6 +47,28 @@ export function productImageUrl(product) {
     return null
   }
   return '/api/products/' + product.id + '/image?v=' + product.imageVersion
+}
+
+// How a product is drawn on the shelf when it has no picture (B48)
+export const SHAPE_BOTTLE = 'BOTTLE'
+export const SHAPE_CAN = 'CAN'
+export const SHAPE_LABELS = { BOTTLE: 'Pudel', CAN: 'Purk' }
+// A label without a chosen colour
+export const DEFAULT_LABEL_COLOR = '#5B6560'
+
+// Text on the drawn label: dark on a light label, white on a dark one (relative luminance, as in WCAG)
+export function labelTextColor(labelColor) {
+  const hex = /^#[0-9a-f]{6}$/i.test(labelColor || '') ? labelColor : DEFAULT_LABEL_COLOR
+  const channels = [1, 3, 5].map(start => parseInt(hex.slice(start, start + 2), 16) / 255)
+    .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+  const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
+  // Where black and white text have the same contrast
+  return luminance > 0.179 ? '#141917' : '#FFFFFF'
+}
+
+// The word of a product name most likely to name its picture: "A. Le Coq Premium" → "Premium"
+export function longestWord(name) {
+  return (name || '').split(/[^\p{L}\p{N}]+/u).reduce((longest, word) => (word.length > longest.length ? word : longest), '')
 }
 
 // The longest side of a picture before upload: the server shrinks it further, this keeps a phone photo small

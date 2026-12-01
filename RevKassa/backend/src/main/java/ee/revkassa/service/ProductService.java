@@ -9,6 +9,7 @@ import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.product.Product;
+import ee.revkassa.persistence.product.ProductShapeEnum;
 import ee.revkassa.persistence.product.ProductMapper;
 import ee.revkassa.persistence.product.ProductRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Products and their current prices. Products are never deleted (purchases refer to them): an admin hides one with
@@ -29,6 +31,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class ProductService {
+
+    private static final int BOTTLE_FROM_ML = 500;
 
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
@@ -49,6 +53,8 @@ public class ProductService {
     public AdminProductDto createProduct(ProductCreateRequestDto request, Long adminId) {
         Product product = productMapper.toProduct(request);
         normalizeTexts(product);
+        product.setShape(request.getShape() != null ? request.getShape() : shapeForVolume(request.getVolumeMl()));
+        product.setLabelColor(normalizeColor(request.getLabelColor()));
         product.setStockQty(0);
         OffsetDateTime now = OffsetDateTime.now(clock);
         product.setCreatedAt(now);
@@ -57,7 +63,9 @@ public class ProductService {
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.PRODUCT_CREATED).target(AuditTargetTypeEnum.PRODUCT,
                 product.getId(), product.getName()).details(new AuditDetails()
                 .addEuro("hind", product.getPriceCents())
-                .addEuro("ostuhind", product.getCostCents())));
+                .addEuro("ostuhind", product.getCostCents())
+                .add("kuju", shapeText(product.getShape()))
+                .add("etiketi värv", product.getLabelColor())));
         log.info("Product created: productId={}, priceCents={}, adminId={}", product.getId(), product.getPriceCents(), adminId);
         return productMapper.toAdminProductDto(product);
     }
@@ -70,6 +78,10 @@ public class ProductService {
         ProductState before = ProductState.of(product);
         productMapper.updateProduct(request, product);
         normalizeTexts(product);
+        if (request.getShape() != null) {
+            product.setShape(request.getShape());
+        }
+        product.setLabelColor(normalizeColor(request.getLabelColor()));
         product.setUpdatedAt(OffsetDateTime.now(clock));
         productRepository.flush();
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.PRODUCT_UPDATED).target(AuditTargetTypeEnum.PRODUCT,
@@ -81,11 +93,13 @@ public class ProductService {
 
     // The fields an admin edits, copied before the change, so the log can list what changed
     private record ProductState(String name, String style, Integer volumeMl, Long priceCents, Long costCents,
-                                Integer lowStockThreshold, Integer sortOrder, Boolean active) {
+                                Integer lowStockThreshold, Integer sortOrder, Boolean active, ProductShapeEnum shape,
+                                String labelColor) {
 
         static ProductState of(Product product) {
             return new ProductState(product.getName(), product.getStyle(), product.getVolumeMl(), product.getPriceCents(),
-                    product.getCostCents(), product.getLowStockThreshold(), product.getSortOrder(), product.getActive());
+                    product.getCostCents(), product.getLowStockThreshold(), product.getSortOrder(), product.getActive(),
+                    product.getShape(), product.getLabelColor());
         }
 
         AuditDetails describeChangesTo(ProductState after) {
@@ -97,8 +111,24 @@ public class ProductService {
                     .changeEuro("ostuhind", costCents, after.costCents)
                     .change("vähese laoseisu piir", lowStockThreshold, after.lowStockThreshold)
                     .change("järjekord", sortOrder, after.sortOrder)
-                    .change("müügil", active, after.active);
+                    .change("müügil", active, after.active)
+                    .change("kuju", shapeText(shape), shapeText(after.shape))
+                    .change("etiketi värv", labelColor, after.labelColor);
         }
+    }
+
+    // 500 ml and more is usually a bottle, less a can; unknown volume a bottle
+    private static ProductShapeEnum shapeForVolume(Integer volumeMl) {
+        return volumeMl != null && volumeMl < BOTTLE_FROM_ML ? ProductShapeEnum.CAN : ProductShapeEnum.BOTTLE;
+    }
+
+    // Stored upper case, so "#2d56a8" and "#2D56A8" are the same colour; empty = none
+    private static String normalizeColor(String color) {
+        return color == null || color.isBlank() ? null : color.strip().toUpperCase(Locale.ROOT);
+    }
+
+    private static String shapeText(ProductShapeEnum shape) {
+        return shape == ProductShapeEnum.CAN ? "purk" : "pudel";
     }
 
     private Product getValidProductBy(Long productId) {

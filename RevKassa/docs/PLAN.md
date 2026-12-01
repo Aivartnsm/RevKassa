@@ -329,6 +329,11 @@ AI abiline (valikuline)
 | `POST /api/valve/session`, `DELETE` | sama / iga liige | PIN-sessioon 30 min valve lehel / tagasi 1 min |
 | `GET/PUT /api/admin/valve/levels` | admin | `{levelIds:[...]}` — tasemed, kelle liikmed valvavad |
 | `GET /api/admin/valve/reports?page=` | admin | valve kanded, uuemad ees, 30 lehel |
+| `GET /api/admin/image-library?search=&page=` | admin | pildikogu nime järgi, 48 lehel; otsing täpitähtedest ja suurtähtedest sõltumata |
+| `POST /api/admin/image-library` | admin | multipart `file` (+ valikuline `name`) → pilt kogusse (servad maha, 480 px, eelvaade 160 px) |
+| `PUT/DELETE /api/admin/image-library/{id}` | admin | `{name}` / kustuta (tooted jäävad oma koopiaga) |
+| `GET /api/admin/image-library/{id}/image`, `/thumbnail` | admin | pilt / eelvaade |
+| `PUT /api/admin/products/{id}/image/from-library/{libraryImageId}` | admin | kopeeri kogust pilt tootele |
 
 ## Vaated
 

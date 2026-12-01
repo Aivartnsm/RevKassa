@@ -691,3 +691,34 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   `POST /api/valve/session` / `DELETE`: PIN-sessiooni ooteaeg 30 min valve lehel, lahkudes tagasi 1 min.
   Admin: `GET/PUT /api/admin/valve/levels`, valve kanded nimekirjana (`GET /api/admin/valve/reports`).
   `MemberSessionDto.valveAllowed` (sisselogimise vastus ja `/api/me`) ütleb, kas menüüs on "Valve".
+
+## Verstapost 12 — Riiul (01.12.2026)
+
+Ostuvaate nupp on toote enda kujuga: tooted seisavad riiulil kas päris väljalõigatud pildina või joonistatud
+pudeli/purgina (kujundus "E · Päris pudelid riiulil", https://claude.ai/artifact/7scK2hcbh3QjgMRjDPykXn).
+
+- [x] **B48 · Toote kuju ja etiketi värv** (S) — pärast B07
+  Tootel `shape` (`BOTTLE` | `CAN`, not null) ja `label_color` (`#RRGGBB`, valikuline): nende järgi joonistab
+  ostuvaade toote, millel pilti pole. Muudatusskript: olemasolevad tooted `volume_ml` järgi (≥ 500 → `BOTTLE`,
+  muidu `CAN`), värv null. Admini toote loomine ja muutmine võtavad mõlemad vastu (värv valideeritakse mustriga,
+  suurtähtedeks); `ProductDto` ja `AdminProductDto` tagastavad need. Muutus logitakse (B46: "kuju pudel → purk",
+  "etiketi värv – → #2D56A8").
+
+- [x] **B49 · Väljalõigatud tootepilt** (S) — pärast B42
+  Üleslaadimisel lõigatakse läbipaistva taustaga pildilt tühjad servad ära (piksel loeb, kui alfa > 24, nagu
+  disainis tehtud), siis vähendatakse pikem külg 480 px-ni (seni 240), et pudel oleks tahvlis terav.
+  Läbipaistvus jääb (PNG). Läbipaistmatu pilt (JPEG, valge taust) jääb nagu seni: servi ei lõigata.
+  Ka paletiga PNG läbipaistvus (A. Le Coq'i saidil 18 pilti 92-st) peab töötama; testis üks RGBA, üks paletiga PNG
+  ja üks WebP.
+  Olemasolevaid pilte ümber ei töödelda (originaale pole alles): admin laeb vajadusel uuesti üles.
+
+- [x] **B50 · Pildikogu** (M) — pärast B49
+  Tabel `image_library`: nimi, otsingunimi (väiketähed, õ/ä/ö/ü/š/ž → o/a/o/u/s/z, arvutab server), pilt (`bytea`,
+  töödeldud nagu B49: servad maha, pikem külg 480 px), eelvaade (pikem külg 160 px), `content_type`, lisaja, aeg.
+  Admin: `GET /api/admin/image-library?search=&page=` (48 lehel, nime järgi; otsing osasõnaga, täpitähtedest
+  sõltumata), `POST` (üks fail korraga, nimi failinimest: `double-bock.png` → "Double Bock"), `PUT /{id}` (nimi),
+  `DELETE /{id}`, `GET /{id}/image` ja `GET /{id}/thumbnail` (`ETag`, vahemälu).
+  `PUT /api/admin/products/{id}/image/from-library/{libraryImageId}`: **kopeerib** pildi tootele (nagu üleslaadimine,
+  `imageVersion` suureneb); kogust kustutamine ega ümbernimetamine tooteid ei muuda. Logitakse (B46): kogusse
+  lisamine, nimemuutus, kustutamine; tootel "Lisas toote pildi" üksikasjaga "kogust: Double Bock".
+  Pilte repositooriumisse ei panda (autoriõigus, maht): kogu täidetakse admini lehelt.

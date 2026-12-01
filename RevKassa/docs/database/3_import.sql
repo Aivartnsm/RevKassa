@@ -49,6 +49,16 @@ INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_st
 INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Sauna Session', 'Pale ale', 330, 400, 210, 6, 7, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
 INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Saku 0,0', 'Alkoholivaba', 500, 200, 90, 6, 8, true, '2026-08-01 10:00+03', '2026-08-01 10:00+03');
 INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, created_at, updated_at) VALUES (default, 'Alexander', 'Lager', 500, 300, null, 6, 9, false, '2026-08-01 10:00+03', '2026-09-30 18:00+03');
+-- Drawn on the shelf until a picture is uploaded (B48): 330 ml are cans, label colours roughly as the real ones
+UPDATE product SET shape = 'CAN' WHERE volume_ml < 500;
+UPDATE product SET label_color = '#2D56A8' WHERE name = 'Saku Originaal';
+UPDATE product SET label_color = '#C2312F' WHERE name = 'A. Le Coq Premium';
+UPDATE product SET label_color = '#C9A24A' WHERE name = 'Saku Kuld';
+UPDATE product SET label_color = '#2E8C85' WHERE name = 'Õllenaut IPA';
+UPDATE product SET label_color = '#E9E2D0' WHERE name = 'Pühaste Must';
+UPDATE product SET label_color = '#3A2E52' WHERE name = 'Põhjala Öö';
+UPDATE product SET label_color = '#E07B2E' WHERE name = 'Sauna Session';
+UPDATE product SET label_color = '#5AA0D8' WHERE name = 'Saku 0,0';
 
 
 -- member_favourite (Mari: Õllenaut IPA, Saku Originaal — nagu lõuendil)

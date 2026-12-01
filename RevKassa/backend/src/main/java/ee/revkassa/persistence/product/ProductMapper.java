@@ -22,6 +22,8 @@ public interface ProductMapper {
     @Mapping(source = "priceCents", target = "priceCents")
     @Mapping(source = "stockQty", target = "stockQty")
     @Mapping(source = "imageVersion", target = "imageVersion")
+    @Mapping(source = "shape", target = "shape")
+    @Mapping(source = "labelColor", target = "labelColor")
     ProductDto toProductDto(Product product);
 
     List<ProductDto> toProductDtos(List<Product> products);
@@ -40,6 +42,8 @@ public interface ProductMapper {
     @Mapping(source = "updatedAt", target = "updatedAt")
     @Mapping(source = "version", target = "version")
     @Mapping(source = "imageVersion", target = "imageVersion")
+    @Mapping(source = "shape", target = "shape")
+    @Mapping(source = "labelColor", target = "labelColor")
     AdminProductDto toAdminProductDto(Product product);
 
     List<AdminProductDto> toAdminProductDtos(List<Product> products);
@@ -67,6 +71,8 @@ public interface ProductMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "imageVersion", ignore = true)
+    @Mapping(target = "shape", ignore = true)
+    @Mapping(target = "labelColor", ignore = true)
     Product toProduct(ProductCreateRequestDto request);
 
     @Mapping(target = "id", ignore = true)
@@ -83,5 +89,7 @@ public interface ProductMapper {
     @Mapping(target = "updatedAt", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "imageVersion", ignore = true)
+    @Mapping(target = "shape", ignore = true)
+    @Mapping(target = "labelColor", ignore = true)
     void updateProduct(ProductUpdateRequestDto request, @MappingTarget Product product);
 }

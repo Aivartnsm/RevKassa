@@ -42,6 +42,9 @@ public enum AuditActionEnum {
     PRODUCT_UPDATED(AuditCategoryEnum.PRODUCT),
     PRODUCT_IMAGE_SAVED(AuditCategoryEnum.PRODUCT),
     PRODUCT_IMAGE_DELETED(AuditCategoryEnum.PRODUCT),
+    LIBRARY_IMAGE_ADDED(AuditCategoryEnum.PRODUCT),
+    LIBRARY_IMAGE_RENAMED(AuditCategoryEnum.PRODUCT),
+    LIBRARY_IMAGE_DELETED(AuditCategoryEnum.PRODUCT),
 
     DELIVERY_RECORDED(AuditCategoryEnum.STOCK),
     STOCKTAKE_RECORDED(AuditCategoryEnum.STOCK),

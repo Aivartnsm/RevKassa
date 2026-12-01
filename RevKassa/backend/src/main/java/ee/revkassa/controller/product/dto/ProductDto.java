@@ -1,5 +1,6 @@
 package ee.revkassa.controller.product.dto;
 
+import ee.revkassa.persistence.product.ProductShapeEnum;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -17,4 +18,6 @@ public class ProductDto implements Serializable {
     private Integer stockQty;
     // null = no picture; otherwise put into the picture URL (?v=) so a new picture is fetched again
     private Integer imageVersion;
+    private ProductShapeEnum shape;
+    private String labelColor;
 }
