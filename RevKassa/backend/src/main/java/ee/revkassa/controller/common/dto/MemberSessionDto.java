@@ -16,4 +16,6 @@ public class MemberSessionDto implements Serializable {
     private MemberRoleEnum role;
     private Long balanceCents;
     private LoginMethodEnum loginMethod;
+    // Whether the menu shows "Valve" (B47)
+    private Boolean valveAllowed;
 }

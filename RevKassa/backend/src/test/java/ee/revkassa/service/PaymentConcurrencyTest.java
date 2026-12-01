@@ -73,6 +73,7 @@ class PaymentConcurrencyTest {
         transactionTemplate.executeWithoutResult(status -> {
             delete("delete from AccountEntry e where e.member.id in :ids", memberIds);
             delete("delete from Payment p where p.member.id in :ids", memberIds);
+            delete("delete from AuditLog a where a.actor.id in :ids", memberIds);
             delete("delete from Member m where m.id in :ids", memberIds);
         });
     }

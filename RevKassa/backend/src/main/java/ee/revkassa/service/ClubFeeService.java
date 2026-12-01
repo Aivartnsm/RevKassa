@@ -8,6 +8,7 @@ import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.clubfee.ClubFee;
 import ee.revkassa.persistence.clubfee.ClubFeeRepository;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.organisation.Organisation;
@@ -36,6 +37,7 @@ public class ClubFeeService {
     private final ClubFeeRepository clubFeeRepository;
     private final MemberRepository memberRepository;
     private final OrganisationRepository organisationRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -82,6 +84,9 @@ public class ClubFeeService {
         fee.setCreatedBy(admin);
         fee.setCreatedAt(OffsetDateTime.now(clock));
         clubFeeRepository.save(fee);
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CLUB_FEE_SAVED).details(new AuditDetails()
+                .add("alates", AuditDetails.month(month))
+                .changeEuro("summa", oldAmountCents, request.getAmountCents())));
         log.info("Club fee set: validFrom={}, amountCents={}->{}, adminId={}", validFrom, oldAmountCents,
                 request.getAmountCents(), adminId);
         return getClubFee();

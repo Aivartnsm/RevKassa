@@ -11,9 +11,12 @@ import ee.revkassa.infrastructure.security.LockoutKey;
 import ee.revkassa.infrastructure.security.LoginLockoutService;
 import ee.revkassa.infrastructure.security.LoginMethodEnum;
 import ee.revkassa.infrastructure.security.LoginSessionService;
+import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.infrastructure.security.PasswordResetLimiter;
 import ee.revkassa.infrastructure.security.PasswordService;
 import ee.revkassa.infrastructure.security.PinService;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
@@ -24,6 +27,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +40,9 @@ import java.util.Optional;
  * Login rules: PIN only on a trusted device (member session, 1 min), email + password anywhere (30 min, admin rights
  * for ADMIN). Wrong attempts are limited per device (PIN) and per client IP (password), see LoginLockoutService.
  * PINs, passwords and device tokens are never logged; log lines carry ids and the client IP only.
+ * Logins, failed logins and logouts also go to the activity log; a failed login in a transaction of its own.
+ * Attempts refused before a PIN or password is checked (untrusted device, locked out) are not in the activity log:
+ * nothing limits them, so they could fill it.
  */
 @Slf4j
 @Service
@@ -50,6 +58,8 @@ public class AuthService {
     private final PasswordLinkService passwordLinkService;
     private final MemberRepository memberRepository;
     private final MemberMapper memberMapper;
+    private final AuditLogService auditLogService;
+    private final ValveService valveService;
     private final Clock clock;
 
     public DeviceStatusDto getDeviceStatus(String deviceToken) {
@@ -65,28 +75,37 @@ public class AuthService {
         LockoutKey lockoutKey = LockoutKey.forDevice(device.getId());
         loginLockoutService.ensureNotLocked(lockoutKey);
         Member member = getMemberByPin(pin, device, lockoutKey, request);
-        validateActive(member);
+        validateActive(member, LoginMethodEnum.PIN);
         loginLockoutService.registerSuccess(lockoutKey);
         markDeviceUsed(device, deviceToken, response);
         loginSessionService.start(member, LoginMethodEnum.PIN, request, response);
+        auditLogService.record(member.getId(), LoginMethodEnum.PIN, AuditEntry.of(AuditActionEnum.LOGIN)
+                .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName()));
         log.info("PIN login: memberId={}, deviceId={}, ip={}", member.getId(), device.getId(), request.getRemoteAddr());
-        return memberMapper.toMemberSessionDto(member, LoginMethodEnum.PIN);
+        return toMemberSessionDto(member, LoginMethodEnum.PIN);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public MemberSessionDto loginWithPassword(LoginRequestDto loginRequest,
                                               HttpServletRequest request, HttpServletResponse response) {
         LockoutKey lockoutKey = LockoutKey.forIp(request.getRemoteAddr());
         loginLockoutService.ensureNotLocked(lockoutKey);
         Member member = getMemberByCredentials(loginRequest, lockoutKey, request);
-        validateActive(member);
+        validateActive(member, LoginMethodEnum.PASSWORD);
         loginLockoutService.registerSuccess(lockoutKey);
         loginSessionService.start(member, LoginMethodEnum.PASSWORD, request, response);
+        auditLogService.record(member.getId(), LoginMethodEnum.PASSWORD, AuditEntry.of(AuditActionEnum.LOGIN));
         log.info("Password login: memberId={}, ip={}", member.getId(), request.getRemoteAddr());
-        return memberMapper.toMemberSessionDto(member, LoginMethodEnum.PASSWORD);
+        return toMemberSessionDto(member, LoginMethodEnum.PASSWORD);
     }
 
+    @Transactional
     public void logout(HttpServletRequest request, HttpServletResponse response) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof MemberPrincipal principal) {
+            auditLogService.record(principal.memberId(), principal.loginMethod(),
+                    AuditEntry.of(AuditActionEnum.LOGOUT));
+        }
         loginSessionService.end(request, response);
     }
 
@@ -113,6 +132,12 @@ public class AuthService {
         passwordLinkService.setPassword(token, newPassword);
     }
 
+    private MemberSessionDto toMemberSessionDto(Member member, LoginMethodEnum loginMethod) {
+        MemberSessionDto dto = memberMapper.toMemberSessionDto(member, loginMethod);
+        dto.setValveAllowed(valveService.isAllowed(member));
+        return dto;
+    }
+
     // Checked before the PIN: from an untrusted device PINs cannot be tried at all
     private TrustedDevice getTrustedDevice(String deviceToken, HttpServletRequest request) {
         Optional<TrustedDevice> device = deviceService.findTrusted(deviceToken);
@@ -127,6 +152,9 @@ public class AuthService {
         Optional<Member> member = pinService.findByPin(pin);
         if (member.isEmpty()) {
             log.warn("Wrong PIN: deviceId={}, ip={}", device.getId(), request.getRemoteAddr());
+            auditLogService.recordFailedLogin(LoginMethodEnum.PIN, AuditEntry.of(AuditActionEnum.LOGIN_FAILED)
+                    .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName())
+                    .details("vale PIN"));
             throw loginLockoutService.registerFailure(lockoutKey);
         }
         return member.get();
@@ -138,9 +166,21 @@ public class AuthService {
         String passwordHash = member.map(Member::getPasswordHash).orElse(null);
         if (!passwordService.matches(loginRequest.getPassword(), passwordHash)) {
             log.warn("Password login failed: ip={}", request.getRemoteAddr());
+            recordFailedPasswordLogin(member.orElse(null));
             throw loginLockoutService.registerFailure(lockoutKey);
         }
         return member.get();
+    }
+
+    // The account is named only when it exists: a typed unknown address (perhaps a mistyped password) is not stored
+    private void recordFailedPasswordLogin(Member member) {
+        AuditEntry entry = AuditEntry.of(AuditActionEnum.LOGIN_FAILED);
+        if (member == null) {
+            entry.details("tundmatu e-post");
+        } else {
+            entry.member(member).details("vale parool");
+        }
+        auditLogService.recordFailedLogin(LoginMethodEnum.PASSWORD, entry);
     }
 
     private void sendResetLink(Member member) {
@@ -151,9 +191,11 @@ public class AuthService {
         }
     }
 
-    private static void validateActive(Member member) {
+    private void validateActive(Member member, LoginMethodEnum loginMethod) {
         if (!member.getActive()) {
             log.info("Login refused, member not active: memberId={}", member.getId());
+            auditLogService.recordFailedLogin(loginMethod, AuditEntry.of(AuditActionEnum.LOGIN_FAILED)
+                    .member(member).details("konto pole aktiivne"));
             throw new ForbiddenException(Error.ACCOUNT_NOT_ACTIVE);
         }
     }

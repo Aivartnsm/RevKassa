@@ -20,6 +20,7 @@ public interface MemberMapper {
     @Mapping(source = "member.role", target = "role")
     @Mapping(source = "member.balanceCents", target = "balanceCents")
     @Mapping(source = "loginMethod", target = "loginMethod")
+    @Mapping(target = "valveAllowed", ignore = true)
     MemberSessionDto toMemberSessionDto(Member member, LoginMethodEnum loginMethod);
 
     @Mapping(source = "id", target = "memberId")

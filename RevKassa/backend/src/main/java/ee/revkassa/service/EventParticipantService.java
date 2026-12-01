@@ -9,6 +9,8 @@ import ee.revkassa.controller.admin.event.dto.SkippedMemberDto.SkipReasonEnum;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.event.EventStatusEnum;
 import ee.revkassa.persistence.eventlevelfee.EventLevelFeeRepository;
@@ -48,6 +50,7 @@ public class EventParticipantService {
     private final EventLevelFeeRepository eventLevelFeeRepository;
     private final MemberRepository memberRepository;
     private final AccountService accountService;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     /**
@@ -66,6 +69,7 @@ public class EventParticipantService {
         EventFeeTable fees = EventFeeTable.of(eventLevelFeeRepository.findEventFees(eventId));
         Member admin = memberRepository.getReferenceById(adminId);
         List<SkippedMemberDto> skipped = new ArrayList<>();
+        List<String> addedNames = new ArrayList<>();
         for (Long memberId : memberIds) {
             Member member = members.get(memberId);
             EventParticipant participant = existing.get(memberId);
@@ -75,7 +79,11 @@ public class EventParticipantService {
                 continue;
             }
             join(event, member, participant, fees.feeFor(member, EventFeeTable.dayOf(now)), admin, now);
+            addedNames.add(member.getDisplayName());
         }
+        recordInAuditLog(AuditActionEnum.EVENT_PARTICIPANTS_ADDED, event, adminId, new AuditDetails()
+                .add("lisatud", addedNames.isEmpty() ? null : String.join(", ", addedNames))
+                .add("vahele jäetud", skipped.isEmpty() ? null : skipped.size()));
         log.info("Event participants added: eventId={}, added={}, skipped={}, adminId={}",
                 eventId, memberIds.size() - skipped.size(), skipped.size(), adminId);
         return new ParticipantsAddResponseDto(eventService.getEvent(eventId), skipped);
@@ -87,7 +95,12 @@ public class EventParticipantService {
     @Transactional
     public EventDto publishEvent(Long eventId, Long adminId) {
         eventService.publishEvent(eventId, adminId);
-        int added = addMissingMandatory(eventService.getValidEventForUpdateBy(eventId), adminId);
+        Event event = eventService.getValidEventForUpdateBy(eventId);
+        int added = addMissingMandatory(event, adminId);
+        if (added > 0) {
+            recordInAuditLog(AuditActionEnum.EVENT_PARTICIPANTS_ADDED, event, adminId,
+                    new AuditDetails().add("kohustuslikke lisatud", added));
+        }
         log.info("Mandatory participants added on publishing: eventId={}, added={}, adminId={}", eventId, added, adminId);
         return eventService.getEvent(eventId);
     }
@@ -101,6 +114,8 @@ public class EventParticipantService {
         Event event = eventService.getValidEventForUpdateBy(eventId);
         EventService.validatePublished(event);
         int added = addMissingMandatory(event, adminId);
+        recordInAuditLog(AuditActionEnum.EVENT_PARTICIPANTS_ADDED, event, adminId,
+                new AuditDetails().add("kohustuslikke lisatud", added));
         log.info("Mandatory participants added: eventId={}, added={}, adminId={}", eventId, added, adminId);
         return eventService.getEvent(eventId);
     }
@@ -113,6 +128,8 @@ public class EventParticipantService {
         Event event = eventService.getValidEventForUpdateBy(eventId);
         EventService.validatePublished(event);
         int charged = chargeRemainingFees(eventId, adminId);
+        recordInAuditLog(AuditActionEnum.EVENT_FEES_CHARGED, event, adminId,
+                new AuditDetails().add("osalejaid", charged));
         log.info("Event fees charged: eventId={}, participants={}, adminId={}", eventId, charged, adminId);
         return eventService.getEvent(eventId);
     }
@@ -129,6 +146,10 @@ public class EventParticipantService {
         if (participant.isCharged() && difference != 0) {
             postFeeDifference(participant, difference, request.getNote(), memberRepository.getReferenceById(adminId));
         }
+        recordInAuditLog(AuditActionEnum.EVENT_PARTICIPANT_FEE_CHANGED, event, adminId, new AuditDetails()
+                .add("liige", participant.getMember().getDisplayName())
+                .changeEuro("tasu", participant.getFeeCents(), request.getFeeCents())
+                .add("märkus", request.getNote()));
         participant.setFeeCents(request.getFeeCents());
         log.info("Event participant fee changed: eventId={}, memberId={}, charged={}, adminId={}",
                 eventId, memberId, participant.isCharged(), adminId);
@@ -144,6 +165,8 @@ public class EventParticipantService {
         EventService.validateEditable(event);
         EventParticipant participant = getValidActiveParticipantBy(eventId, memberId);
         remove(participant, memberRepository.getReferenceById(adminId), now());
+        recordInAuditLog(AuditActionEnum.EVENT_PARTICIPANT_REMOVED, event, adminId, new AuditDetails()
+                .add("liige", participant.getMember().getDisplayName()));
         log.info("Event participant removed: eventId={}, memberId={}, adminId={}", eventId, memberId, adminId);
         return eventService.getEvent(eventId);
     }
@@ -158,6 +181,8 @@ public class EventParticipantService {
         int charged = chargeRemainingFees(eventId, adminId);
         event.setSignupOpen(false);
         eventService.changeStatus(event, EventStatusEnum.CLOSED);
+        recordInAuditLog(AuditActionEnum.EVENT_CLOSED, event, adminId,
+                new AuditDetails().add("tasud võetud osalejatelt", charged));
         log.info("Event closed: eventId={}, charged={}, adminId={}", eventId, charged, adminId);
         return eventService.getEvent(eventId);
     }
@@ -175,8 +200,16 @@ public class EventParticipantService {
         active.forEach(participant -> remove(participant, admin, now));
         event.setSignupOpen(false);
         eventService.changeStatus(event, EventStatusEnum.CANCELLED);
+        recordInAuditLog(AuditActionEnum.EVENT_CANCELLED, event, adminId,
+                new AuditDetails().add("eemaldatud osalejaid", active.size()));
         log.info("Event cancelled: eventId={}, removed={}, adminId={}", eventId, active.size(), adminId);
         return eventService.getEvent(eventId);
+    }
+
+    private void recordInAuditLog(AuditActionEnum action, Event event, Long adminId, AuditDetails details) {
+        auditLogService.record(adminId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.EVENT, event.getId(), event.getName())
+                .details(details));
     }
 
     // ---- adding ----

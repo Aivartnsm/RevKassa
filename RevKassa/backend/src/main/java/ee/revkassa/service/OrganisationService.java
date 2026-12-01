@@ -10,6 +10,8 @@ import ee.revkassa.infrastructure.mail.MailTemplates;
 import ee.revkassa.infrastructure.mail.MailSendFailedException;
 import ee.revkassa.infrastructure.mail.Mailer;
 import ee.revkassa.infrastructure.validation.Iban;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.organisation.Organisation;
@@ -45,6 +47,7 @@ public class OrganisationService {
     private final MemberRepository memberRepository;
     private final Mailer mailer;
     private final MailTemplates mailTemplates;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -58,9 +61,15 @@ public class OrganisationService {
         validateVersion(organisation, request.getVersion());
         Member admin = getValidMemberBy(adminId);
         String oldIban = organisation.getIban();
+        String oldName = organisation.getName();
         applyChanges(organisation, request, admin);
         // Version conflicts and constraint errors surface here, before anyone is told about the change
         organisationRepository.flush();
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.ORGANISATION_UPDATED)
+                .target(AuditTargetTypeEnum.ORGANISATION, organisation.getId().longValue(), organisation.getName())
+                .details(new AuditDetails()
+                        .change("nimi", oldName, organisation.getName())
+                        .change("IBAN", oldIban, organisation.getIban())));
         log.info("Organisation details updated: adminId={}, ibanChanged={}", adminId, ibanChanged(oldIban, organisation));
         if (ibanChanged(oldIban, organisation)) {
             notifyAdminsOfIbanChange(oldIban, organisation, admin);

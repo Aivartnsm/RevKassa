@@ -23,6 +23,8 @@ import ee.revkassa.persistence.invoice.Invoice;
 import ee.revkassa.persistence.invoice.InvoiceMapper;
 import ee.revkassa.persistence.invoice.InvoiceRepository;
 import ee.revkassa.persistence.invoice.InvoiceStatusEnum;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.organisation.Organisation;
@@ -75,6 +77,7 @@ public class InvoiceService {
     private final MailTemplates mailTemplates;
     private final RevkassaProperties properties;
     private final TransactionTemplate transactionTemplate;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     /**
@@ -147,6 +150,7 @@ public class InvoiceService {
         validateStillInDebt(invoice);
         invoice.setEmailTo(invoice.getMember().getEmail());
         send(invoice, organisation);
+        recordInAuditLog(invoice, adminId, true);
         log.info("Invoice resent: invoiceId={}, number={}, status={}, adminId={}", invoice.getId(), invoice.getNumber(),
                 invoice.getStatus(), adminId);
         return invoiceMapper.toInvoiceDto(invoice);
@@ -196,9 +200,21 @@ public class InvoiceService {
         Invoice invoice = createInvoice(member.get(), balanceCents, admin);
         send(invoice, organisation);
         invoiceRepository.save(invoice);
+        recordInAuditLog(invoice, admin.getId(), false);
         log.info("Invoice created: invoiceId={}, number={}, memberId={}, status={}", invoice.getId(), invoice.getNumber(),
                 memberId, invoice.getStatus());
         return toSendResult(invoice);
+    }
+
+    // A failed email is logged too: the invoice exists and can be sent again
+    private void recordInAuditLog(Invoice invoice, Long adminId, boolean resent) {
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.INVOICE_SENT)
+                .target(AuditTargetTypeEnum.INVOICE, invoice.getId(), invoice.getMember().getDisplayName())
+                .details(new AuditDetails()
+                        .add("arve", invoice.getNumber())
+                        .addEuro("summa", invoice.getAmountCents())
+                        .addText(resent ? "uuesti saadetud" : null)
+                        .addText(invoice.getStatus() == InvoiceStatusEnum.FAILED ? "e-kiri ei läinud välja" : null)));
     }
 
     private Invoice createInvoice(Member member, long balanceCents, Member admin) {

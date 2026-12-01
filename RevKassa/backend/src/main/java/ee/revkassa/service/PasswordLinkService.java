@@ -8,6 +8,7 @@ import ee.revkassa.infrastructure.mail.MailTemplates;
 import ee.revkassa.infrastructure.mail.Mailer;
 import ee.revkassa.infrastructure.security.PasswordService;
 import ee.revkassa.infrastructure.security.TokenService;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.passwordtoken.PasswordToken;
 import ee.revkassa.persistence.passwordtoken.PasswordTokenPurposeEnum;
@@ -39,6 +40,7 @@ public class PasswordLinkService {
     private final Mailer mailer;
     private final MailTemplates mailTemplates;
     private final RevkassaProperties properties;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     /**
@@ -55,6 +57,9 @@ public class PasswordLinkService {
         String token = tokenService.createToken();
         passwordTokenRepository.save(createPasswordToken(member, purpose, createdBy, token, now));
         mailer.send(createEmail(member, purpose, token));
+        // A reset is asked for without logging in, so who asked is not known
+        auditLogService.record(createdBy != null ? createdBy.getId() : null, AuditEntry.of(AuditActionEnum.PASSWORD_LINK_SENT)
+                .member(member).details(purpose == PasswordTokenPurposeEnum.INVITE ? "kutse" : "parooli lähtestamine"));
         log.info("Password link sent: memberId={}, purpose={}, createdBy={}",
                 member.getId(), purpose, createdBy != null ? createdBy.getId() : null);
     }
@@ -68,6 +73,8 @@ public class PasswordLinkService {
         Member member = passwordToken.getMember();
         member.setPasswordHash(passwordService.encode(newPassword));
         closeOpenLinks(member, OffsetDateTime.now(clock));
+        auditLogService.record(member.getId(), AuditEntry.of(AuditActionEnum.PASSWORD_SET).member(member)
+                .details(passwordToken.getPurpose() == PasswordTokenPurposeEnum.INVITE ? "kutse lingiga" : "lähtestamise lingiga"));
         log.info("Password set with link: memberId={}, purpose={}", member.getId(), passwordToken.getPurpose());
     }
 

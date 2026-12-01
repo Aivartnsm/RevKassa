@@ -438,11 +438,11 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 - [ ] **F48 · Kassa oma vahelehele** (S)
   "Kassa" admini menüüs eraldi, mitte Maksete all.
 
-- [ ] **F49 · Logid** (M) — vajab B46
+- [x] **F49 · Logid** (M) — vajab B46
   Admini leht "Logid": tabel aeg, kes (ees- ja perenimi), mida tegi, millega, üksikasjad; filtrid (periood, liige,
   kategooria, otsing); "Näita vanemaid".
 
-- [ ] **F50 · Valve** (M) — vajab B47
+- [x] **F50 · Valve** (M) — vajab B47
   Lubatud liikmetele menüüs "Valve": viimase valve märkused; õllede loendus (nagu Inventuur); kassa loendus;
   märkuste väli "Märkused viimasest valvest"; Salvesta. PIN-iga 30 min ooteaeg sellel lehel, nupp "Lõpeta valve".
   Admin: valve tasemete valik ja kannete nimekiri.

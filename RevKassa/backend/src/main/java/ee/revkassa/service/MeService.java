@@ -9,6 +9,7 @@ import ee.revkassa.infrastructure.security.LoginLockoutService;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.infrastructure.security.PasswordService;
 import ee.revkassa.infrastructure.security.PinService;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
@@ -34,12 +35,16 @@ public class MeService {
     private final PasswordService passwordService;
     private final LoginLockoutService loginLockoutService;
     private final PinService pinService;
+    private final AuditLogService auditLogService;
+    private final ValveService valveService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
     public MemberSessionDto getMe(MemberPrincipal principal) {
         Member member = getValidMemberBy(principal.memberId());
-        return memberMapper.toMemberSessionDto(member, principal.loginMethod());
+        MemberSessionDto dto = memberMapper.toMemberSessionDto(member, principal.loginMethod());
+        dto.setValveAllowed(valveService.isAllowed(member));
+        return dto;
     }
 
     /**
@@ -54,6 +59,7 @@ public class MeService {
         validateCurrentPassword(member, currentPassword, lockoutKey);
         loginLockoutService.registerSuccess(lockoutKey);
         member.setPasswordHash(passwordService.encode(newPassword));
+        auditLogService.record(member.getId(), AuditEntry.of(AuditActionEnum.PASSWORD_CHANGED).member(member));
         log.info("Password changed: memberId={}", member.getId());
     }
 
@@ -72,6 +78,7 @@ public class MeService {
         loginLockoutService.registerSuccess(lockoutKey);
         member.setPinHmac(pinService.hash(newPin));
         member.setPinChangedAt(OffsetDateTime.now(clock));
+        auditLogService.record(member.getId(), AuditEntry.of(AuditActionEnum.PIN_CHANGED).member(member));
         log.info("PIN changed: memberId={}", member.getId());
     }
 

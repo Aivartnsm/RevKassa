@@ -2,7 +2,8 @@ import AuthService from '@/api-services/AuthService'
 import NavigationService from '@/navigation/NavigationService'
 import { stop as stopIdleTimer } from '@/utils/idleLogout'
 
-// The logged-in member as GET /api/me returns it: { memberId, displayName, role, balanceCents, loginMethod }.
+// The logged-in member as GET /api/me returns it: { memberId, displayName, role, balanceCents, loginMethod,
+// valveAllowed }.
 // The server is always the truth; this copy only feeds the header and the route guards.
 const SESSION_KEY = 'revkassa.session'
 const NOTICE_KEY = 'revkassa.notice'
@@ -30,12 +31,22 @@ export function isAdminSession(memberSession) {
     && memberSession.loginMethod === LOGIN_METHOD_PASSWORD
 }
 
-// Same as the server's session timeouts (PLAN.md): 1 min after a PIN login, 30 min after a password login
+// Same as the server's session timeouts (PLAN.md): 1 min after a PIN login, 30 min after a password login,
+// and 30 min with a PIN while on the valve page (route meta.valve; the page tells the server so)
 const PIN_IDLE_MINUTES = 1
 const PASSWORD_IDLE_MINUTES = 30
+const VALVE_IDLE_MINUTES = 30
 
-export function idleMinutesFor(memberSession) {
-  return memberSession.loginMethod === LOGIN_METHOD_PASSWORD ? PASSWORD_IDLE_MINUTES : PIN_IDLE_MINUTES
+export function idleMinutesFor(memberSession, route = null) {
+  if (memberSession.loginMethod === LOGIN_METHOD_PASSWORD) {
+    return PASSWORD_IDLE_MINUTES
+  }
+  return route !== null && route.meta.valve ? VALVE_IDLE_MINUTES : PIN_IDLE_MINUTES
+}
+
+// The menu shows "Valve" to members of the levels the admin chose, and to admins
+export function isValveAllowed(memberSession) {
+  return memberSession !== null && memberSession.valveAllowed === true
 }
 
 // A one-off message for the next page, e.g. why the guard did not open an admin page

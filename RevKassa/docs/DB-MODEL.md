@@ -377,6 +377,45 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 | created_by | bigint not null FK member | |
 | created_at, updated_at | timestamptz not null | |
 
+### audit_log (tegevuste logi)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| created_at | timestamptz not null | |
+| actor_id | bigint FK member | kes tegi; null = süsteem (nt kuutasude töö) või tundmatu (ebaõnnestunud sisselogimine) |
+| actor_name | text | tegija nimi tol hetkel; täidetud, kui `actor_id` on |
+| login_method | text | `PIN` \| `PASSWORD`; null süsteemil ja väljaspool päringut |
+| category | text not null | `AUTH` \| `ORGANISATION` \| `MEMBER` \| `BALANCE` \| `PAYMENT` \| `FEE` \| `INVOICE` \| `PRODUCT` \| `STOCK` \| `CASH` \| `EVENT` \| `LEVEL` \| `DEVICE` \| `VALVE` \| `PURCHASE` (CHECK) |
+| action | text not null | `AuditActionEnum` (nt `PRODUCT_UPDATED`); CHECK-i pole, uus tegevus ei vaja skeemimuudatust |
+| target_type | text | millega: `MEMBER`, `PRODUCT`, `EVENT`, `PAYMENT`, `INVOICE`, `DEVICE`, `PURCHASE`, `MEMBERSHIP_LEVEL`, `ORGANISATION`, `VALVE_REPORT` |
+| target_id | bigint | sihtmärgi id (FK-ta: nt kustutatud tase) |
+| target_name | text | sihtmärgi nimi tol hetkel (makse, ost, arve: liikme nimi) |
+| details | text | eesti keeles, ainult muutunud väljad, nt `hind 2,50 € → 2,80 €`; kunagi PIN-i, parooli ega tokenit |
+
+Ainult lisatav. Rida kirjutatakse samas transaktsioonis kui muudatus (ebaõnnestunud muudatus rida ei jäta);
+ebaõnnestunud sisselogimine eraldi transaktsioonis (tegijat pole). Sisestatud tundmatut e-posti ei salvestata.
+Logi algab B46 paigaldamisest.
+
+### valve_level
+| veerg | tüüp | märkused |
+|---|---|---|
+| level_id | bigint PK FK membership_level | selle taseme liikmed näevad valve lehte (adminid alati); taseme kustutamisel kaob ka rida |
+
+Algul Täisliige. Admin valib tasemed (`PUT /api/admin/valve/levels`).
+
+### valve_report
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| member_id | bigint not null FK member | kes valves oli |
+| note | text | "Märkused viimasest valvest" |
+| products_counted | integer | > 0; null = õlut ei loendatud (loendus ise on `stock_movement` `STOCKTAKE` read, märkusega "Valve") |
+| cash_counted_cents | bigint | null = kassat ei loendatud (vahe on `cash_movement` `CORRECTION` rida) |
+| cash_expected_cents | bigint | kassa jääk enne loendust; täidetud täpselt siis, kui `cash_counted_cents` on |
+| created_at | timestamptz not null | |
+
+Vähemalt üks: märkus, õlleloendus või kassaloendus (CHECK). Kanne, loendused ja logirida on üks transaktsioon.
+
 ## Indeksid
 - `member (lower(email))` unikaalne — parooliga sisselogimise otsing
 - `trusted_device (token_hash)` unikaalne
@@ -397,6 +436,8 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 - `event_mandatory_level (event_id, level_id)` unikaalne
 - `event_participant (event_id, member_id)` unikaalne; `event_participant (member_id)`
 - `event_budget_line (event_id, category)`
+- `audit_log (created_at desc, id desc)`; `audit_log (actor_id, created_at desc)`; `audit_log (category, created_at desc)`
+- `valve_report (created_at desc, id desc)`
 
 ## Piirangud
 - `balance_cents` piirangut pole: positiivne = ettemaks, negatiivne = võlg.

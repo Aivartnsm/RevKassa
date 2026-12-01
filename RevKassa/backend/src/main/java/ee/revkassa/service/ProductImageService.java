@@ -7,6 +7,8 @@ import ee.revkassa.infrastructure.exception.DataNotFoundException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.image.ImageResizer;
 import ee.revkassa.infrastructure.image.ImageResizer.ResizedImage;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.product.ProductMapper;
 import ee.revkassa.persistence.product.ProductRepository;
@@ -35,6 +37,7 @@ public class ProductImageService {
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
     private final ProductMapper productMapper;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional
@@ -52,6 +55,7 @@ public class ProductImageService {
         image.setImageData(resized.data());
         image.setUpdatedAt(OffsetDateTime.now(clock));
         productImageRepository.save(image);
+        recordInAuditLog(AuditActionEnum.PRODUCT_IMAGE_SAVED, productId, adminId);
         log.info("Product image saved: productId={}, contentType={}, bytes={}, adminId={}",
                 productId, resized.contentType(), resized.data().length, adminId);
         return productMapper.toAdminProductDto(getValidProductBy(productId));
@@ -62,7 +66,14 @@ public class ProductImageService {
         validateProductExists(productId);
         productRepository.removeImageVersion(productId);
         productImageRepository.findById(productId).ifPresent(productImageRepository::delete);
+        recordInAuditLog(AuditActionEnum.PRODUCT_IMAGE_DELETED, productId, adminId);
         log.info("Product image removed: productId={}, adminId={}", productId, adminId);
+    }
+
+    private void recordInAuditLog(AuditActionEnum action, Long productId, Long adminId) {
+        Product product = getValidProductBy(productId);
+        auditLogService.record(adminId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.PRODUCT, product.getId(), product.getName()));
     }
 
     @Transactional(readOnly = true)

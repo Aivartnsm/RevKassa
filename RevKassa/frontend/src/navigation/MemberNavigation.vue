@@ -40,6 +40,7 @@ import {
   getSession,
   idleMinutesFor,
   isAdminSession,
+  isValveAllowed,
   logout,
   SESSION_CHANGED_EVENT,
   takeNotice
@@ -74,6 +75,13 @@ export default {
           iconPaths: ['M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8z', 'M4 21a8 8 0 0 1 16 0']
         }
       ],
+      // For members of the levels the admin chose, and admins (also with a PIN)
+      valveTab: {
+        label: 'Valve',
+        routeName: 'valve',
+        activeOn: ['valve'],
+        iconPaths: ['M9 3h6v4H9z', 'M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2', 'M9 14l2 2 4-4']
+      },
       // Only for admins logged in with a password: a PIN session never opens admin pages
       adminTab: {
         label: 'Admin',
@@ -86,7 +94,8 @@ export default {
   },
   computed: {
     tabs() {
-      return isAdminSession(this.session) ? [...this.memberTabs, this.adminTab] : this.memberTabs
+      const tabs = isValveAllowed(this.session) ? [...this.memberTabs, this.valveTab] : [...this.memberTabs]
+      return isAdminSession(this.session) ? [...tabs, this.adminTab] : tabs
     },
     balanceLabel() {
       const balanceCents = this.session.balanceCents
@@ -99,7 +108,7 @@ export default {
       return this.session.balanceCents > 0 ? 'text-prepaid' : 'text-muted'
     },
     idleHint() {
-      return this.session === null ? '' : 'Väljalogimine ' + idleMinutesFor(this.session) + ' min jõudeoleku järel'
+      return this.session === null ? '' : 'Väljalogimine ' + idleMinutesFor(this.session, this.$route) + ' min jõudeoleku järel'
     }
   },
   watch: {

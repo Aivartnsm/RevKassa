@@ -6,6 +6,8 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.security.LoginMethodEnum;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.event.EventMapper;
 import ee.revkassa.persistence.event.EventRepository;
@@ -56,6 +58,7 @@ public class MemberEventService {
     private final EventMandatoryLevelRepository eventMandatoryLevelRepository;
     private final MemberRepository memberRepository;
     private final EventParticipantService eventParticipantService;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     /**
@@ -85,6 +88,9 @@ public class MemberEventService {
         long feeCents = EventFeeTable.of(eventLevelFeeRepository.findEventFees(eventId))
                 .feeFor(member, EventFeeTable.dayOf(now));
         eventParticipantService.join(event, member, previous, feeCents, member, now);
+        auditLogService.record(memberId, AuditEntry.of(AuditActionEnum.EVENT_SIGNED_UP)
+                .target(AuditTargetTypeEnum.EVENT, event.getId(), event.getName())
+                .details(new AuditDetails().addEuro("tasu", feeCents)));
         log.info("Member signed up: eventId={}, memberId={}, again={}", eventId, memberId, previous != null);
         return toMemberEventDtos(List.of(event), member).getFirst();
     }

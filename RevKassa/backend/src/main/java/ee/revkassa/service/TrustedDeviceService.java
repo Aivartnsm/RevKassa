@@ -7,6 +7,8 @@ import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.security.DeviceService;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.trusteddevice.TrustedDevice;
 import ee.revkassa.persistence.trusteddevice.TrustedDeviceMapper;
 import ee.revkassa.persistence.trusteddevice.TrustedDeviceRepository;
@@ -35,6 +37,7 @@ public class TrustedDeviceService {
     private final TrustedDeviceRepository trustedDeviceRepository;
     private final TrustedDeviceMapper trustedDeviceMapper;
     private final MemberRepository memberRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -48,6 +51,8 @@ public class TrustedDeviceService {
         String deviceToken = deviceService.createToken();
         TrustedDevice device = trustedDeviceRepository.save(createDevice(name, deviceToken, adminId));
         response.addHeader(HttpHeaders.SET_COOKIE, deviceService.createDeviceCookie(deviceToken).toString());
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.DEVICE_REGISTERED)
+                .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName()));
         log.info("Trusted device registered: deviceId={}, adminId={}", device.getId(), adminId);
         return trustedDeviceMapper.toDeviceDto(device);
     }
@@ -58,6 +63,8 @@ public class TrustedDeviceService {
         validateNotRevoked(device);
         device.setRevokedBy(getValidMemberBy(adminId));
         device.setRevokedAt(OffsetDateTime.now(clock));
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.DEVICE_REVOKED)
+                .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName()));
         log.info("Trusted device revoked: deviceId={}, adminId={}", deviceId, adminId);
         return trustedDeviceMapper.toDeviceDto(device);
     }

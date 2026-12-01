@@ -50,7 +50,7 @@ export default {
         stopIdleTimer()
         return
       }
-      this.idleTimeoutMs = idleMinutesFor(session) * MILLIS_IN_MINUTE
+      this.idleTimeoutMs = idleMinutesFor(session, this.$route) * MILLIS_IN_MINUTE
       startIdleTimer(this.idleTimeoutMs, logout, this.keepServerSessionAlive)
     },
     keepServerSessionAlive() {

@@ -671,7 +671,7 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
 
 ## Verstapost 11 — Logid ja valve (01.12.2026)
 
-- [ ] **B46 · Tegevuste logi** (L)
+- [x] **B46 · Tegevuste logi** (L)
   Tabel `audit_log` (ainult lisatav): aeg, tegija (`member` FK + nimi tol hetkel; null = süsteem, nt kuutasude töö),
   kategooria, tegevus, sihtmärk (tüüp, id, nimi), üksikasjad (nt "IBAN EE38… → EE47…", "hind 2,50 → 2,80 €"),
   sisselogimise viis. Kirjutatakse samas transaktsioonis kui muudatus (ebaõnnestunud muudatus logi ei jäta).
@@ -683,10 +683,11 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   `GET /api/admin/logs` (ainult admin, parooliga): lehtedena uuemad ees, filtrid kuupäevavahemik, tegija,
   kategooria, otsing. Logi algab muudatuse paigaldamisest (vanu sündmusi tagantjärele ei looda).
 
-- [ ] **B47 · Valve** (L) — pärast B09, B43, B46
+- [x] **B47 · Valve** (L) — pärast B09, B43, B46
   Seade: tasemed, kelle liikmed näevad valve lehte (tabel `valve_level`, algul Täisliige; adminid alati).
   `GET /api/valve` (lubatud liige, ka PIN-iga): tooted loendamiseks, viimased valve kanded märkustega.
   `POST /api/valve/reports`: märkused ("Märkused viimasest valvest"), valikuliselt õllede loendus (rakendub kohe
   nagu inventuur) ja kassa loendus (rakendub kohe nagu "Lugesin üle"); kõik logitakse (B46).
   `POST /api/valve/session` / `DELETE`: PIN-sessiooni ooteaeg 30 min valve lehel, lahkudes tagasi 1 min.
-  Admin: `GET/PUT /api/admin/valve/levels`, valve kanded nimekirjana.
+  Admin: `GET/PUT /api/admin/valve/levels`, valve kanded nimekirjana (`GET /api/admin/valve/reports`).
+  `MemberSessionDto.valveAllowed` (sisselogimise vastus ja `/api/me`) ütleb, kas menüüs on "Valve".

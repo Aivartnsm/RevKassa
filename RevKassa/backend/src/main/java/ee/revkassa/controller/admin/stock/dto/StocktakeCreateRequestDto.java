@@ -1,5 +1,6 @@
 package ee.revkassa.controller.admin.stock.dto;
 
+import ee.revkassa.controller.common.dto.StocktakeLineDto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;

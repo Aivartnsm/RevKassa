@@ -6,6 +6,8 @@ import ee.revkassa.controller.admin.product.dto.ProductUpdateRequestDto;
 import ee.revkassa.controller.product.dto.ProductDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.product.ProductMapper;
 import ee.revkassa.persistence.product.ProductRepository;
@@ -30,6 +32,7 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -51,6 +54,10 @@ public class ProductService {
         product.setCreatedAt(now);
         product.setUpdatedAt(now);
         productRepository.save(product);
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.PRODUCT_CREATED).target(AuditTargetTypeEnum.PRODUCT,
+                product.getId(), product.getName()).details(new AuditDetails()
+                .addEuro("hind", product.getPriceCents())
+                .addEuro("ostuhind", product.getCostCents())));
         log.info("Product created: productId={}, priceCents={}, adminId={}", product.getId(), product.getPriceCents(), adminId);
         return productMapper.toAdminProductDto(product);
     }
@@ -60,13 +67,38 @@ public class ProductService {
         Product product = getValidProductBy(productId);
         validateVersion(product, request.getVersion());
         Long oldPriceCents = product.getPriceCents();
+        ProductState before = ProductState.of(product);
         productMapper.updateProduct(request, product);
         normalizeTexts(product);
         product.setUpdatedAt(OffsetDateTime.now(clock));
         productRepository.flush();
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.PRODUCT_UPDATED).target(AuditTargetTypeEnum.PRODUCT,
+                product.getId(), product.getName()).details(before.describeChangesTo(ProductState.of(product))));
         log.info("Product updated: productId={}, priceCents={}->{}, active={}, adminId={}",
                 productId, oldPriceCents, product.getPriceCents(), product.getActive(), adminId);
         return productMapper.toAdminProductDto(product);
+    }
+
+    // The fields an admin edits, copied before the change, so the log can list what changed
+    private record ProductState(String name, String style, Integer volumeMl, Long priceCents, Long costCents,
+                                Integer lowStockThreshold, Integer sortOrder, Boolean active) {
+
+        static ProductState of(Product product) {
+            return new ProductState(product.getName(), product.getStyle(), product.getVolumeMl(), product.getPriceCents(),
+                    product.getCostCents(), product.getLowStockThreshold(), product.getSortOrder(), product.getActive());
+        }
+
+        AuditDetails describeChangesTo(ProductState after) {
+            return new AuditDetails()
+                    .change("nimi", name, after.name)
+                    .change("stiil", style, after.style)
+                    .change("maht ml", volumeMl, after.volumeMl)
+                    .changeEuro("hind", priceCents, after.priceCents)
+                    .changeEuro("ostuhind", costCents, after.costCents)
+                    .change("vähese laoseisu piir", lowStockThreshold, after.lowStockThreshold)
+                    .change("järjekord", sortOrder, after.sortOrder)
+                    .change("müügil", active, after.active);
+        }
     }
 
     private Product getValidProductBy(Long productId) {

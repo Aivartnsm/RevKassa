@@ -8,6 +8,8 @@ import ee.revkassa.controller.admin.event.dto.EventBudgetDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.event.EventRepository;
 import ee.revkassa.persistence.event.EventStatusEnum;
@@ -48,6 +50,7 @@ public class EventBudgetService {
     private final EventBudgetLineMapper eventBudgetLineMapper;
     private final EventParticipantRepository eventParticipantRepository;
     private final MemberRepository memberRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -74,6 +77,10 @@ public class EventBudgetService {
         line.setCreatedAt(now);
         line.setUpdatedAt(now);
         eventBudgetLineRepository.save(line);
+        recordInAuditLog(AuditActionEnum.EVENT_BUDGET_LINE_ADDED, event, adminId, new AuditDetails()
+                .add("rida", line.getDescription())
+                .addEuro("plaan", line.getPlannedCents())
+                .addEuro("tegelik", line.getActualCents()));
         log.info("Budget line created: eventId={}, lineId={}, source={}, adminId={}", eventId, line.getId(), line.getSource(), adminId);
         return budgetOf(eventId, feeIncomeOf(eventId));
     }
@@ -83,22 +90,33 @@ public class EventBudgetService {
      */
     @Transactional
     public EventBudgetDto updateLine(Long eventId, Long lineId, BudgetLineUpdateRequestDto request, Long adminId) {
-        getValidChangeableEventBy(eventId);
+        Event event = getValidChangeableEventBy(eventId);
         EventBudgetLine line = getValidLineBy(eventId, lineId);
+        String oldDescription = line.getDescription();
+        Long oldPlannedCents = line.getPlannedCents();
+        Long oldActualCents = line.getActualCents();
         if (line.getCategory() != request.getCategory()) {
             line.setSortOrder(nextSortOrder(eventId, request.getCategory()));
         }
         eventBudgetLineMapper.updateEventBudgetLine(request, line);
         normalizeTexts(line);
         line.setUpdatedAt(now());
+        recordInAuditLog(AuditActionEnum.EVENT_BUDGET_LINE_UPDATED, event, adminId, new AuditDetails()
+                .add("rida", line.getDescription())
+                .change("nimetus", oldDescription, line.getDescription())
+                .changeEuro("plaan", oldPlannedCents, line.getPlannedCents())
+                .changeEuro("tegelik", oldActualCents, line.getActualCents()));
         log.info("Budget line updated: eventId={}, lineId={}, adminId={}", eventId, lineId, adminId);
         return budgetOf(eventId, feeIncomeOf(eventId));
     }
 
     @Transactional
     public EventBudgetDto deleteLine(Long eventId, Long lineId, Long adminId) {
-        getValidChangeableEventBy(eventId);
-        eventBudgetLineRepository.delete(getValidLineBy(eventId, lineId));
+        Event event = getValidChangeableEventBy(eventId);
+        EventBudgetLine line = getValidLineBy(eventId, lineId);
+        eventBudgetLineRepository.delete(line);
+        recordInAuditLog(AuditActionEnum.EVENT_BUDGET_LINE_DELETED, event, adminId,
+                new AuditDetails().add("rida", line.getDescription()));
         log.info("Budget line deleted: eventId={}, lineId={}, adminId={}", eventId, lineId, adminId);
         return budgetOf(eventId, feeIncomeOf(eventId));
     }
@@ -115,6 +133,12 @@ public class EventBudgetService {
                 .map(category -> toBudgetCategoryDto(category, linesByCategory.getOrDefault(category, List.of())))
                 .toList();
         return toEventBudgetDto(categories, feeIncomeCents);
+    }
+
+    private void recordInAuditLog(AuditActionEnum action, Event event, Long adminId, AuditDetails details) {
+        auditLogService.record(adminId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.EVENT, event.getId(), event.getName())
+                .details(details));
     }
 
     // ---- reading ----

@@ -10,6 +10,8 @@ import ee.revkassa.infrastructure.exception.ConflictException;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.security.LoginMethodEnum;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
@@ -68,6 +70,7 @@ public class PurchaseService {
     private final StockService stockService;
     private final AccountService accountService;
     private final CashService cashService;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     /**
@@ -91,6 +94,7 @@ public class PurchaseService {
         Purchase purchase = purchaseRepository.save(createPurchase(member, totalCents, request.getRequestId(), paymentMethod));
         List<PurchaseLine> lines = saveLinesAndMoveStock(purchase, quantities, products, member);
         long balanceCents = chargeFor(purchase, member);
+        recordInAuditLog(AuditActionEnum.PURCHASE_MADE, purchase, lines, memberId);
         log.info("Purchase recorded: purchaseId={}, memberId={}, lines={}, paymentMethod={}",
                 purchase.getId(), memberId, lines.size(), paymentMethod);
         return new PurchaseResult(toPurchaseDto(purchase, lines, balanceCents), true);
@@ -111,6 +115,7 @@ public class PurchaseService {
         moveStockBackInProductIdOrder(purchase, lines, actor);
         markReversed(purchase, actor);
         long balanceCents = refundFor(purchase, owner, actor);
+        recordInAuditLog(AuditActionEnum.PURCHASE_UNDONE, purchase, lines, actorId);
         log.info("Purchase undone: purchaseId={}, memberId={}, reversedBy={}", purchaseId, owner.getId(), actor.getId());
         return toPurchaseDto(purchase, lines, balanceCents);
     }
@@ -128,6 +133,17 @@ public class PurchaseService {
                 .map(purchase -> toMemberPurchaseDto(purchase, linesByPurchaseId.getOrDefault(purchase.getId(), List.of())))
                 .toList();
         return new MemberPurchasePageDto(dtos, page, purchases.hasNext());
+    }
+
+    // Named by the buyer: "2 × Saku; 1 × A. Le Coq; summa 8,00 €; sularahas"
+    private void recordInAuditLog(AuditActionEnum action, Purchase purchase, List<PurchaseLine> lines, Long actorId) {
+        AuditDetails details = new AuditDetails();
+        lines.forEach(line -> details.addText(line.getQuantity() + " × " + line.getProduct().getName()));
+        details.addEuro("summa", purchase.getTotalCents())
+                .addText(purchase.getPaymentMethod() == PaymentMethodEnum.CASH ? "sularahas" : null);
+        auditLogService.record(actorId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.PURCHASE, purchase.getId(), purchase.getMember().getDisplayName())
+                .details(details));
     }
 
     private Long getValidOwnerIdBy(Long purchaseId) {

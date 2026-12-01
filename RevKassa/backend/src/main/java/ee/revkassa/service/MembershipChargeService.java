@@ -7,6 +7,7 @@ import ee.revkassa.infrastructure.config.ClockConfig;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
@@ -46,6 +47,7 @@ public class MembershipChargeService {
     private final MembershipFeeService membershipFeeService;
     private final ClubFeeService clubFeeService;
     private final AccountService accountService;
+    private final AuditLogService auditLogService;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
 
@@ -99,6 +101,10 @@ public class MembershipChargeService {
         }
         MembershipCharge charge = membershipChargeRepository.save(createCharge(member, month, level, amountCents, clubFee));
         accountService.post(AccountPosting.membershipFee(charge));
+        // Done by the monthly job, so by nobody
+        auditLogService.record(null, AuditEntry.of(AuditActionEnum.MEMBERSHIP_CHARGED).member(member).details(new AuditDetails()
+                .add("kuu", AuditDetails.month(month))
+                .addEuro(clubFee ? "klubitasu" : "liikmemaks", amountCents)));
         log.info("Membership fee charged: chargeId={}, memberId={}, month={}", charge.getId(), memberId, month);
         return true;
     }
@@ -131,6 +137,11 @@ public class MembershipChargeService {
         String note = request.getNote().strip();
         markWaived(charge, admin, note);
         accountService.post(AccountPosting.membershipFeeWaiver(charge, note, admin));
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBERSHIP_CHARGE_WAIVED).member(member)
+                .details(new AuditDetails()
+                        .add("kuu", AuditDetails.month(YearMonth.from(charge.getMonth())))
+                        .addEuro("summa", charge.getAmountCents())
+                        .add("põhjus", note)));
         log.info("Membership fee waived: chargeId={}, memberId={}, adminId={}", chargeId, member.getId(), adminId);
         return membershipChargeMapper.toMembershipChargeDto(charge);
     }

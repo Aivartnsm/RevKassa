@@ -6,6 +6,7 @@ import ee.revkassa.controller.admin.cash.dto.CashPageDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.BadRequestException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.cashmovement.CashMovement;
 import ee.revkassa.persistence.cashmovement.CashMovementRepository;
 import ee.revkassa.persistence.cashmovement.CashMovementTypeEnum;
@@ -39,6 +40,7 @@ public class CashService {
     private final CashMovementRepository cashMovementRepository;
     private final MemberRepository memberRepository;
     private final OrganisationRepository organisationRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     // Inside the purchase's transaction
@@ -51,6 +53,26 @@ public class CashService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordSaleReversal(Purchase purchase, Member actor) {
         save(CashMovementTypeEnum.SALE_REVERSAL, -purchase.getTotalCents(), purchase, null, actor);
+    }
+
+    /**
+     * A count by a member on watch (valve), inside the valve report's transaction: the difference to what should be
+     * in the box is recorded as a correction, like an admin's count. Not logged here.
+     *
+     * @return what should have been in the box
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public long countBox(long countedCents, String note, Member counter) {
+        organisationRepository.findForUpdate(Organisation.ID);
+        long balanceCents = cashMovementRepository.findBalanceCents();
+        save(CashMovementTypeEnum.CORRECTION, countedCents - balanceCents, null, note, counter);
+        log.info("Cash counted on watch: countedCents={}, balanceBeforeCents={}, memberId={}",
+                countedCents, balanceCents, counter.getId());
+        return balanceCents;
+    }
+
+    public long getBalanceCents() {
+        return cashMovementRepository.findBalanceCents();
     }
 
     @Transactional(readOnly = true)
@@ -79,17 +101,33 @@ public class CashService {
                     throw new BadRequestException(Error.CASH_NOT_ENOUGH);
                 }
                 save(CashMovementTypeEnum.WITHDRAWAL, -amountCents, null, note, admin);
+                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_WITHDRAWN).details(new AuditDetails()
+                        .addEuro("summa", amountCents).add("märkus", note)));
             }
             case DEPOSIT -> {
                 validatePositive(amountCents);
                 save(CashMovementTypeEnum.DEPOSIT, amountCents, null, note, admin);
+                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_DEPOSITED).details(new AuditDetails()
+                        .addEuro("summa", amountCents).add("märkus", note)));
             }
             // Recorded also when the count matches: the list then shows when the box was last counted
-            case COUNT -> save(CashMovementTypeEnum.CORRECTION, amountCents - balanceCents, null, note, admin);
+            case COUNT -> {
+                save(CashMovementTypeEnum.CORRECTION, amountCents - balanceCents, null, note, admin);
+                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_COUNTED)
+                        .details(describeCount(balanceCents, amountCents).add("märkus", note)));
+            }
         }
         log.info("Cash movement: action={}, amountCents={}, balanceBeforeCents={}, adminId={}",
                 request.getAction(), amountCents, balanceCents, adminId);
         return getCash(0);
+    }
+
+    // "loendatud 118,00 €; oodatud 120,00 €; vahe −2,00 €"
+    public static AuditDetails describeCount(long expectedCents, long countedCents) {
+        return new AuditDetails()
+                .addEuro("loendatud", countedCents)
+                .addEuro("oodatud", expectedCents)
+                .addEuro("vahe", countedCents - expectedCents);
     }
 
     private static void validatePositive(long amountCents) {

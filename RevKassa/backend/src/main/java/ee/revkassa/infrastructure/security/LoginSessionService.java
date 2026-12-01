@@ -35,6 +35,8 @@ public class LoginSessionService {
     public static final String SESSION_COOKIE_NAME = "JSESSIONID";
     public static final Duration PIN_SESSION_TIMEOUT = Duration.ofMinutes(1);
     public static final Duration PASSWORD_SESSION_TIMEOUT = Duration.ofMinutes(30);
+    // A PIN session while its member keeps watch (valve) on the tablet: counting the fridge takes a while
+    public static final Duration VALVE_SESSION_TIMEOUT = Duration.ofMinutes(30);
 
     private static final String ROLE_MEMBER = "ROLE_MEMBER";
     private static final String ROLE_ADMIN = "ROLE_ADMIN";
@@ -54,6 +56,16 @@ public class LoginSessionService {
         new SecurityContextLogoutHandler().logout(request, response, authentication);
         new CookieClearingLogoutHandler(SESSION_COOKIE_NAME).logout(request, response, authentication);
         new CsrfLogoutHandler(csrfTokenRepository).logout(request, response, authentication);
+    }
+
+    /**
+     * Changes how long the current session lasts without activity, e.g. a PIN session on the valve page.
+     */
+    public void changeTimeout(HttpServletRequest request, Duration timeout) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.setMaxInactiveInterval((int) timeout.toSeconds());
+        }
     }
 
     // A fresh session id on every login, so a session id planted before login (session fixation) is worthless,

@@ -319,6 +319,50 @@ CREATE TABLE account_entry (
     CONSTRAINT ck_account_entry_note CHECK (type NOT IN ('ADJUSTMENT', 'MEMBERSHIP_FEE_WAIVER') OR note IS NOT NULL)
 );
 
+-- Table: audit_log (tegevuste logi, ainult lisatav). Who did what with what; written in the same transaction as the
+-- change (logins in their own). actor null = the system (e.g. the monthly fee job) or an unknown person (failed login).
+-- The names are copied, so the log keeps reading the same after a rename.
+CREATE TABLE audit_log (
+    id           bigint      GENERATED ALWAYS AS IDENTITY,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    actor_id     bigint,
+    actor_name   text,
+    login_method text,
+    category     text        NOT NULL,
+    action       text        NOT NULL,
+    target_type  text,
+    target_id    bigint,
+    target_name  text,
+    details      text,
+    CONSTRAINT audit_log_pk PRIMARY KEY (id),
+    CONSTRAINT ck_audit_log_category CHECK (category IN ('AUTH', 'ORGANISATION', 'MEMBER', 'BALANCE', 'PAYMENT', 'FEE',
+        'INVOICE', 'PRODUCT', 'STOCK', 'CASH', 'EVENT', 'LEVEL', 'DEVICE', 'VALVE', 'PURCHASE')),
+    CONSTRAINT ck_audit_log_login_method CHECK (login_method IN ('PIN', 'PASSWORD')),
+    CONSTRAINT ck_audit_log_actor_name CHECK (actor_id IS NULL OR actor_name IS NOT NULL)
+);
+
+-- Table: valve_level — the levels whose members may keep watch (valve); admins always may
+CREATE TABLE valve_level (
+    level_id bigint NOT NULL,
+    CONSTRAINT valve_level_pk PRIMARY KEY (level_id)
+);
+
+-- Table: valve_report — what a member on watch left: notes for the next one, and whether they counted the beer and
+-- the cash box (the counts themselves are stock_movement STOCKTAKE and cash_movement CORRECTION rows)
+CREATE TABLE valve_report (
+    id                  bigint      GENERATED ALWAYS AS IDENTITY,
+    member_id           bigint      NOT NULL,
+    note                text,
+    products_counted    integer,
+    cash_counted_cents  bigint,
+    cash_expected_cents bigint,
+    created_at          timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT valve_report_pk PRIMARY KEY (id),
+    CONSTRAINT ck_valve_report_products_counted CHECK (products_counted > 0),
+    CONSTRAINT ck_valve_report_cash CHECK ((cash_counted_cents IS NULL) = (cash_expected_cents IS NULL)),
+    CONSTRAINT ck_valve_report_not_empty CHECK (note IS NOT NULL OR products_counted IS NOT NULL OR cash_counted_cents IS NOT NULL)
+);
+
 -- Table: stock_movement (laopearaamat, ainult lisatav)
 -- The cash box ledger (append only). Balance of the box = sum(amount_cents). A cash sale leaves the member's
 -- balance alone and puts the money here instead.
@@ -418,6 +462,9 @@ ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_created_by FOREIGN KEY
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_created_by FOREIGN KEY (created_by) REFERENCES member (id);
+ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_actor_id FOREIGN KEY (actor_id) REFERENCES member (id);
+ALTER TABLE valve_level ADD CONSTRAINT fk_valve_level_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id) ON DELETE CASCADE;
+ALTER TABLE valve_report ADD CONSTRAINT fk_valve_report_member_id FOREIGN KEY (member_id) REFERENCES member (id);
 
 -- indexes
 CREATE UNIQUE INDEX ux_member_email ON member (lower(email));
@@ -450,6 +497,10 @@ CREATE UNIQUE INDEX ux_event_mandatory_level_event_id_level_id ON event_mandator
 CREATE UNIQUE INDEX ux_event_participant_event_id_member_id ON event_participant (event_id, member_id);
 CREATE INDEX ix_event_participant_member_id ON event_participant (member_id);
 CREATE INDEX ix_event_budget_line_event_id_category ON event_budget_line (event_id, category);
+CREATE INDEX ix_audit_log_created_at ON audit_log (created_at DESC, id DESC);
+CREATE INDEX ix_audit_log_actor_id_created_at ON audit_log (actor_id, created_at DESC);
+CREATE INDEX ix_audit_log_category_created_at ON audit_log (category, created_at DESC);
+CREATE INDEX ix_valve_report_created_at ON valve_report (created_at DESC, id DESC);
 
 -- initial data: viis liikmetaset (adminid saavad ümber nimetada, lisada, järjestada, maha võtta)
 -- The club fee starts at 35 € (created_by null: set with the schema, not by an admin)
@@ -459,6 +510,8 @@ INSERT INTO membership_level (name, sort_order) VALUES ('Noorliige', 2);
 INSERT INTO membership_level (name, sort_order) VALUES ('Vilistlane', 3);
 INSERT INTO membership_level (name, sort_order) VALUES ('Toetajaliige', 4);
 INSERT INTO membership_level (name, sort_order) VALUES ('Auliige', 5);
+-- initial data: täisliikmed peavad valvet (B47)
+INSERT INTO valve_level (level_id) SELECT id FROM membership_level WHERE name = 'Täisliige';
 
 -- initial data: ühingu andmete rida, tühi kuni admin täidab (B39)
 INSERT INTO organisation (id) VALUES (1);

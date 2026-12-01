@@ -10,6 +10,8 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.DataNotFoundException;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.organisation.Organisation;
@@ -52,6 +54,7 @@ public class PaymentService {
     private final OrganisationRepository organisationRepository;
     private final MemberRepository memberRepository;
     private final AccountService accountService;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     // ---- member ----
@@ -69,6 +72,7 @@ public class PaymentService {
         Member member = getValidMemberBy(memberId);
         Payment payment = paymentRepository.save(
                 createPayment(member, request.getAmountCents(), request.getReference(), PaymentStatusEnum.PENDING));
+        recordInAuditLog(memberId, AuditActionEnum.PAYMENT_REPORTED, payment);
         log.info("Payment reported: paymentId={}, memberId={}", payment.getId(), memberId);
         return paymentMapper.toPaymentDto(payment);
     }
@@ -98,6 +102,7 @@ public class PaymentService {
         Payment payment = getValidPendingPaymentBy(paymentId);
         markDecided(payment, PaymentStatusEnum.CONFIRMED, admin, null);
         accountService.post(AccountPosting.payment(payment, admin));
+        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_CONFIRMED, payment);
         log.info("Payment confirmed: paymentId={}, memberId={}, adminId={}", paymentId, payer.getId(), adminId);
         return paymentMapper.toAdminPaymentDto(payment);
     }
@@ -108,6 +113,7 @@ public class PaymentService {
         Member admin = getValidMemberBy(adminId);
         Payment payment = getValidPendingPaymentBy(paymentId);
         markDecided(payment, PaymentStatusEnum.REJECTED, admin, request == null ? null : clean(request.getNote()));
+        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_REJECTED, payment);
         log.info("Payment rejected: paymentId={}, memberId={}, adminId={}", paymentId, payer.getId(), adminId);
         return paymentMapper.toAdminPaymentDto(payment);
     }
@@ -122,12 +128,23 @@ public class PaymentService {
         markDecided(payment, PaymentStatusEnum.CONFIRMED, admin, null);
         paymentRepository.save(payment);
         accountService.post(AccountPosting.payment(payment, admin));
+        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_ENTERED, payment);
         log.info("Payment entered as confirmed: paymentId={}, memberId={}, adminId={}", payment.getId(), payer.getId(),
                 adminId);
         return paymentMapper.toAdminPaymentDto(payment);
     }
 
     // ---- helpers ----
+
+    // Named by the payer, so the log can be searched by the member's name
+    private void recordInAuditLog(Long actorId, AuditActionEnum action, Payment payment) {
+        auditLogService.record(actorId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.PAYMENT, payment.getId(), payment.getMember().getDisplayName())
+                .details(new AuditDetails()
+                        .addEuro("summa", payment.getAmountCents())
+                        .add("selgitus", payment.getReference())
+                        .add("põhjus", payment.getDecisionNote())));
+    }
 
     // Until an admin has entered both, there is nowhere to pay to
     private Organisation getConfiguredOrganisation() {

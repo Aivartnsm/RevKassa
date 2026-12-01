@@ -6,6 +6,7 @@ import ee.revkassa.controller.admin.membershipfee.dto.MembershipFeesCreateReques
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.membershipfee.MembershipFee;
@@ -42,6 +43,7 @@ public class MembershipFeeService {
     private final MembershipFeeMapper membershipFeeMapper;
     private final MembershipLevelRepository membershipLevelRepository;
     private final MemberRepository memberRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -69,6 +71,7 @@ public class MembershipFeeService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         request.getFees().forEach(levelFee ->
                 saveFee(levels.get(levelFee.getLevelId()), validFrom, levelFee.getAmountCents(), admin, now));
+        recordInAuditLog(request, levels, adminId);
         return getFees();
     }
 
@@ -82,6 +85,14 @@ public class MembershipFeeService {
     }
 
     // ---- helpers ----
+
+    // "alates 01.2027; Täisliige 10,00 €; Noorliige 5,00 €"
+    private void recordInAuditLog(MembershipFeesCreateRequestDto request, Map<Long, MembershipLevel> levels, Long adminId) {
+        AuditDetails details = new AuditDetails().add("alates", AuditDetails.month(request.getValidFrom()));
+        request.getFees().forEach(levelFee ->
+                details.addEuro(levels.get(levelFee.getLevelId()).getName(), levelFee.getAmountCents()));
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.LEVEL_FEES_SAVED).details(details));
+    }
 
     // fees: newest month first
     private LevelFeesDto toLevelFeesDto(MembershipLevel level, List<MembershipFee> fees, YearMonth currentMonth) {

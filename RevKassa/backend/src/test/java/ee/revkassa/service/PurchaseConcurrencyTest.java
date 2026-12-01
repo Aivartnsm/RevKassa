@@ -1,7 +1,7 @@
 package ee.revkassa.service;
 
 import ee.revkassa.controller.admin.stock.dto.StocktakeCreateRequestDto;
-import ee.revkassa.controller.admin.stock.dto.StocktakeLineDto;
+import ee.revkassa.controller.common.dto.StocktakeLineDto;
 import ee.revkassa.controller.purchase.dto.PurchaseCreateRequestDto;
 import ee.revkassa.controller.purchase.dto.PurchaseLineRequestDto;
 import ee.revkassa.infrastructure.error.Error;
@@ -95,6 +95,7 @@ class PurchaseConcurrencyTest {
             delete("delete from PurchaseLine l where l.purchase.id in (select p.id from Purchase p where p.member.id in :ids)", memberIds);
             delete("delete from Purchase p where p.member.id in :ids", memberIds);
             delete("delete from Product p where p.id in :ids", productIds);
+            delete("delete from AuditLog a where a.actor.id in :ids", memberIds);
             delete("delete from Member m where m.id in :ids", memberIds);
         });
     }

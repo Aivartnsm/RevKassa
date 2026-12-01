@@ -1,4 +1,4 @@
-package ee.revkassa.controller.admin.stock.dto;
+package ee.revkassa.controller.common.dto;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotNull;

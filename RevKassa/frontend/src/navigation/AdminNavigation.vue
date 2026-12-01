@@ -71,11 +71,13 @@ export default {
       ],
       moreTabs: [
         { label: 'Aruanne', routeName: 'admin-reports', activeOn: ['admin-reports'] },
+        { label: 'Valve', routeName: 'admin-valve', activeOn: ['admin-valve'] },
+        { label: 'Logid', routeName: 'admin-logs', activeOn: ['admin-logs'] },
         { label: 'Seadmed', routeName: 'admin-devices', activeOn: ['admin-devices'] }
       ],
       isMoreOpen: false,
       phoneTabs: [
-        { label: 'Ülevaade', routeName: 'admin-dashboard', activeOn: ['admin-dashboard', 'admin-reports', 'admin-devices'] },
+        { label: 'Ülevaade', routeName: 'admin-dashboard', activeOn: ['admin-dashboard', 'admin-reports', 'admin-devices', 'admin-logs', 'admin-valve'] },
         // The phone bar has room for six: the cash box opens from "Maksed"
         { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation', 'admin-cash'] },
         { label: 'Ladu', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product', 'admin-delivery', 'admin-stocktake'] },

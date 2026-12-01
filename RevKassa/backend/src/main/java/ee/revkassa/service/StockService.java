@@ -4,13 +4,14 @@ import ee.revkassa.controller.admin.stock.dto.DeliveryCreateRequestDto;
 import ee.revkassa.controller.admin.stock.dto.DeliveryLineDto;
 import ee.revkassa.controller.admin.stock.dto.ProductStockDto;
 import ee.revkassa.controller.admin.stock.dto.StocktakeCreateRequestDto;
-import ee.revkassa.controller.admin.stock.dto.StocktakeLineDto;
+import ee.revkassa.controller.common.dto.StocktakeLineDto;
 import ee.revkassa.controller.admin.stock.dto.StocktakeResultDto;
 import ee.revkassa.controller.admin.stock.dto.WriteOffCreateRequestDto;
 import ee.revkassa.controller.admin.stock.dto.WriteOffLineDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.product.Product;
@@ -20,6 +21,7 @@ import ee.revkassa.persistence.stockmovement.StockMovementRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -44,6 +46,7 @@ public class StockService {
     private final StockMovementRepository stockMovementRepository;
     private final ProductRepository productRepository;
     private final MemberRepository memberRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     /**
@@ -65,11 +68,15 @@ public class StockService {
         Member admin = getValidMemberBy(adminId);
         String note = request.getNote();
         Map<Long, Integer> stockAfter = new LinkedHashMap<>();
+        AuditDetails details = new AuditDetails();
         for (DeliveryLineDto line : request.getLines()) {
             Product product = products.get(line.getProductId());
             int stockQty = move(StockMove.delivery(product, line.getQuantity(), line.getUnitCostCents(), note, admin));
             stockAfter.put(product.getId(), stockQty);
+            details.addText(product.getName() + " +" + line.getQuantity() + " tk"
+                    + (line.getUnitCostCents() == null ? "" : " à " + AuditDetails.euro(line.getUnitCostCents())));
         }
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.DELIVERY_RECORDED).details(details.add("märkus", note)));
         log.info("Delivery recorded: lines={}, products={}, adminId={}", request.getLines().size(), stockAfter.size(), adminId);
         return toProductStockDtos(stockAfter, products);
     }
@@ -80,17 +87,27 @@ public class StockService {
      */
     @Transactional
     public List<StocktakeResultDto> recordStocktake(StocktakeCreateRequestDto request, Long adminId) {
-        List<Long> productIds = request.getLines().stream().map(StocktakeLineDto::getProductId).toList();
-        validateEachProductOnce(productIds);
-        Map<Long, Product> products = getValidProductsForUpdateBy(productIds);
-        Member admin = getValidMemberBy(adminId);
         String note = request.getNote();
-        List<StocktakeResultDto> results = new ArrayList<>();
-        for (StocktakeLineDto line : request.getLines()) {
-            results.add(correctStock(products.get(line.getProductId()), line.getCountedQty(), note, admin));
-        }
+        List<StocktakeResultDto> results = countStock(request.getLines(), note, getValidMemberBy(adminId));
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.STOCKTAKE_RECORDED)
+                .details(describeStocktake(results).add("märkus", note)));
         log.info("Stocktake recorded: counted={}, corrected={}, adminId={}", results.size(),
                 results.stream().filter(result -> result.getDifference() != 0).count(), adminId);
+        return results;
+    }
+
+    /**
+     * The stocktake itself, also for a member on watch (valve): inside the caller's transaction, not logged here.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public List<StocktakeResultDto> countStock(List<StocktakeLineDto> lines, String note, Member counter) {
+        List<Long> productIds = lines.stream().map(StocktakeLineDto::getProductId).toList();
+        validateEachProductOnce(productIds);
+        Map<Long, Product> products = getValidProductsForUpdateBy(productIds);
+        List<StocktakeResultDto> results = new ArrayList<>();
+        for (StocktakeLineDto line : lines) {
+            results.add(correctStock(products.get(line.getProductId()), line.getCountedQty(), note, counter));
+        }
         return results;
     }
 
@@ -100,13 +117,27 @@ public class StockService {
         Member admin = getValidMemberBy(adminId);
         String note = request.getNote();
         Map<Long, Integer> stockAfter = new LinkedHashMap<>();
+        AuditDetails details = new AuditDetails();
         for (WriteOffLineDto line : request.getLines()) {
             Product product = products.get(line.getProductId());
             int stockQty = move(StockMove.writeOff(product, line.getQuantity(), note, admin));
             stockAfter.put(product.getId(), stockQty);
+            details.addText(product.getName() + " −" + line.getQuantity() + " tk");
         }
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.WRITE_OFF_RECORDED).details(details.add("märkus", note)));
         log.info("Write-off recorded: lines={}, adminId={}", request.getLines().size(), adminId);
         return toProductStockDtos(stockAfter, products);
+    }
+
+    /**
+     * "loendatud 5 toodet; Saku 20 → 18": the count of products, then only those whose stock changed.
+     */
+    public static AuditDetails describeStocktake(List<StocktakeResultDto> results) {
+        AuditDetails details = new AuditDetails().addText("loendatud " + results.size() + " toodet");
+        results.stream()
+                .filter(result -> result.getDifference() != 0)
+                .forEach(result -> details.change(result.getName(), result.getPreviousStockQty(), result.getCountedQty()));
+        return details;
     }
 
     private StockMovement createMovement(StockMove stockMove) {

@@ -1,6 +1,13 @@
 <template>
   <main class="admin-page">
     <h1>Ülevaade</h1>
+    <!-- Phone only: the bottom bar has no room for the pages used now and then (the desktop has "Rohkem") -->
+    <nav class="phone-more" aria-label="Rohkem">
+      <router-link :to="{ name: 'admin-reports' }" class="btn btn-secondary">Aruanne</router-link>
+      <router-link :to="{ name: 'admin-valve' }" class="btn btn-secondary">Valve</router-link>
+      <router-link :to="{ name: 'admin-logs' }" class="btn btn-secondary">Logid</router-link>
+      <router-link :to="{ name: 'admin-devices' }" class="btn btn-secondary">Seadmed</router-link>
+    </nav>
 
     <p v-if="isLoading && !dashboard" class="text-muted" role="status">Laen…</p>
     <div v-else-if="loadError" class="alert-danger load-error" role="alert">
@@ -190,6 +197,18 @@ export default {
 </script>
 
 <style scoped>
+.phone-more {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .phone-more {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+
 .load-error {
   display: flex;
   flex-wrap: wrap;

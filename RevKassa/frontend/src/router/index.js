@@ -1,8 +1,9 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { getSession, isAdminSession, ROLE_ADMIN, setNotice } from '@/utils/session'
+import { getSession, isAdminSession, isValveAllowed, ROLE_ADMIN, setNotice } from '@/utils/session'
 import LoginView from '@/views/LoginView.vue'
 
 // meta.member: needs a session (PIN or password), shows MemberNavigation.
+// meta.valve: also needs valveAllowed (the admin's choice of levels, or an admin); a PIN session lasts 30 min there.
 // meta.admin: needs a password session with the ADMIN role, shows AdminNavigation.
 // No meta: open to everyone, no navigation (login and password links).
 const routes = [
@@ -16,6 +17,7 @@ const routes = [
   { path: '/done', name: 'done', component: () => import('@/views/DoneView.vue'), meta: { member: true } },
   { path: '/events', name: 'events', component: () => import('@/views/EventsView.vue'), meta: { member: true } },
   { path: '/account', name: 'account', component: () => import('@/views/AccountView.vue'), meta: { member: true } },
+  { path: '/valve', name: 'valve', component: () => import('@/views/ValveView.vue'), meta: { member: true, valve: true } },
 
   { path: '/admin', name: 'admin-dashboard', component: () => import('@/views/AdminDashboardView.vue'), meta: { admin: true } },
   { path: '/admin/products', name: 'admin-products', component: () => import('@/views/AdminProductsView.vue'), meta: { admin: true } },
@@ -33,6 +35,8 @@ const routes = [
   { path: '/admin/events/:id', name: 'admin-event', component: () => import('@/views/AdminEventView.vue'), meta: { admin: true } },
   { path: '/admin/reports', name: 'admin-reports', component: () => import('@/views/AdminReportsView.vue'), meta: { admin: true } },
   { path: '/admin/devices', name: 'admin-devices', component: () => import('@/views/AdminDevicesView.vue'), meta: { admin: true } },
+  { path: '/admin/logs', name: 'admin-logs', component: () => import('@/views/AdminLogsView.vue'), meta: { admin: true } },
+  { path: '/admin/valve', name: 'admin-valve', component: () => import('@/views/AdminValveView.vue'), meta: { admin: true } },
 
   { path: '/:pathMatch(.*)*', redirect: { name: 'login' } }
 ]
@@ -53,6 +57,9 @@ router.beforeEach(to => {
   }
   if (to.meta.member && session === null) {
     return { name: 'login' }
+  }
+  if (to.meta.valve && !isValveAllowed(session)) {
+    return { name: 'buy' }
   }
   // Everyone starts at /buy, admins too: the member menu has an "Admin" tab for them
   if (to.name === 'login' && session !== null) {

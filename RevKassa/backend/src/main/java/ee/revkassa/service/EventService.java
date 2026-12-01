@@ -13,6 +13,8 @@ import ee.revkassa.controller.admin.event.dto.EventUpdateRequestDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.event.EventMapper;
 import ee.revkassa.persistence.event.EventRepository;
@@ -46,6 +48,7 @@ import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -75,6 +78,7 @@ public class EventService {
     private final MembershipLevelRepository membershipLevelRepository;
     private final EventMandatoryLevelRepository eventMandatoryLevelRepository;
     private final MemberRepository memberRepository;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -111,6 +115,9 @@ public class EventService {
         event.setUpdatedAt(now);
         eventRepository.save(event);
         saveMandatoryLevels(event, request.getMandatoryLevelIds());
+        recordInAuditLog(AuditActionEnum.EVENT_CREATED, event, adminId, new AuditDetails()
+                .add("algus", AuditDetails.time(event.getStartsAt()))
+                .add("koht", event.getLocation()));
         log.info("Event created: eventId={}, adminId={}", event.getId(), adminId);
         return toEventDto(event);
     }
@@ -119,6 +126,7 @@ public class EventService {
     public EventDto updateEvent(Long eventId, EventUpdateRequestDto request, Long adminId) {
         Event event = getValidEditableEventBy(eventId, request.getVersion());
         validateSignupAllowed(event, request.getSignupOpen());
+        AuditDetails changes = describeChanges(event, request);
         eventMapper.updateEvent(request, event);
         normalizeTexts(event);
         event.setUpdatedAt(now());
@@ -127,6 +135,7 @@ public class EventService {
             eventMandatoryLevelRepository.deleteEventLevels(eventId);
             saveMandatoryLevels(event, request.getMandatoryLevelIds());
         }
+        recordInAuditLog(AuditActionEnum.EVENT_UPDATED, event, adminId, changes);
         log.info("Event updated: eventId={}, signupOpen={}, adminId={}", eventId, event.getSignupOpen(), adminId);
         return toEventDto(event);
     }
@@ -139,6 +148,7 @@ public class EventService {
             throw new ForbiddenException(Error.EVENT_ALREADY_PUBLISHED);
         }
         changeStatus(event, EventStatusEnum.PUBLISHED);
+        recordInAuditLog(AuditActionEnum.EVENT_PUBLISHED, event, adminId, new AuditDetails());
         log.info("Event published: eventId={}, adminId={}", eventId, adminId);
         return toEventDto(event);
     }
@@ -155,6 +165,7 @@ public class EventService {
         }
         event.setSignupOpen(false);
         changeStatus(event, EventStatusEnum.DRAFT);
+        recordInAuditLog(AuditActionEnum.EVENT_UNPUBLISHED, event, adminId, new AuditDetails());
         log.info("Event unpublished: eventId={}, adminId={}", eventId, adminId);
         return toEventDto(event);
     }
@@ -171,8 +182,29 @@ public class EventService {
         eventRepository.flush();
         eventLevelFeeRepository.deleteEventFees(eventId);
         eventLevelFeeRepository.saveAll(createFees(event, request.getPeriods(), levels));
+        recordInAuditLog(AuditActionEnum.EVENT_FEES_UPDATED, event, adminId,
+                new AuditDetails().add("hinnaperioode", request.getPeriods().size()));
         log.info("Event fees saved: eventId={}, periods={}, adminId={}", eventId, request.getPeriods().size(), adminId);
         return toEventDto(event);
+    }
+
+    private void recordInAuditLog(AuditActionEnum action, Event event, Long adminId, AuditDetails details) {
+        auditLogService.record(adminId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.EVENT, event.getId(), event.getName())
+                .details(details));
+    }
+
+    // Read before the change is applied; a long description is only mentioned, not copied
+    private static AuditDetails describeChanges(Event event, EventUpdateRequestDto request) {
+        AuditDetails details = new AuditDetails()
+                .change("nimi", event.getName(), request.getName().strip())
+                .change("algus", AuditDetails.time(event.getStartsAt()), AuditDetails.time(request.getStartsAt()))
+                .change("koht", event.getLocation(), blankToNull(request.getLocation()))
+                .change("registreerimine avatud", event.getSignupOpen(), request.getSignupOpen());
+        if (!Objects.equals(event.getDescription(), blankToNull(request.getDescription()))) {
+            details.addText("kirjeldus muudetud");
+        }
+        return details;
     }
 
     /**

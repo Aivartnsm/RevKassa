@@ -323,6 +323,12 @@ AI abiline (valikuline)
 | `POST /api/admin/events/{id}/assistant` | admin | `{kind: BUDGET\|QUANTITIES\|RECIPE\|QUESTION, question}` → `{answer, suggestedLines, structured, remainingToday}`; 20 päringut admini kohta päevas |
 | `GET /api/admin/dashboard` | admin | ülevaate näitajad |
 | `GET /api/admin/reports/sales?from=&to=` | admin | müüdud tükid, tulu, ostuhind ja marginaal toote (ja kuu) kaupa kuupäevade vahemikus (Tallinna aeg, mõlemad kaasa arvatud; mõlemad valikulised) |
+| `GET /api/admin/logs?from=&to=&actorId=&category=&search=&page=` | admin | tegevuste logi, uuemad ees, 50 lehel: aeg, tegija, sisselogimise viis, kategooria, tegevus, sihtmärk, üksikasjad (eesti keeles) |
+| `GET /api/valve` | liige valve tasemel või admin (ka PIN) | tooted oodatud laoseisuga, kassa jääk, 10 viimast valve kannet |
+| `POST /api/valve/reports` | sama | `{note?, stockLines?:[{productId, countedQty}], cashCountedCents?}` — loendused rakenduvad kohe (inventuur, kassa loendus) |
+| `POST /api/valve/session`, `DELETE` | sama / iga liige | PIN-sessioon 30 min valve lehel / tagasi 1 min |
+| `GET/PUT /api/admin/valve/levels` | admin | `{levelIds:[...]}` — tasemed, kelle liikmed valvavad |
+| `GET /api/admin/valve/reports?page=` | admin | valve kanded, uuemad ees, 30 lehel |
 
 ## Vaated
 

@@ -6,6 +6,8 @@ import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelUpdateReq
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.membershiplevel.LevelMemberCount;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.persistence.membershiplevel.MembershipLevelMapper;
@@ -35,6 +37,7 @@ public class MembershipLevelService {
 
     private final MembershipLevelRepository membershipLevelRepository;
     private final MembershipLevelMapper membershipLevelMapper;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -53,6 +56,7 @@ public class MembershipLevelService {
         String name = request.getName().strip();
         validateNameFree(name, null);
         MembershipLevel level = membershipLevelRepository.save(createLevel(name));
+        recordInAuditLog(AuditActionEnum.LEVEL_CREATED, level, adminId, new AuditDetails());
         log.info("Membership level created: levelId={}, adminId={}", level.getId(), adminId);
         return toMembershipLevelDto(level, 0L, true);
     }
@@ -65,8 +69,13 @@ public class MembershipLevelService {
         if (level.getActive() && !request.getActive()) {
             validateAnotherActiveLevelExists(level);
         }
+        AuditDetails changes = new AuditDetails()
+                .change("nimi", level.getName(), name)
+                .change("järjekord", level.getSortOrder(), request.getSortOrder())
+                .change("aktiivne", level.getActive(), request.getActive());
         membershipLevelMapper.updateMembershipLevel(request, level);
         level.setName(name);
+        recordInAuditLog(AuditActionEnum.LEVEL_UPDATED, level, adminId, changes);
         membershipLevelRepository.flush();
         log.info("Membership level updated: levelId={}, sortOrder={}, active={}, adminId={}",
                 levelId, level.getSortOrder(), level.getActive(), adminId);
@@ -84,10 +93,19 @@ public class MembershipLevelService {
             validateAnotherActiveLevelExists(level);
         }
         membershipLevelRepository.delete(level);
+        // No id: the level's row is gone
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.LEVEL_DELETED)
+                .target(AuditTargetTypeEnum.MEMBERSHIP_LEVEL, null, level.getName()));
         log.info("Membership level deleted: levelId={}, adminId={}", levelId, adminId);
     }
 
     // ---- helpers ----
+
+    private void recordInAuditLog(AuditActionEnum action, MembershipLevel level, Long adminId, AuditDetails details) {
+        auditLogService.record(adminId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.MEMBERSHIP_LEVEL, level.getId(), level.getName())
+                .details(details));
+    }
 
     private MembershipLevelDto toMembershipLevelDto(MembershipLevel level, long memberCount, boolean deletable) {
         MembershipLevelDto dto = membershipLevelMapper.toMembershipLevelDto(level);

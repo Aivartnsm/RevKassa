@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AuthService from '@/api-services/AuthService'
 import NavigationService from '@/navigation/NavigationService'
 import { stop as stopIdleTimer } from '@/utils/idleLogout'
-import { getSession, idleMinutesFor, isAdminSession, logout, saveSession, setNotice, takeNotice } from './session'
+import { getSession, idleMinutesFor, isAdminSession, isValveAllowed, logout, saveSession, setNotice, takeNotice } from './session'
 
 vi.mock('@/api-services/AuthService', () => ({ default: { logout: vi.fn() } }))
 vi.mock('@/navigation/NavigationService', () => ({ default: { navigateToLogin: vi.fn() } }))
@@ -80,6 +80,22 @@ describe('idleMinutesFor', () => {
 
   it('passwordLogin_isThirtyMinutes', () => {
     expect(idleMinutesFor({ ...memberSession, loginMethod: 'PASSWORD' })).toBe(30)
+  })
+
+  it('pinLogin_onTheValvePage_isThirtyMinutes', () => {
+    expect(idleMinutesFor({ ...memberSession, loginMethod: 'PIN' }, { meta: { valve: true, member: true } })).toBe(30)
+  })
+
+  it('pinLogin_onAnotherPage_isOneMinute', () => {
+    expect(idleMinutesFor({ ...memberSession, loginMethod: 'PIN' }, { meta: { member: true } })).toBe(1)
+  })
+})
+
+describe('isValveAllowed', () => {
+  it('followsTheSessionFlag', () => {
+    expect(isValveAllowed({ ...memberSession, valveAllowed: true })).toBe(true)
+    expect(isValveAllowed({ ...memberSession, valveAllowed: false })).toBe(false)
+    expect(isValveAllowed(null)).toBe(false)
   })
 })
 

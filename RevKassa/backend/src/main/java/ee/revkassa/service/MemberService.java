@@ -10,6 +10,7 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.security.PinService;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
@@ -43,6 +44,7 @@ public class MemberService {
     private final PinService pinService;
     private final PasswordLinkService passwordLinkService;
     private final AccountService accountService;
+    private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -61,6 +63,12 @@ public class MemberService {
         String pin = pinService.generateUniquePin();
         MembershipLevel level = request.getLevelId() == null ? getFirstActiveLevel() : getValidActiveLevelBy(request.getLevelId());
         Member member = memberRepository.save(createMember(request, pin, level));
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_CREATED).member(member).details(new AuditDetails()
+                .add("e-post", member.getEmail())
+                .add("roll", roleText(member.getRole()))
+                .add("tase", level.getName())
+                .add("liikmemaksust vabastatud", member.getFeeExempt())
+                .add("35€ klubi", member.getFlatFeeClub())));
         passwordLinkService.send(member, PasswordTokenPurposeEnum.INVITE, admin);
         log.info("Member created: memberId={}, role={}, adminId={}", member.getId(), member.getRole(), adminId);
         return new MemberCreatedDto(memberMapper.toAdminMemberDto(member), pin);
@@ -74,6 +82,7 @@ public class MemberService {
         validateAnActiveAdminRemains(member, request);
         MembershipLevel level = getValidLevelForMemberBy(request.getLevelId(), member);
         boolean emailChanged = !member.getEmail().equalsIgnoreCase(request.getEmail());
+        AuditDetails changes = describeChanges(member, request, level);
         memberMapper.updateMember(request, member);
         if (request.getFlatFeeClub() != null) {
             member.setFlatFeeClub(request.getFlatFeeClub());
@@ -85,6 +94,7 @@ public class MemberService {
             passwordLinkService.cancelOpenLinks(member);
         }
         memberRepository.flush();
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_UPDATED).member(member).details(changes));
         log.info("Member updated: memberId={}, role={}, active={}, feeExempt={}, levelId={}, emailChanged={}, adminId={}",
                 memberId, member.getRole(), member.getActive(), member.getFeeExempt(), level.getId(), emailChanged, adminId);
         return memberMapper.toAdminMemberDto(member);
@@ -107,6 +117,7 @@ public class MemberService {
         member.setPinHmac(pinService.hash(pin));
         member.setPinChangedAt(OffsetDateTime.now(clock));
         memberRepository.flush();
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.PIN_RESET).member(member));
         log.info("PIN reset by admin: memberId={}, adminId={}", memberId, adminId);
         return new MemberPinDto(pin);
     }
@@ -118,6 +129,9 @@ public class MemberService {
         Member admin = getValidMemberBy(adminId);
         long balanceCents = accountService.post(
                 AccountPosting.adjustment(member, request.getAmountCents(), request.getNote(), admin));
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.BALANCE_ADJUSTED).member(member).details(new AuditDetails()
+                .addEuro("summa", request.getAmountCents())
+                .add("märkus", request.getNote())));
         log.info("Balance adjusted: memberId={}, adminId={}", memberId, adminId);
         AdminMemberDto dto = memberMapper.toAdminMemberDto(member);
         dto.setBalanceCents(balanceCents);
@@ -129,6 +143,23 @@ public class MemberService {
     private Member getValidMemberBy(Long memberId) {
         return memberRepository.findById(memberId)
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
+    }
+
+    // Read before the change is applied; only the fields that change are listed
+    private static AuditDetails describeChanges(Member member, MemberUpdateRequestDto request, MembershipLevel level) {
+        Boolean flatFeeClub = request.getFlatFeeClub() != null ? request.getFlatFeeClub() : member.getFlatFeeClub();
+        return new AuditDetails()
+                .change("nimi", member.getDisplayName(), request.getDisplayName().strip())
+                .change("e-post", member.getEmail(), request.getEmail())
+                .change("roll", roleText(member.getRole()), roleText(request.getRole()))
+                .change("aktiivne", member.getActive(), request.getActive())
+                .change("liikmemaksust vabastatud", member.getFeeExempt(), request.getFeeExempt())
+                .change("35€ klubi", member.getFlatFeeClub(), flatFeeClub)
+                .change("tase", member.getLevel().getName(), level.getName());
+    }
+
+    private static String roleText(MemberRoleEnum role) {
+        return role == MemberRoleEnum.ADMIN ? "admin" : "liige";
     }
 
     // Case does not matter: the email is the login name and the unique index is on lower(email)
