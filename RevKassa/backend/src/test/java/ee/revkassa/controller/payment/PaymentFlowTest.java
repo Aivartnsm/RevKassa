@@ -1,5 +1,6 @@
 package ee.revkassa.controller.payment;
 
+import ee.revkassa.testdata.Organisations;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.organisation.Organisation;
@@ -63,7 +64,7 @@ class PaymentFlowTest {
 
     @BeforeEach
     void createMemberAndDetails() throws Exception {
-        Organisation organisation = entityManager.find(Organisation.class, Organisation.ID);
+        Organisation organisation = Organisations.ofFirstCity(entityManager);
         organisation.setName("MTÜ Testklubi");
         organisation.setIban(IBAN);
         member = testSessions.createMember(MemberRoleEnum.MEMBER);
@@ -86,7 +87,7 @@ class PaymentFlowTest {
     @ParameterizedTest
     @ValueSource(strings = {"name", "iban"})
     void detailsNotSet_returns404With131(String missing) throws Exception {
-        Organisation organisation = entityManager.find(Organisation.class, Organisation.ID);
+        Organisation organisation = Organisations.ofFirstCity(entityManager);
         if (missing.equals("name")) {
             organisation.setName(null);
         } else {

@@ -1,5 +1,6 @@
 package ee.revkassa.service;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.controller.admin.device.dto.DeviceDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
@@ -36,24 +37,28 @@ public class TrustedDeviceService {
     private final DeviceService deviceService;
     private final TrustedDeviceRepository trustedDeviceRepository;
     private final TrustedDeviceMapper trustedDeviceMapper;
+    private final CityResolver cityResolver;
     private final MemberRepository memberRepository;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public List<DeviceDto> findAllDevices() {
-        return trustedDeviceMapper.toDeviceDtos(trustedDeviceRepository.findAllForAdmin());
+    public List<DeviceDto> findAllDevices(Long cityId) {
+        return trustedDeviceMapper.toDeviceDtos(trustedDeviceRepository.findAllForAdmin(cityResolver.getAdminCity(cityId).getId()));
     }
 
     @Transactional
-    public DeviceDto registerThisDevice(String name, String currentDeviceToken, Long adminId, HttpServletResponse response) {
+    public DeviceDto registerThisDevice(Long cityId, String name, String currentDeviceToken, Long adminId,
+                                        HttpServletResponse response) {
         validateNotTrustedYet(currentDeviceToken);
+        City city = getValidCityForNewDevice(cityId);
         String deviceToken = deviceService.createToken();
-        TrustedDevice device = trustedDeviceRepository.save(createDevice(name, deviceToken, adminId));
+        TrustedDevice device = trustedDeviceRepository.save(createDevice(name, deviceToken, city, adminId));
         response.addHeader(HttpHeaders.SET_COOKIE, deviceService.createDeviceCookie(deviceToken).toString());
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.DEVICE_REGISTERED)
-                .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName()));
-        log.info("Trusted device registered: deviceId={}, adminId={}", device.getId(), adminId);
+                .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName())
+                .city(city));
+        log.info("Trusted device registered: deviceId={}, cityId={}, adminId={}", device.getId(), city.getId(), adminId);
         return trustedDeviceMapper.toDeviceDto(device);
     }
 
@@ -64,7 +69,8 @@ public class TrustedDeviceService {
         device.setRevokedBy(getValidMemberBy(adminId));
         device.setRevokedAt(OffsetDateTime.now(clock));
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.DEVICE_REVOKED)
-                .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName()));
+                .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName())
+                .city(device.getCity()));
         log.info("Trusted device revoked: deviceId={}, adminId={}", deviceId, adminId);
         return trustedDeviceMapper.toDeviceDto(device);
     }
@@ -76,9 +82,15 @@ public class TrustedDeviceService {
         }
     }
 
-    private TrustedDevice createDevice(String name, String deviceToken, Long adminId) {
+    // A tablet is set up for a city that is in use; a request without a city gets the first active one
+    private City getValidCityForNewDevice(Long cityId) {
+        return cityId == null ? cityResolver.getFirstActiveCity() : cityResolver.getValidActiveCityBy(cityId);
+    }
+
+    private TrustedDevice createDevice(String name, String deviceToken, City city, Long adminId) {
         TrustedDevice device = new TrustedDevice();
         device.setName(name.strip());
+        device.setCity(city);
         device.setTokenHash(deviceService.hash(deviceToken));
         device.setCreatedBy(getValidMemberBy(adminId));
         device.setCreatedAt(OffsetDateTime.now(clock));

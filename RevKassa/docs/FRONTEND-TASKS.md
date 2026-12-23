@@ -473,3 +473,34 @@ Kujundus: "E · Päris pudelid riiulil", https://claude.ai/artifact/7scK2hcbh3Qj
   Toote vormis pildi juures nupp "Vali kogust": aken otsinguga (eeltäidetud toote nime pikima sõnaga: "A. Le Coq Premium" → "Premium"), eelvaadete ruudustik
   riiuli taustal, valik → pilt tootele (B50 koopia) ja eelvaade uueneb. Ka uue toote lisamisel: pilt valitakse
   kohe pärast salvestamist samas vaates.
+
+## Verstapost 13 — Linnad, rollid ja õigused (23.12.2026)
+
+Reeglid vt BACKEND-TASKS.md Verstapost 13. Admini menüü on vasakul külgribal, rühmad Ülevaade, Finants, Õllekassa,
+Üritused, Liikmed ja Süsteem.
+
+- [x] **F55 · Külgriba menüü** (M)
+  Admini ülariba asemel vasak külgriba avatavate rühmadega (avatud rühmad jäetakse meelde, aktiivse lehe rühm avaneb
+  ise); "Maksed" juures kinnitamata maksete arv (ka suletud "Finants" peal). Telefonis ja tahvlis ☰ nupp, mis avab sama
+  menüü sahtlina; alumine tabiriba ja telefoni otseteed (Ülevaade, Maksed) kadusid.
+
+- [ ] **F56 · Linnad ja linnavalik** (M) — vajab B51, B52
+  Süsteem → "Linnad" (ainult admin): nimekiri, lisa, nimi, aktiivne. Külgriba üleval linnavalik (ainult linnad, kus
+  on õigus; üks linn = ainult silt); valitud linn jäetakse meelde ja saadetakse admini päringutega `cityId`-na, linna
+  vahetus laeb lehe andmed uuesti. Seadmed: usaldamisel linna valik. Liikme vormis kodulinn. Ühingu andmed linna kaupa.
+
+- [ ] **F57 · Saldo ja linn liikme pool** (M) — vajab B52a, B53
+  Päises seadme linna saldo; Konto lehel saldod linna kaupa, igaühe juures selle linna IBAN ja makse viide.
+  Admini liikmete nimekiri ja liikme vaade näitavad valitud linna saldot.
+  Telefonis (mitte tahvlis) ostuvaates linna vahetaja (`GET /api/cities`), valik jäetakse meelde; tahvlis alati tahvli
+  linn. Ürituste nimekirjas iga ürituse linn.
+
+- [ ] **F58 · Rollide leht** (M) — vajab B54
+  Süsteem → "Rollid" (ainult admin): rollide nimekiri (nimi, linn, liikmete arv); lisa/muuda: nimi, linn (või "Kõik
+  linnad") ja tabel lehtede kaupa rühmitatult nagu menüüs, igal real "–" / "Vaatab" / "Muudab"; kustutamine
+  kinnitusega (mitu liiget rolli kaotab). Liikme vaates rollide valik (mitu).
+
+- [ ] **F59 · Menüü ja lehed õiguste järgi** (M) — vajab B55, F56
+  Admini lehtede kaitse loeb `session.permissions`, mitte ainult `ADMIN` rolli: menüüs ainult lubatud lehed (tühjad
+  rühmad peidetud), keelatud lehele minek → esimene lubatud leht. Ainult `VIEW`-õigusega lehel on muutmise nupud
+  peidetud. Liikme menüü "Admin" nupp näidatakse kõigile, kel on mõni õigus.

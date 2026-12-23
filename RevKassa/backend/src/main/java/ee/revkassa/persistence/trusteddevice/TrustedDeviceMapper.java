@@ -16,6 +16,8 @@ public interface TrustedDeviceMapper {
     @Mapping(source = "lastUsedAt", target = "lastUsedAt")
     @Mapping(source = "revokedAt", target = "revokedAt")
     @Mapping(source = "revokedBy.displayName", target = "revokedByName")
+    @Mapping(source = "city.id", target = "cityId")
+    @Mapping(source = "city.name", target = "cityName")
     DeviceDto toDeviceDto(TrustedDevice device);
 
     List<DeviceDto> toDeviceDtos(List<TrustedDevice> devices);

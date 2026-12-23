@@ -89,8 +89,9 @@ public class AuthController {
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
     public MemberSessionDto loginWithPassword(@RequestBody @Valid LoginRequestDto loginRequest,
+                                              @Parameter(hidden = true) @CookieValue(name = DeviceService.DEVICE_COOKIE_NAME, required = false) String deviceToken,
                                               HttpServletRequest request, HttpServletResponse response) {
-        return authService.loginWithPassword(loginRequest, request, response);
+        return authService.loginWithPassword(loginRequest, deviceToken, request, response);
     }
 
     @PostMapping("/logout")

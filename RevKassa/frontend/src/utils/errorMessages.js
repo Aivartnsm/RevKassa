@@ -60,6 +60,9 @@ const MESSAGES_BY_ERROR_CODE = {
   159: 'See fail ei sobi pildiks. Vali JPEG-, PNG- või WebP-pilt (kuni 5 MB).',
   160: 'Kassas pole nii palju raha. Kui kastis on rohkem, loe kassa enne üle.',
   161: 'Valve leht pole sinu liikmetasemele avatud.',
+  162: 'Selle nimega linn on juba olemas.',
+  163: 'Vähemalt üks linn peab jääma aktiivseks.',
+  164: 'See linn pole aktiivne.',
   500: GENERIC_ERROR_MESSAGE
 }
 

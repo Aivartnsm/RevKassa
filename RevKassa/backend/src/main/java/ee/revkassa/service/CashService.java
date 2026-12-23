@@ -12,7 +12,6 @@ import ee.revkassa.persistence.cashmovement.CashMovementRepository;
 import ee.revkassa.persistence.cashmovement.CashMovementTypeEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
-import ee.revkassa.persistence.organisation.Organisation;
 import ee.revkassa.persistence.organisation.OrganisationRepository;
 import ee.revkassa.persistence.purchase.Purchase;
 import lombok.RequiredArgsConstructor;
@@ -40,6 +39,7 @@ public class CashService {
     private final CashMovementRepository cashMovementRepository;
     private final MemberRepository memberRepository;
     private final OrganisationRepository organisationRepository;
+    private final CityResolver cityResolver;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
@@ -63,7 +63,8 @@ public class CashService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public long countBox(long countedCents, String note, Member counter) {
-        organisationRepository.findForUpdate(Organisation.ID);
+        // Until B52c/B52d give this its own city, the first city's row is the one lock
+        organisationRepository.findForUpdateByCity(cityResolver.getAdminCity(null).getId());
         long balanceCents = cashMovementRepository.findBalanceCents();
         save(CashMovementTypeEnum.CORRECTION, countedCents - balanceCents, null, note, counter);
         log.info("Cash counted on watch: countedCents={}, balanceBeforeCents={}, memberId={}",
@@ -88,7 +89,8 @@ public class CashService {
      */
     @Transactional
     public CashPageDto addMovement(CashMovementRequestDto request, Long adminId) {
-        organisationRepository.findForUpdate(Organisation.ID);
+        // Until B52c/B52d give this its own city, the first city's row is the one lock
+        organisationRepository.findForUpdateByCity(cityResolver.getAdminCity(null).getId());
         Member admin = memberRepository.findById(adminId)
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
         long balanceCents = cashMovementRepository.findBalanceCents();

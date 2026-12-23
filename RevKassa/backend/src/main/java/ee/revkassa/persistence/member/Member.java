@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.member;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -81,6 +82,11 @@ public class Member {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "level_id", nullable = false)
     private MembershipLevel level;
+
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "home_city_id", nullable = false)
+    private City homeCity;
 
 
 }

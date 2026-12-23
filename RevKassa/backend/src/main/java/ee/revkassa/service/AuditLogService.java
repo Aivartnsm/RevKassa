@@ -115,6 +115,7 @@ public class AuditLogService {
         log.setTargetId(entry.getTargetId());
         log.setTargetName(entry.getTargetName());
         log.setDetails(entry.getDetails());
+        log.setCity(entry.getCity());
         auditLogRepository.save(log);
     }
 

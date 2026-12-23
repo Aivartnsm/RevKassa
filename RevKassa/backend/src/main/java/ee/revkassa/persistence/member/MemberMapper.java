@@ -21,6 +21,8 @@ public interface MemberMapper {
     @Mapping(source = "member.balanceCents", target = "balanceCents")
     @Mapping(source = "loginMethod", target = "loginMethod")
     @Mapping(target = "valveAllowed", ignore = true)
+    @Mapping(source = "member.homeCity.id", target = "homeCityId")
+    @Mapping(target = "deviceCityId", ignore = true)
     MemberSessionDto toMemberSessionDto(Member member, LoginMethodEnum loginMethod);
 
     @Mapping(source = "id", target = "memberId")
@@ -32,6 +34,8 @@ public interface MemberMapper {
     @Mapping(source = "flatFeeClub", target = "flatFeeClub")
     @Mapping(source = "level.id", target = "levelId")
     @Mapping(source = "level.name", target = "levelName")
+    @Mapping(source = "homeCity.id", target = "homeCityId")
+    @Mapping(source = "homeCity.name", target = "homeCityName")
     @Mapping(source = "balanceCents", target = "balanceCents")
     @Mapping(target = "passwordSet", expression = "java(member.getPasswordHash() != null)")
     @Mapping(source = "createdAt", target = "createdAt")
@@ -61,6 +65,7 @@ public interface MemberMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "level", ignore = true)
+    @Mapping(target = "homeCity", ignore = true)
     @Mapping(target = "flatFeeClub", expression = "java(Boolean.TRUE.equals(request.getFlatFeeClub()))")
     Member toMember(MemberCreateRequestDto request);
 
@@ -77,6 +82,7 @@ public interface MemberMapper {
     @Mapping(target = "createdAt", ignore = true)
     @Mapping(target = "version", ignore = true)
     @Mapping(target = "level", ignore = true)
+    @Mapping(target = "homeCity", ignore = true)
     @Mapping(target = "flatFeeClub", ignore = true)
     void updateMember(MemberUpdateRequestDto request, @MappingTarget Member member);
 }

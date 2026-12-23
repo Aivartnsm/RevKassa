@@ -1,5 +1,6 @@
 package ee.revkassa.service;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.controller.auth.dto.DeviceStatusDto;
 import ee.revkassa.controller.auth.dto.LoginRequestDto;
 import ee.revkassa.controller.common.dto.MemberSessionDto;
@@ -60,6 +61,7 @@ public class AuthService {
     private final MemberMapper memberMapper;
     private final AuditLogService auditLogService;
     private final ValveService valveService;
+    private final CityResolver cityResolver;
     private final Clock clock;
 
     public DeviceStatusDto getDeviceStatus(String deviceToken) {
@@ -82,11 +84,11 @@ public class AuthService {
         auditLogService.record(member.getId(), LoginMethodEnum.PIN, AuditEntry.of(AuditActionEnum.LOGIN)
                 .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName()));
         log.info("PIN login: memberId={}, deviceId={}, ip={}", member.getId(), device.getId(), request.getRemoteAddr());
-        return toMemberSessionDto(member, LoginMethodEnum.PIN);
+        return toMemberSessionDto(member, LoginMethodEnum.PIN, Optional.of(device.getCity()));
     }
 
     @Transactional
-    public MemberSessionDto loginWithPassword(LoginRequestDto loginRequest,
+    public MemberSessionDto loginWithPassword(LoginRequestDto loginRequest, String deviceToken,
                                               HttpServletRequest request, HttpServletResponse response) {
         LockoutKey lockoutKey = LockoutKey.forIp(request.getRemoteAddr());
         loginLockoutService.ensureNotLocked(lockoutKey);
@@ -96,7 +98,7 @@ public class AuthService {
         loginSessionService.start(member, LoginMethodEnum.PASSWORD, request, response);
         auditLogService.record(member.getId(), LoginMethodEnum.PASSWORD, AuditEntry.of(AuditActionEnum.LOGIN));
         log.info("Password login: memberId={}, ip={}", member.getId(), request.getRemoteAddr());
-        return toMemberSessionDto(member, LoginMethodEnum.PASSWORD);
+        return toMemberSessionDto(member, LoginMethodEnum.PASSWORD, cityResolver.findDeviceCity(deviceToken));
     }
 
     @Transactional
@@ -132,9 +134,10 @@ public class AuthService {
         passwordLinkService.setPassword(token, newPassword);
     }
 
-    private MemberSessionDto toMemberSessionDto(Member member, LoginMethodEnum loginMethod) {
+    private MemberSessionDto toMemberSessionDto(Member member, LoginMethodEnum loginMethod, Optional<City> deviceCity) {
         MemberSessionDto dto = memberMapper.toMemberSessionDto(member, loginMethod);
         dto.setValveAllowed(valveService.isAllowed(member));
+        dto.setDeviceCityId(deviceCity.map(City::getId).orElse(null));
         return dto;
     }
 

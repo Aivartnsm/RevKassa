@@ -41,7 +41,8 @@ public final class MailPreviews {
                 Map.of("name", "Mari Tamm", "link", LINK)));
         write(folder, "iban-changed", templates.render("jaan@example.org", "RevKassa: ühingu IBAN muudeti", "iban-changed",
                 Map.of("name", "Jaan Saar", "changedBy", "Mari Tamm", "changedAt", "30.11.2026 16:40",
-                        "oldIban", "EE38 2200 2210 2014 5685", "newIban", "EE47 1000 0010 2014 5685", "payeeName", "MTÜ Revelia")));
+                        "oldIban", "EE38 2200 2210 2014 5685", "newIban", "EE47 1000 0010 2014 5685", "payeeName", "MTÜ Revelia",
+                        "cityName", "Tallinn")));
         InvoiceEmail invoice = sampleInvoice();
         write(folder, "invoice", templates.render(invoice.to(), invoice.subject(), "invoice", invoice.variables()));
     }

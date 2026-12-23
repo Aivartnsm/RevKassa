@@ -1,5 +1,6 @@
 package ee.revkassa.service;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.controller.common.dto.MemberSessionDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
@@ -37,13 +38,15 @@ public class MeService {
     private final PinService pinService;
     private final AuditLogService auditLogService;
     private final ValveService valveService;
+    private final CityResolver cityResolver;
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public MemberSessionDto getMe(MemberPrincipal principal) {
+    public MemberSessionDto getMe(MemberPrincipal principal, String deviceToken) {
         Member member = getValidMemberBy(principal.memberId());
         MemberSessionDto dto = memberMapper.toMemberSessionDto(member, principal.loginMethod());
         dto.setValveAllowed(valveService.isAllowed(member));
+        dto.setDeviceCityId(cityResolver.findDeviceCity(deviceToken).map(City::getId).orElse(null));
         return dto;
     }
 

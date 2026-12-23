@@ -1,5 +1,7 @@
 package ee.revkassa.controller.admin.organisation;
 
+import org.springframework.web.bind.annotation.RequestParam;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.controller.admin.organisation.dto.OrganisationDto;
 import ee.revkassa.controller.admin.organisation.dto.OrganisationUpdateRequestDto;
 import ee.revkassa.infrastructure.error.ApiError;
@@ -29,7 +31,8 @@ public class AdminOrganisationController {
 
     @GetMapping
     @Operation(summary = "Payee name and IBAN for members' bank transfers and invoices",
-            description = "Admin with a password session. name and iban are null until an admin sets them.")
+            description = "Each city has its own. Admin with a password session. name and iban are null until an admin "
+                    + "sets them.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK, with the version to send back when saving"),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
@@ -39,15 +42,15 @@ public class AdminOrganisationController {
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public OrganisationDto getOrganisation() {
-        return organisationService.getOrganisation();
+    public OrganisationDto getOrganisation(@Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
+        return organisationService.getOrganisation(cityId);
     }
 
     @PutMapping
     @Operation(summary = "Change the payee name and IBAN",
             description = "Send back the version you loaded; if someone saved in between, 409 and nothing changes. The "
                     + "IBAN may contain spaces and lower case; it is saved without spaces, in capitals. When the IBAN "
-                    + "changes, every active admin gets an email about it. Needs the X-XSRF-TOKEN header.")
+                    + "changes, every active admin gets an email about it (naming the city). Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Saved, with the new version"),
             @ApiResponse(responseCode = "400", description = "name missing or over 100 characters, IBAN missing or "
@@ -62,8 +65,9 @@ public class AdminOrganisationController {
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public OrganisationDto updateOrganisation(@RequestBody @Valid OrganisationUpdateRequestDto organisationUpdateRequest,
+    public OrganisationDto updateOrganisation(@Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+                                              @RequestBody @Valid OrganisationUpdateRequestDto organisationUpdateRequest,
                                               @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return organisationService.updateOrganisation(organisationUpdateRequest, principal.memberId());
+        return organisationService.updateOrganisation(cityId, organisationUpdateRequest, principal.memberId());
     }
 }

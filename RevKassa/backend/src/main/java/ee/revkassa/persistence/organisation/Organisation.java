@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.organisation;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -9,8 +10,8 @@ import lombok.Setter;
 import java.time.OffsetDateTime;
 
 /**
- * The one row (id = 1) with the payee name and IBAN that members transfer to and invoices show. An admin sets them;
- * both are null until then.
+ * One row per city with the payee name and IBAN that members transfer to and invoices show. An admin sets them;
+ * both are null until then. The row is made together with its city.
  */
 @Getter
 @Setter
@@ -18,11 +19,15 @@ import java.time.OffsetDateTime;
 @Table(name = "organisation")
 public class Organisation {
 
-    public static final Integer ID = 1;
-
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Integer id;
+
+    @NotNull
+    @OneToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
     @Column(name = "name", length = Integer.MAX_VALUE)
     private String name;

@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.trusteddevice;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -46,5 +47,11 @@ public class TrustedDevice {
 
     @Column(name = "revoked_at")
     private OffsetDateTime revokedAt;
+
+    // Purchases and keeping watch on this tablet are always in its city
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
 }

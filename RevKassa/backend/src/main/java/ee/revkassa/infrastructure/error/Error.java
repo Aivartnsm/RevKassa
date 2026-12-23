@@ -63,6 +63,9 @@ public enum Error {
     IMAGE_INVALID("The file is not a picture that can be used. Choose a JPEG, PNG or WebP picture up to 5 MB.", 159),
     CASH_NOT_ENOUGH("There is not that much money in the cash box.", 160),
     VALVE_NOT_ALLOWED("Keeping watch is not open to this member.", 161),
+    CITY_NAME_TAKEN("A city with this name already exists.", 162),
+    LAST_ACTIVE_CITY("At least one city must stay active.", 163),
+    CITY_NOT_ACTIVE("This city is not active.", 164),
     UNEXPECTED_ERROR("Something went wrong, try again", 500);
 
     private final String message;

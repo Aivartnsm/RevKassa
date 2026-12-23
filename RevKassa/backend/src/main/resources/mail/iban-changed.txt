@@ -1,6 +1,6 @@
 Tere, [(${name})]!
 
-[(${changedBy})] muutis [(${changedAt})] RevKassas ühingu IBAN-i, kuhu liikmed raha kannavad.
+[(${changedBy})] muutis [(${changedAt})] RevKassas linna [(${cityName})] IBAN-i, kuhu liikmed raha kannavad.
 
 Vana IBAN: [(${oldIban})]
 Uus IBAN:  [(${newIban})]

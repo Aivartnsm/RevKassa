@@ -18,4 +18,7 @@ public class MemberSessionDto implements Serializable {
     private LoginMethodEnum loginMethod;
     // Whether the menu shows "Valve" (B47)
     private Boolean valveAllowed;
+    private Long homeCityId;
+    // The bar tablet's city when logged in on one (purchases there are always in it); null elsewhere (B52a)
+    private Long deviceCityId;
 }

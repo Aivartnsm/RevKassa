@@ -1,5 +1,6 @@
 package ee.revkassa.controller.admin.organisation;
 
+import ee.revkassa.testdata.Organisations;
 import ee.revkassa.infrastructure.mail.MailMessage;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
@@ -59,7 +60,7 @@ class AdminOrganisationFlowTest {
 
     @BeforeEach
     void startFromKnownDetails() throws Exception {
-        Organisation organisation = entityManager.find(Organisation.class, Organisation.ID);
+        Organisation organisation = Organisations.ofFirstCity(entityManager);
         organisation.setName("MTÜ Vana Nimi");
         organisation.setIban(OLD_IBAN);
         admin = testSessions.createMember(MemberRoleEnum.ADMIN);
@@ -93,7 +94,7 @@ class AdminOrganisationFlowTest {
                 .andExpect(jsonPath("$.version").value(version + 1))
                 .andExpect(jsonPath("$.updatedAt").isNotEmpty());
 
-        Organisation saved = entityManager.find(Organisation.class, Organisation.ID);
+        Organisation saved = Organisations.ofFirstCity(entityManager);
         assertThat(saved.getIban()).isEqualTo(NEW_IBAN);
         assertThat(saved.getUpdatedBy().getId()).isEqualTo(admin.getId());
     }
@@ -167,7 +168,7 @@ class AdminOrganisationFlowTest {
 
     @Test
     void firstIbanEver_emailSaysThereWasNone() throws Exception {
-        Organisation organisation = entityManager.find(Organisation.class, Organisation.ID);
+        Organisation organisation = Organisations.ofFirstCity(entityManager);
         organisation.setIban(null);
         forget();
 
@@ -247,12 +248,12 @@ class AdminOrganisationFlowTest {
     }
 
     private long currentVersion() {
-        return entityManager.find(Organisation.class, Organisation.ID).getVersion();
+        return Organisations.ofFirstCity(entityManager).getVersion();
     }
 
     private void assertDetails(String name, String iban) {
         forget();
-        Organisation organisation = entityManager.find(Organisation.class, Organisation.ID);
+        Organisation organisation = Organisations.ofFirstCity(entityManager);
         assertThat(organisation.getName()).isEqualTo(name);
         assertThat(organisation.getIban()).isEqualTo(iban);
     }

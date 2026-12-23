@@ -40,7 +40,7 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("select m from Member m where m.role = ee.revkassa.persistence.member.MemberRoleEnum.ADMIN and m.active = true order by m.id")
     List<Member> findActiveAdminsForUpdate();
 
-    @Query("select m from Member m join fetch m.level order by lower(m.displayName), m.id")
+    @Query("select m from Member m join fetch m.level join fetch m.homeCity order by lower(m.displayName), m.id")
     List<Member> findAllMembers();
 
     @Query("select m from Member m join fetch m.level where m.id in :ids")

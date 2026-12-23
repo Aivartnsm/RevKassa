@@ -11,6 +11,7 @@ import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.security.PinService;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
@@ -41,6 +42,7 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final MemberMapper memberMapper;
     private final MembershipLevelRepository membershipLevelRepository;
+    private final CityResolver cityResolver;
     private final PinService pinService;
     private final PasswordLinkService passwordLinkService;
     private final AccountService accountService;
@@ -62,11 +64,14 @@ public class MemberService {
         validateEmailFree(request.getEmail(), null);
         String pin = pinService.generateUniquePin();
         MembershipLevel level = request.getLevelId() == null ? getFirstActiveLevel() : getValidActiveLevelBy(request.getLevelId());
-        Member member = memberRepository.save(createMember(request, pin, level));
+        City homeCity = request.getHomeCityId() == null
+                ? cityResolver.getFirstActiveCity() : cityResolver.getValidActiveCityBy(request.getHomeCityId());
+        Member member = memberRepository.save(createMember(request, pin, level, homeCity));
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_CREATED).member(member).details(new AuditDetails()
                 .add("e-post", member.getEmail())
                 .add("roll", roleText(member.getRole()))
                 .add("tase", level.getName())
+                .add("kodulinn", homeCity.getName())
                 .add("liikmemaksust vabastatud", member.getFeeExempt())
                 .add("35€ klubi", member.getFlatFeeClub())));
         passwordLinkService.send(member, PasswordTokenPurposeEnum.INVITE, admin);
@@ -81,14 +86,16 @@ public class MemberService {
         validateEmailFree(request.getEmail(), memberId);
         validateAnActiveAdminRemains(member, request);
         MembershipLevel level = getValidLevelForMemberBy(request.getLevelId(), member);
+        City homeCity = getValidHomeCityForMemberBy(request.getHomeCityId(), member);
         boolean emailChanged = !member.getEmail().equalsIgnoreCase(request.getEmail());
-        AuditDetails changes = describeChanges(member, request, level);
+        AuditDetails changes = describeChanges(member, request, level, homeCity);
         memberMapper.updateMember(request, member);
         if (request.getFlatFeeClub() != null) {
             member.setFlatFeeClub(request.getFlatFeeClub());
         }
         member.setDisplayName(request.getDisplayName().strip());
         member.setLevel(level);
+        member.setHomeCity(homeCity);
         if (emailChanged) {
             // A link sent to the old address must not set the password of this account any more
             passwordLinkService.cancelOpenLinks(member);
@@ -146,7 +153,8 @@ public class MemberService {
     }
 
     // Read before the change is applied; only the fields that change are listed
-    private static AuditDetails describeChanges(Member member, MemberUpdateRequestDto request, MembershipLevel level) {
+    private static AuditDetails describeChanges(Member member, MemberUpdateRequestDto request, MembershipLevel level,
+                                                City homeCity) {
         Boolean flatFeeClub = request.getFlatFeeClub() != null ? request.getFlatFeeClub() : member.getFlatFeeClub();
         return new AuditDetails()
                 .change("nimi", member.getDisplayName(), request.getDisplayName().strip())
@@ -155,7 +163,8 @@ public class MemberService {
                 .change("aktiivne", member.getActive(), request.getActive())
                 .change("liikmemaksust vabastatud", member.getFeeExempt(), request.getFeeExempt())
                 .change("35€ klubi", member.getFlatFeeClub(), flatFeeClub)
-                .change("tase", member.getLevel().getName(), level.getName());
+                .change("tase", member.getLevel().getName(), level.getName())
+                .change("kodulinn", member.getHomeCity().getName(), homeCity.getName());
     }
 
     private static String roleText(MemberRoleEnum role) {
@@ -171,13 +180,14 @@ public class MemberService {
                 });
     }
 
-    private Member createMember(MemberCreateRequestDto request, String pin, MembershipLevel level) {
+    private Member createMember(MemberCreateRequestDto request, String pin, MembershipLevel level, City homeCity) {
         Member member = memberMapper.toMember(request);
         member.setDisplayName(request.getDisplayName().strip());
         member.setPinHmac(pinService.hash(pin));
         member.setBalanceCents(0L);
         member.setActive(true);
         member.setLevel(level);
+        member.setHomeCity(homeCity);
         OffsetDateTime now = OffsetDateTime.now(clock);
         member.setPinChangedAt(now);
         member.setCreatedAt(now);
@@ -210,6 +220,14 @@ public class MemberService {
     private MembershipLevel getValidLevelBy(Long levelId) {
         return membershipLevelRepository.findById(levelId)
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
+    }
+
+    // null keeps the home city; a deactivated city stays allowed for the members who already live there
+    private City getValidHomeCityForMemberBy(Long cityId, Member member) {
+        if (cityId == null || cityId.equals(member.getHomeCity().getId())) {
+            return member.getHomeCity();
+        }
+        return cityResolver.getValidActiveCityBy(cityId);
     }
 
     // JPA checks the version it loaded itself; this compares the version the admin's form was loaded with

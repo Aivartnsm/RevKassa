@@ -268,7 +268,8 @@ AI abiline (valikuline)
 | `POST /api/auth/password-reset` | kõik | `{email}` → saadab lähtestamise lingi; alati 204 |
 | `POST /api/auth/set-password` | kõik | `{token, password}` → määrab parooli, link kehtetuks |
 | `POST /api/auth/logout` | kõik | lõpeta sessioon |
-| `GET /api/me` | liige | profiil ja saldo |
+| `GET /api/me` | liige | profiil ja saldo; `homeCityId`, `deviceCityId` (tahvli linn, telefonis null) |
+| `GET /api/cities` | liige | aktiivsed linnad (linna vahetaja telefonis; tahvlis kehtib alati tahvli linn) |
 | `PUT /api/me/pin` | liige | `{currentPin, newPin}` — muuda oma PIN-i |
 | `PUT /api/me/password` | liige | `{currentPassword, newPassword}` — muuda oma parooli |
 | `GET /api/products` | liige | aktiivsed tooted hinna ja laoseisuga |
@@ -286,7 +287,7 @@ AI abiline (valikuline)
 | `POST /api/admin/stock/deliveries` | admin | tarne sisestamine (toode, kogus, ühiku hind) |
 | `POST /api/admin/stock/stocktake` | admin | loetud kogused → parandused |
 | `POST /api/admin/stock/write-offs` | admin | katki / aegunud |
-| `GET/PUT /api/admin/organisation` | admin | `{name, iban, version}` — saaja nimi ja IBAN maksete ja arvete jaoks |
+| `GET/PUT /api/admin/organisation?cityId=` | admin | `{name, iban, version}` — linna saaja nimi ja IBAN maksete ja arvete jaoks |
 | `GET /api/admin/payments?status=PENDING` | admin | kinnitamist ootavad maksed |
 | `POST /api/admin/payments/{id}/confirm`, `/reject` | admin | otsusta makse üle |
 | `POST /api/admin/payments` | admin | `{memberId, amountCents, reference}` → makse kohe `CONFIRMED` |
@@ -294,8 +295,8 @@ AI abiline (valikuline)
 | `GET /api/admin/members/{id}/purchases` | admin | liikme ostud, uuemad ees (tagasivõtmine: `POST /api/purchases/{id}/undo`) |
 | `POST /api/admin/members/{id}/pin` | admin | määra või lähtesta liikme PIN |
 | `POST /api/admin/members/{id}/invite` | admin | saada uus parooli määramise link (vanad tühistatakse) |
-| `GET /api/admin/devices` | admin | usaldatud seadmed |
-| `POST /api/admin/devices` | admin (parool) | `{name}` → registreeri **see** seade, paneb küpsise `REVKASSA_DEVICE` |
+| `GET /api/admin/devices?cityId=` | admin | linna usaldatud seadmed |
+| `POST /api/admin/devices?cityId=` | admin (parool) | `{name}` → registreeri **see** seade selle linna tahvliks, paneb küpsise `REVKASSA_DEVICE` |
 | `POST /api/admin/devices/{id}/revoke` | admin | tühista seade |
 | `POST /api/admin/members/{id}/adjustments` | admin | käsitsi saldo parandus märkusega |
 | `GET /api/admin/fees` | admin | praegune tasu taseme kaupa ja ajalugu |
@@ -309,6 +310,7 @@ AI abiline (valikuline)
 | `POST /api/admin/invoices/{id}/resend` | admin | ebaõnnestunud kirja uus katse |
 | `GET/POST/PUT /api/admin/levels` | admin | liikmetasemed (nimi, järjekord, aktiivne) |
 | `DELETE /api/admin/levels/{id}` | admin | kustuta kasutamata tase (kasutusel olev → ainult kasutusest maha) |
+| `GET/POST/PUT /api/admin/cities` | admin | linnad (nimi, aktiivne; ei kustutata, vähemalt üks aktiivne); liikme vormis `homeCityId` (B51) |
 | `GET/POST /api/admin/events` | admin | ürituste nimekiri / loomine |
 | `GET/PUT /api/admin/events/{id}` | admin | ürituse detail tasude, osalejate ja eelarve kokkuvõttega / muutmine (k.a `signupOpen`) |
 | `POST /api/admin/events/{id}/publish`, `/unpublish` | admin | avalda liikmetele / tagasi mustandiks (kui keegi ei osale) |

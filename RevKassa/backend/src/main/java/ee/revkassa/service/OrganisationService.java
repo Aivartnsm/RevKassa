@@ -12,6 +12,7 @@ import ee.revkassa.infrastructure.mail.Mailer;
 import ee.revkassa.infrastructure.validation.Iban;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.organisation.Organisation;
@@ -44,6 +45,7 @@ public class OrganisationService {
 
     private final OrganisationRepository organisationRepository;
     private final OrganisationMapper organisationMapper;
+    private final CityResolver cityResolver;
     private final MemberRepository memberRepository;
     private final Mailer mailer;
     private final MailTemplates mailTemplates;
@@ -51,13 +53,14 @@ public class OrganisationService {
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public OrganisationDto getOrganisation() {
-        return organisationMapper.toOrganisationDto(getValidOrganisation());
+    public OrganisationDto getOrganisation(Long cityId) {
+        return organisationMapper.toOrganisationDto(getValidOrganisation(cityResolver.getAdminCity(cityId)));
     }
 
     @Transactional
-    public OrganisationDto updateOrganisation(OrganisationUpdateRequestDto request, Long adminId) {
-        Organisation organisation = getValidOrganisation();
+    public OrganisationDto updateOrganisation(Long cityId, OrganisationUpdateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
+        Organisation organisation = getValidOrganisation(city);
         validateVersion(organisation, request.getVersion());
         Member admin = getValidMemberBy(adminId);
         String oldIban = organisation.getIban();
@@ -67,18 +70,21 @@ public class OrganisationService {
         organisationRepository.flush();
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.ORGANISATION_UPDATED)
                 .target(AuditTargetTypeEnum.ORGANISATION, organisation.getId().longValue(), organisation.getName())
+                .city(city)
                 .details(new AuditDetails()
                         .change("nimi", oldName, organisation.getName())
                         .change("IBAN", oldIban, organisation.getIban())));
-        log.info("Organisation details updated: adminId={}, ibanChanged={}", adminId, ibanChanged(oldIban, organisation));
+        log.info("Organisation details updated: cityId={}, adminId={}, ibanChanged={}", city.getId(), adminId,
+                ibanChanged(oldIban, organisation));
         if (ibanChanged(oldIban, organisation)) {
-            notifyAdminsOfIbanChange(oldIban, organisation, admin);
+            notifyAdminsOfIbanChange(oldIban, organisation, city, admin);
         }
         return organisationMapper.toOrganisationDto(organisation);
     }
 
-    private Organisation getValidOrganisation() {
-        return organisationRepository.findById(Organisation.ID)
+    // Every city has its row from the start (CityService makes it with the city)
+    private Organisation getValidOrganisation(City city) {
+        return organisationRepository.findByCity(city.getId())
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
     }
 
@@ -106,10 +112,10 @@ public class OrganisationService {
     }
 
     // The change stays saved even when an email fails: the admin who made it should not be blocked by a mail server
-    private void notifyAdminsOfIbanChange(String oldIban, Organisation organisation, Member changedBy) {
+    private void notifyAdminsOfIbanChange(String oldIban, Organisation organisation, City city, Member changedBy) {
         for (Member admin : memberRepository.findActiveAdmins()) {
             try {
-                mailer.send(createIbanChangedEmail(admin, oldIban, organisation, changedBy));
+                mailer.send(createIbanChangedEmail(admin, oldIban, organisation, city, changedBy));
             } catch (MailSendFailedException e) {
                 log.error("IBAN change email not sent: adminId={}, reason={}", admin.getId(), e.getMessage());
             }
@@ -117,12 +123,14 @@ public class OrganisationService {
         log.info("IBAN change emailed to admins: changedBy={}", changedBy.getId());
     }
 
-    private MailMessage createIbanChangedEmail(Member admin, String oldIban, Organisation organisation, Member changedBy) {
+    private MailMessage createIbanChangedEmail(Member admin, String oldIban, Organisation organisation, City city,
+                                               Member changedBy) {
         String changedAt = organisation.getUpdatedAt().atZoneSameInstant(ClockConfig.APP_ZONE).format(EMAIL_TIME);
         return mailTemplates.render(admin.getEmail(), "RevKassa: ühingu IBAN muudeti", "iban-changed", Map.of(
                 "name", admin.getDisplayName(),
                 "changedBy", changedBy.getDisplayName(),
                 "changedAt", changedAt,
+                "cityName", city.getName(),
                 "oldIban", oldIban == null ? NO_IBAN : Iban.group(oldIban),
                 "newIban", Iban.group(organisation.getIban()),
                 "payeeName", organisation.getName()));

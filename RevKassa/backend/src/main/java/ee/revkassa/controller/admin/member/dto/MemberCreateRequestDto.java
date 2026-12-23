@@ -12,7 +12,7 @@ import java.io.Serializable;
 
 /**
  * A new member is always active (the invite goes out at once). No password: the member sets it with the invite link.
- * levelId may be left out: then the member gets the first active level.
+ * levelId may be left out: then the member gets the first active level; homeCityId likewise the first active city.
  */
 @Data
 public class MemberCreateRequestDto implements Serializable {
@@ -40,4 +40,7 @@ public class MemberCreateRequestDto implements Serializable {
 
     @Positive
     private Long levelId;
+
+    @Positive
+    private Long homeCityId;
 }

@@ -2,6 +2,8 @@ package ee.revkassa.service;
 
 import ee.revkassa.infrastructure.security.PinService;
 import ee.revkassa.infrastructure.validation.PasswordRules;
+import ee.revkassa.persistence.city.City;
+import ee.revkassa.persistence.city.CityRepository;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
@@ -31,6 +33,7 @@ public class AdminBootstrapService {
 
     private final MemberRepository memberRepository;
     private final MembershipLevelRepository membershipLevelRepository;
+    private final CityRepository cityRepository;
     private final PinService pinService;
     private final PasswordEncoder passwordEncoder;
     private final Clock clock;
@@ -40,6 +43,7 @@ public class AdminBootstrapService {
 
     public AdminBootstrapService(MemberRepository memberRepository,
                                  MembershipLevelRepository membershipLevelRepository,
+                                 CityRepository cityRepository,
                                  PinService pinService,
                                  PasswordEncoder passwordEncoder,
                                  Clock clock,
@@ -48,6 +52,7 @@ public class AdminBootstrapService {
                                  @Value("${revkassa.bootstrap.admin-name:}") String adminName) {
         this.memberRepository = memberRepository;
         this.membershipLevelRepository = membershipLevelRepository;
+        this.cityRepository = cityRepository;
         this.pinService = pinService;
         this.passwordEncoder = passwordEncoder;
         this.clock = clock;
@@ -98,6 +103,7 @@ public class AdminBootstrapService {
         admin.setActive(true);
         admin.setFeeExempt(false);
         admin.setLevel(getFirstActiveLevel());
+        admin.setHomeCity(getFirstActiveCity());
         admin.setCreatedAt(OffsetDateTime.now(clock));
         return admin;
     }
@@ -106,5 +112,11 @@ public class AdminBootstrapService {
         return membershipLevelRepository.findAllActive().stream()
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("No active membership level: run docs/database/2_create.sql"));
+    }
+
+    private City getFirstActiveCity() {
+        return cityRepository.findAllActive().stream()
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("No active city: run docs/database/2_create.sql"));
     }
 }

@@ -1,103 +1,158 @@
 <template>
-  <header class="admin-header">
-    <div class="admin-brand">
-      <BrandMark />
-      <span class="admin-label">Admin</span>
-    </div>
+  <!-- Phone and tablet: a slim bar with the brand and a button that opens the menu as a drawer -->
+  <header class="admin-topbar">
+    <BrandMark />
+    <button type="button" class="menu-button" :aria-expanded="isDrawerOpen" aria-controls="admin-sidebar"
+            aria-label="Ava menüü" @click="isDrawerOpen = true">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           stroke-linecap="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16"></path>
+      </svg>
+      <span v-if="pendingCount > 0" class="tab-badge menu-badge" :aria-label="pendingCount + ' kinnitamata'">
+        {{ pendingCount }}
+      </span>
+    </button>
+  </header>
 
-    <!-- Desktop: every admin page in the top menu -->
-    <nav class="admin-tabs-desktop" aria-label="Admin">
-      <router-link v-for="tab in desktopTabs" :key="tab.routeName" :to="{ name: tab.routeName }" class="admin-tab"
-                   :class="{ 'admin-tab--active': isActive(tab) }" :aria-current="isActive(tab) ? 'page' : null">
-        {{ tab.label }}
-        <span v-if="tab.routeName === 'admin-payments' && pendingCount > 0" class="tab-badge"
-              :aria-label="pendingCount + ' kinnitamata'">{{ pendingCount }}</span>
+  <div v-if="isDrawerOpen" class="drawer-backdrop" aria-hidden="true" @click="isDrawerOpen = false"></div>
+
+  <!-- Desktop: always on the left. Phone and tablet: slides in from the left. -->
+  <aside id="admin-sidebar" class="admin-sidebar" :class="{ 'admin-sidebar--open': isDrawerOpen }">
+    <div class="sidebar-brand">
+      <BrandMark />
+      <button type="button" class="close-button" aria-label="Sulge menüü" @click="isDrawerOpen = false">✕</button>
+    </div>
+    <span class="sidebar-label">Admin</span>
+
+    <nav class="sidebar-nav" aria-label="Admin">
+      <router-link :to="{ name: dashboardLink.routeName }" class="nav-link nav-link--top"
+                   :class="{ 'nav-link--active': isActive(dashboardLink) }"
+                   :aria-current="isActive(dashboardLink) ? 'page' : null">
+        <NavIcon :paths="dashboardLink.iconPaths" />
+        <span>{{ dashboardLink.label }}</span>
       </router-link>
-      <!-- Pages used now and then, so the menu stays on one row -->
-      <div ref="more" class="more">
-        <button type="button" class="admin-tab more-toggle" :class="{ 'admin-tab--active': isMoreActive }"
-                :aria-expanded="isMoreOpen" aria-haspopup="true" @click="isMoreOpen = !isMoreOpen">Rohkem ▾</button>
-        <div v-if="isMoreOpen" class="more-menu">
-          <router-link v-for="tab in moreTabs" :key="tab.routeName" :to="{ name: tab.routeName }" class="more-item"
-                       :class="{ 'more-item--active': isActive(tab) }" :aria-current="isActive(tab) ? 'page' : null"
-                       @click="isMoreOpen = false">{{ tab.label }}</router-link>
+
+      <!-- Pages grouped by who looks after them; a group opens by itself when one of its pages is shown -->
+      <div v-for="group in groups" :key="group.key" class="nav-group">
+        <button type="button" class="group-toggle" :class="{ 'group-toggle--current': isGroupActive(group) }"
+                :aria-expanded="isGroupOpen(group)" :aria-controls="'nav-group-' + group.key"
+                @click="toggleGroup(group)">
+          <NavIcon :paths="group.iconPaths" />
+          <span class="group-label">{{ group.label }}</span>
+          <span v-if="!isGroupOpen(group) && groupBadge(group) > 0" class="tab-badge">{{ groupBadge(group) }}</span>
+          <svg class="chevron" :class="{ 'chevron--open': isGroupOpen(group) }" width="16" height="16"
+               viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+               stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6"></path>
+          </svg>
+        </button>
+        <div v-show="isGroupOpen(group)" :id="'nav-group-' + group.key" class="group-links">
+          <router-link v-for="link in group.links" :key="link.routeName" :to="{ name: link.routeName }"
+                       class="nav-link" :class="{ 'nav-link--active': isActive(link) }"
+                       :aria-current="isActive(link) ? 'page' : null">
+            <span>{{ link.label }}</span>
+            <span v-if="link.routeName === 'admin-payments' && pendingCount > 0" class="tab-badge"
+                  :aria-label="pendingCount + ' kinnitamata'">{{ pendingCount }}</span>
+          </router-link>
         </div>
       </div>
     </nav>
 
-    <div class="admin-actions">
+    <div class="sidebar-actions">
       <!-- Admins are members too: back to the member pages -->
       <router-link :to="{ name: 'buy' }" class="btn btn-secondary">Osta</router-link>
       <button type="button" class="btn btn-secondary" :disabled="isLoggingOut" @click="logOut">Logi välja</button>
     </div>
-  </header>
-
-  <!-- Phone: the main areas in a bottom tab bar, the rest opens from inside them (as in the AdminMobile mockup) -->
-  <nav class="admin-tabs-phone" aria-label="Admin">
-    <router-link v-for="tab in phoneTabs" :key="tab.routeName" :to="{ name: tab.routeName }" class="admin-phone-tab"
-                 :class="{ 'admin-phone-tab--active': isActive(tab) }" :aria-current="isActive(tab) ? 'page' : null">
-      {{ tab.label }}
-      <span v-if="tab.routeName === 'admin-payments' && pendingCount > 0" class="tab-badge"
-            :aria-label="pendingCount + ' kinnitamata'">{{ pendingCount }}</span>
-    </router-link>
-  </nav>
+  </aside>
 </template>
 
 <script>
 import AdminPaymentService from '@/api-services/AdminPaymentService'
 import BrandMark from '@/components/common/BrandMark.vue'
+import NavIcon from '@/components/common/NavIcon.vue'
 import { PAYMENTS_CHANGED_EVENT } from '@/utils/events'
 import { logout } from '@/utils/session'
 
+const OPEN_GROUPS_KEY = 'revkassa.adminOpenGroups'
+
 export default {
   name: 'AdminNavigation',
-  components: { BrandMark },
+  components: { BrandMark, NavIcon },
   data() {
     return {
       isLoggingOut: false,
-      // Pending member payments, as a badge on "Maksed"
+      isDrawerOpen: false,
+      // Pending member payments, as a badge on "Maksed" (and on "Finants" while it is closed)
       pendingCount: 0,
-      desktopTabs: [
-        { label: 'Ülevaade', routeName: 'admin-dashboard', activeOn: ['admin-dashboard'] },
-        { label: 'Tooted', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product'] },
-        { label: 'Tarne', routeName: 'admin-delivery', activeOn: ['admin-delivery'] },
-        { label: 'Inventuur', routeName: 'admin-stocktake', activeOn: ['admin-stocktake'] },
-        { label: 'Kassa', routeName: 'admin-cash', activeOn: ['admin-cash'] },
-        { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
-        { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members', 'admin-member'] },
-        { label: 'Liikmemaks', routeName: 'admin-fees', activeOn: ['admin-fees'] },
-        { label: 'Arved', routeName: 'admin-invoices', activeOn: ['admin-invoices'] },
-        { label: 'Üritused', routeName: 'admin-events', activeOn: ['admin-events', 'admin-event'] }
-      ],
-      moreTabs: [
-        { label: 'Aruanne', routeName: 'admin-reports', activeOn: ['admin-reports'] },
-        { label: 'Valve', routeName: 'admin-valve', activeOn: ['admin-valve'] },
-        { label: 'Pildikogu', routeName: 'admin-image-library', activeOn: ['admin-image-library'] },
-        { label: 'Logid', routeName: 'admin-logs', activeOn: ['admin-logs'] },
-        { label: 'Seadmed', routeName: 'admin-devices', activeOn: ['admin-devices'] }
-      ],
-      isMoreOpen: false,
-      phoneTabs: [
-        { label: 'Ülevaade', routeName: 'admin-dashboard', activeOn: ['admin-dashboard', 'admin-reports', 'admin-devices', 'admin-logs', 'admin-valve', 'admin-image-library'] },
-        // The phone bar has room for six: the cash box opens from "Maksed"
-        { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation', 'admin-cash'] },
-        { label: 'Ladu', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product', 'admin-delivery', 'admin-stocktake'] },
-        { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members', 'admin-member'] },
-        { label: 'Tasud', routeName: 'admin-fees', activeOn: ['admin-fees', 'admin-invoices'] },
-        { label: 'Üritused', routeName: 'admin-events', activeOn: ['admin-events', 'admin-event'] }
+      openGroupKeys: readOpenGroups(),
+      dashboardLink: {
+        label: 'Ülevaade',
+        routeName: 'admin-dashboard',
+        activeOn: ['admin-dashboard'],
+        iconPaths: ['M4 4h7v7H4z', 'M13 4h7v4h-7z', 'M13 10h7v10h-7z', 'M4 13h7v7H4z']
+      },
+      groups: [
+        {
+          key: 'finants',
+          label: 'Finants',
+          iconPaths: ['M3 7h18v12H3z', 'M3 11h18', 'M16 15h2'],
+          links: [
+            { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
+            { label: 'Kassa', routeName: 'admin-cash', activeOn: ['admin-cash'] },
+            { label: 'Arved', routeName: 'admin-invoices', activeOn: ['admin-invoices'] },
+            { label: 'Liikmemaks', routeName: 'admin-fees', activeOn: ['admin-fees'] },
+            { label: 'Aruanne', routeName: 'admin-reports', activeOn: ['admin-reports'] }
+          ]
+        },
+        {
+          key: 'ollekassa',
+          label: 'Õllekassa',
+          iconPaths: ['M6 8h10v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z', 'M16 10h2a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-2',
+            'M6 8a3 3 0 0 1 3-4 3 3 0 0 1 5 0 2 2 0 0 1 2 4'],
+          links: [
+            { label: 'Tooted', routeName: 'admin-products', activeOn: ['admin-products', 'admin-product'] },
+            { label: 'Tarne', routeName: 'admin-delivery', activeOn: ['admin-delivery'] },
+            { label: 'Inventuur', routeName: 'admin-stocktake', activeOn: ['admin-stocktake'] },
+            { label: 'Valve', routeName: 'admin-valve', activeOn: ['admin-valve'] },
+            { label: 'Pildikogu', routeName: 'admin-image-library', activeOn: ['admin-image-library'] }
+          ]
+        },
+        {
+          key: 'uritused',
+          label: 'Üritused',
+          iconPaths: ['M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z', 'M3 10h18M8 3v4M16 3v4'],
+          links: [
+            { label: 'Üritused', routeName: 'admin-events', activeOn: ['admin-events', 'admin-event'] }
+          ]
+        },
+        {
+          key: 'liikmed',
+          label: 'Liikmed',
+          iconPaths: ['M9 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8z', 'M2 21a7 7 0 0 1 14 0', 'M16 4a4 4 0 0 1 0 8',
+            'M18 14a7 7 0 0 1 4 7'],
+          links: [
+            { label: 'Liikmed', routeName: 'admin-members', activeOn: ['admin-members', 'admin-member'] }
+          ]
+        },
+        {
+          key: 'susteem',
+          label: 'Süsteem',
+          iconPaths: ['M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
+            'M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z'],
+          links: [
+            { label: 'Logid', routeName: 'admin-logs', activeOn: ['admin-logs'] },
+            { label: 'Seadmed', routeName: 'admin-devices', activeOn: ['admin-devices'] }
+          ]
+        }
       ]
-    }
-  },
-  computed: {
-    isMoreActive() {
-      return this.moreTabs.some(tab => this.isActive(tab))
     }
   },
   watch: {
     // Counted again on every admin page change, so the badge is never far behind
     $route() {
       this.loadPendingCount()
-      this.isMoreOpen = false
+      this.openActiveGroup()
+      this.isDrawerOpen = false
     }
   },
   methods: {
@@ -108,17 +163,35 @@ export default {
           // Only a badge: a failure here must not disturb the page
         })
     },
-    isActive(tab) {
-      return tab.activeOn.includes(this.$route.name)
+    isActive(link) {
+      return link.activeOn.includes(this.$route.name)
     },
-    closeMoreOnOutside(event) {
-      if (this.isMoreOpen && this.$refs.more && !this.$refs.more.contains(event.target)) {
-        this.isMoreOpen = false
+    isGroupActive(group) {
+      return group.links.some(link => this.isActive(link))
+    },
+    isGroupOpen(group) {
+      return this.openGroupKeys.includes(group.key)
+    },
+    toggleGroup(group) {
+      this.openGroupKeys = this.isGroupOpen(group)
+        ? this.openGroupKeys.filter(key => key !== group.key)
+        : [...this.openGroupKeys, group.key]
+      saveOpenGroups(this.openGroupKeys)
+    },
+    // The group of the page shown opens by itself, so the active page is visible in the menu
+    openActiveGroup() {
+      const activeGroup = this.groups.find(group => this.isGroupActive(group))
+      if (activeGroup && !this.isGroupOpen(activeGroup)) {
+        this.openGroupKeys = [...this.openGroupKeys, activeGroup.key]
+        saveOpenGroups(this.openGroupKeys)
       }
     },
-    closeMoreOnEscape(event) {
+    groupBadge(group) {
+      return group.links.some(link => link.routeName === 'admin-payments') ? this.pendingCount : 0
+    },
+    closeDrawerOnEscape(event) {
       if (event.key === 'Escape') {
-        this.isMoreOpen = false
+        this.isDrawerOpen = false
       }
     },
     logOut() {
@@ -128,35 +201,40 @@ export default {
   },
   beforeMount() {
     this.loadPendingCount()
+    this.openActiveGroup()
     window.addEventListener(PAYMENTS_CHANGED_EVENT, this.loadPendingCount)
-    document.addEventListener('pointerdown', this.closeMoreOnOutside)
-    document.addEventListener('keydown', this.closeMoreOnEscape)
+    document.addEventListener('keydown', this.closeDrawerOnEscape)
   },
   beforeUnmount() {
     window.removeEventListener(PAYMENTS_CHANGED_EVENT, this.loadPendingCount)
-    document.removeEventListener('pointerdown', this.closeMoreOnOutside)
-    document.removeEventListener('keydown', this.closeMoreOnEscape)
+    document.removeEventListener('keydown', this.closeDrawerOnEscape)
+  }
+}
+
+// Which groups the admin left open: only a convenience, so a blocked storage just means all closed
+function readOpenGroups() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY))
+    return Array.isArray(stored) ? stored : []
+  } catch {
+    return []
+  }
+}
+
+function saveOpenGroups(keys) {
+  try {
+    localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(keys))
+  } catch {
+    // Not remembered, nothing else changes
   }
 }
 </script>
 
 <style scoped>
-/* "Maksed" count of pending payments. On the desktop menu it sits on the tab's corner, so the menu does not get wider. */
-.admin-tab {
-  position: relative;
-}
-
-.admin-tab .tab-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  margin-left: 0;
-}
-
 .tab-badge {
   min-width: 22px;
   height: 22px;
-  margin-left: 6px;
+  margin-left: auto;
   padding: 0 6px;
   border-radius: 11px;
   display: inline-flex;
@@ -168,178 +246,221 @@ export default {
   font-weight: 700;
 }
 
-/* Desktop first: one header row with the brand, the full menu (wraps onto more rows when narrow) and "Logi välja" */
-.admin-header {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  padding: 14px 24px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border-bottom: 1px solid var(--color-line);
-  background: var(--color-surface);
-  --brand-mark-height: 36px;
-  --brand-name-size: 26px;
-}
-
-.admin-brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.admin-label {
-  color: var(--color-text-muted);
-  font-weight: 600;
-}
-
-.admin-tabs-desktop {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-}
-
-.admin-tab {
-  min-height: var(--touch-min);
-  padding: 0 7px;
-  border-radius: 10px;
-  border: 1px solid transparent;
-  display: inline-flex;
-  align-items: center;
-  color: var(--color-text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.admin-tab:hover {
-  color: var(--color-text);
-  background: var(--color-surface-raised);
-}
-
-.admin-tab--active,
-.admin-tab--active:hover {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-}
-
-.more {
-  position: relative;
-}
-
-.more-toggle {
-  background: transparent;
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.more-menu {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 4px);
-  left: 0;
-  min-width: 170px;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-line-strong);
-  background: var(--color-surface-raised);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-}
-
-.more-item {
-  min-height: var(--touch-min);
-  padding: 0 12px;
-  display: flex;
-  align-items: center;
-  border-radius: 8px;
-  color: var(--color-text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.more-item:hover {
-  color: var(--color-text);
-  background: var(--color-surface);
-}
-
-.more-item--active {
-  background: var(--color-primary);
-}
-
-.admin-actions {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 8px;
-}
-
-.admin-actions .btn {
-  color: var(--color-text);
-}
-
-.admin-tabs-phone {
+/* Desktop first: the menu is a column on the left, as tall as the screen, and scrolls on its own */
+.admin-topbar,
+.drawer-backdrop,
+.close-button {
   display: none;
 }
 
-/* Narrower desktops: the active tab already says where you are, so the menu keeps to one row */
-@media (max-width: 1399px) {
-  .admin-label {
-    display: none;
-  }
+.admin-sidebar {
+  position: sticky;
+  top: 0;
+  flex: 0 0 var(--sidebar-width);
+  width: var(--sidebar-width);
+  height: 100vh;
+  height: 100dvh;
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  border-right: 1px solid var(--color-line);
+  background: var(--color-surface);
+  --brand-mark-height: 34px;
+  --brand-name-size: 24px;
 }
 
-/* Phone: compact header, six main areas in a fixed bottom tab bar */
-@media (max-width: 767px) {
-  .admin-header {
+.sidebar-brand {
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar-label {
+  padding: 2px 8px 14px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sidebar-nav {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.nav-link,
+.group-toggle {
+  min-height: var(--touch-min);
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.nav-link:hover,
+.group-toggle:hover {
+  color: var(--color-text);
+  background: var(--color-surface-raised);
+}
+
+.nav-link--active,
+.nav-link--active:hover {
+  background: var(--color-primary);
+}
+
+.group-toggle {
+  margin-top: 6px;
+}
+
+.group-label {
+  flex: 1 1 auto;
+}
+
+/* A closed group that holds the page shown: its name in the accent colour */
+.group-toggle--current {
+  color: var(--color-accent);
+}
+
+.group-toggle--current:hover {
+  color: var(--color-accent);
+}
+
+.chevron {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  transition: transform 0.15s ease;
+}
+
+.chevron--open {
+  transform: rotate(90deg);
+}
+
+.group-links {
+  margin-left: 19px;
+  padding-left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-left: 1px solid var(--color-line);
+}
+
+.group-links .nav-link {
+  min-height: 40px;
+  font-weight: 500;
+}
+
+.group-links .nav-link--active {
+  font-weight: 600;
+}
+
+:deep(.nav-icon) {
+  flex: 0 0 auto;
+  color: var(--color-accent);
+}
+
+.nav-link--active :deep(.nav-icon) {
+  color: var(--color-text);
+}
+
+.sidebar-actions {
+  padding-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sidebar-actions .btn {
+  width: 100%;
+  color: var(--color-text);
+}
+
+/* Phone and tablet: a slim bar on top, the same menu as a drawer from the left */
+@media (max-width: 1023px) {
+  .admin-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
     min-height: 60px;
-    padding: 8px 12px 8px 16px;
+    padding: 8px 8px 8px 16px;
+    display: flex;
+    align-items: center;
     justify-content: space-between;
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-surface);
     --brand-mark-height: 30px;
     --brand-name-size: 22px;
   }
 
-  .admin-tabs-desktop {
-    display: none;
-  }
-
-  .admin-actions .btn {
-    padding: 0 12px;
-  }
-
-  .admin-tabs-phone {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 10;
-    height: var(--tabbar-height);
-    padding-bottom: env(safe-area-inset-bottom);
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    border-top: 1px solid var(--color-line);
-    background: var(--color-surface);
-  }
-
-  .admin-phone-tab {
-    display: flex;
+  .menu-button,
+  .close-button {
+    position: relative;
+    min-width: var(--touch-min);
+    min-height: var(--touch-min);
+    border: 0;
+    border-radius: 10px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    color: var(--color-text-muted);
-    font-size: 12px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-
-  .admin-phone-tab:hover {
+    background: transparent;
     color: var(--color-text);
+    font-size: 20px;
+    cursor: pointer;
   }
 
-  .admin-phone-tab--active,
-  .admin-phone-tab--active:hover {
-    color: var(--color-accent);
+  .menu-button:hover,
+  .close-button:hover {
+    background: var(--color-surface-raised);
+  }
+
+  .menu-badge {
+    position: absolute;
+    top: 2px;
+    right: 0;
+  }
+
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    display: block;
+    background: rgba(0, 0, 0, 0.6);
+  }
+
+  .admin-sidebar {
+    position: fixed;
+    left: 0;
+    z-index: 31;
+    width: min(300px, 85vw);
+    padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.5);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform 0.2s ease, visibility 0.2s;
+  }
+
+  .admin-sidebar--open {
+    transform: translateX(0);
+    visibility: visible;
+  }
+
+  .close-button {
+    display: inline-flex;
   }
 }
 </style>

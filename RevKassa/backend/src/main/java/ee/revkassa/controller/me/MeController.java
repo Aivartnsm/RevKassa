@@ -1,5 +1,7 @@
 package ee.revkassa.controller.me;
 
+import org.springframework.web.bind.annotation.CookieValue;
+import ee.revkassa.infrastructure.security.DeviceService;
 import ee.revkassa.controller.common.dto.MemberSessionDto;
 import ee.revkassa.controller.me.dto.ChangePasswordRequestDto;
 import ee.revkassa.controller.me.dto.ChangePinRequestDto;
@@ -42,8 +44,9 @@ public class MeController {
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public MemberSessionDto getMe(@Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return meService.getMe(principal);
+    public MemberSessionDto getMe(@Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
+                                  @Parameter(hidden = true) @CookieValue(name = DeviceService.DEVICE_COOKIE_NAME, required = false) String deviceToken) {
+        return meService.getMe(principal, deviceToken);
     }
 
     @PutMapping("/password")

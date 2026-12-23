@@ -11,7 +11,6 @@ import ee.revkassa.persistence.clubfee.ClubFeeRepository;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
-import ee.revkassa.persistence.organisation.Organisation;
 import ee.revkassa.persistence.organisation.OrganisationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +36,7 @@ public class ClubFeeService {
     private final ClubFeeRepository clubFeeRepository;
     private final MemberRepository memberRepository;
     private final OrganisationRepository organisationRepository;
+    private final CityResolver cityResolver;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
@@ -70,7 +70,8 @@ public class ClubFeeService {
         if (month.isBefore(YearMonth.now(clock))) {
             throw new ForbiddenException(Error.FEE_MONTH_PASSED);
         }
-        organisationRepository.findForUpdate(Organisation.ID);
+        // Until B52c/B52d give this its own city, the first city's row is the one lock
+        organisationRepository.findForUpdateByCity(cityResolver.getAdminCity(null).getId());
         LocalDate validFrom = month.atDay(1);
         if (clubFeeRepository.isMonthCharged(validFrom)) {
             throw new ForbiddenException(Error.FEE_MONTH_ALREADY_CHARGED);
@@ -99,7 +100,8 @@ public class ClubFeeService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public long feeFor(YearMonth month) {
-        organisationRepository.findForUpdate(Organisation.ID);
+        // Until B52c/B52d give this its own city, the first city's row is the one lock
+        organisationRepository.findForUpdateByCity(cityResolver.getAdminCity(null).getId());
         return clubFeeRepository.findAmountFor(month.atDay(1)).orElse(0L);
     }
 

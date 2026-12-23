@@ -1,5 +1,6 @@
 package ee.revkassa.testdata;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
@@ -31,13 +32,20 @@ public class TestData {
         member.setActive(true);
         member.setFeeExempt(false);
         member.setLevel(firstLevel());
+        member.setHomeCity(firstCity());
         member.setCreatedAt(OffsetDateTime.now());
         return persist(member);
     }
 
+    // In the first city, like the members made here
     public TrustedDevice trustedDevice(String name, String tokenHash, Member createdBy) {
+        return trustedDevice(name, tokenHash, createdBy, firstCity());
+    }
+
+    public TrustedDevice trustedDevice(String name, String tokenHash, Member createdBy, City city) {
         TrustedDevice device = new TrustedDevice();
         device.setName(name);
+        device.setCity(city);
         device.setTokenHash(tokenHash);
         device.setCreatedBy(createdBy);
         device.setCreatedAt(OffsetDateTime.now());
@@ -69,6 +77,21 @@ public class TestData {
         entityManager.persist(entity);
         entityManager.flush();
         return entity;
+    }
+
+    public City city(String name, boolean active) {
+        City city = new City();
+        city.setName(name);
+        city.setActive(active);
+        city.setCreatedAt(OffsetDateTime.now());
+        return persist(city);
+    }
+
+    private City firstCity() {
+        return entityManager
+                .createQuery("select c from City c order by c.id", City.class)
+                .setMaxResults(1)
+                .getSingleResult();
     }
 
     private MembershipLevel firstLevel() {

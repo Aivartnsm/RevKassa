@@ -81,7 +81,10 @@ public enum AuditActionEnum {
     VALVE_LEVELS_SAVED(AuditCategoryEnum.VALVE),
 
     PURCHASE_MADE(AuditCategoryEnum.PURCHASE),
-    PURCHASE_UNDONE(AuditCategoryEnum.PURCHASE);
+    PURCHASE_UNDONE(AuditCategoryEnum.PURCHASE),
+
+    CITY_CREATED(AuditCategoryEnum.CITY),
+    CITY_UPDATED(AuditCategoryEnum.CITY);
 
     private final AuditCategoryEnum category;
 }

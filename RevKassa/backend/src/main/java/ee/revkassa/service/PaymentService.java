@@ -61,8 +61,8 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public PaymentDetailsDto getPaymentDetails(Long memberId) {
-        Organisation organisation = getConfiguredOrganisation();
         Member member = getValidMemberBy(memberId);
+        Organisation organisation = getConfiguredOrganisation(member);
         return new PaymentDetailsDto(organisation.getName(), organisation.getIban(),
                 DESCRIPTION_PREFIX + member.getDisplayName());
     }
@@ -146,9 +146,9 @@ public class PaymentService {
                         .add("põhjus", payment.getDecisionNote())));
     }
 
-    // Until an admin has entered both, there is nowhere to pay to
-    private Organisation getConfiguredOrganisation() {
-        return organisationRepository.findById(Organisation.ID)
+    // Until an admin has entered both, there is nowhere to pay to. The home city's details until balances are per city (B53)
+    private Organisation getConfiguredOrganisation(Member member) {
+        return organisationRepository.findByCity(member.getHomeCity().getId())
                 .filter(organisation -> organisation.getName() != null && organisation.getIban() != null)
                 .orElseThrow(() -> new DataNotFoundException(Error.PAYMENT_DETAILS_NOT_SET));
     }

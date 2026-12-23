@@ -1,7 +1,6 @@
 package ee.revkassa.infrastructure.mail;
 
 import ee.revkassa.infrastructure.config.RevkassaProperties;
-import ee.revkassa.persistence.organisation.Organisation;
 import ee.revkassa.persistence.organisation.OrganisationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
@@ -74,7 +73,7 @@ public class MailTemplates {
 
     private Map<String, Object> withCommonVariables(Map<String, Object> variables) {
         Map<String, Object> all = new HashMap<>(variables);
-        all.put("organisationName", organisationRepository.findById(Organisation.ID).map(Organisation::getName).orElse(null));
+        all.put("organisationName", organisationRepository.findNames().stream().findFirst().orElse(null));
         all.put("appUrl", properties.appUrl().replaceAll("/+$", ""));
         return all;
     }

@@ -17,4 +17,6 @@ public class DeviceDto implements Serializable {
     private OffsetDateTime lastUsedAt;
     private OffsetDateTime revokedAt;
     private String revokedByName;
+    private Long cityId;
+    private String cityName;
 }

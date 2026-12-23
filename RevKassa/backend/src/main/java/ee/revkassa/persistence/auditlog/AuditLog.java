@@ -1,6 +1,7 @@
 package ee.revkassa.persistence.auditlog;
 
 import ee.revkassa.infrastructure.security.LoginMethodEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -70,4 +71,8 @@ public class AuditLog {
 
     @Column(name = "details", length = Integer.MAX_VALUE)
     private String details;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "city_id")
+    private City city;
 }

@@ -72,6 +72,7 @@ public class InvoiceService {
     private final InvoiceMapper invoiceMapper;
     private final MemberRepository memberRepository;
     private final OrganisationRepository organisationRepository;
+    private final CityResolver cityResolver;
     private final AccountEntryService accountEntryService;
     private final Mailer mailer;
     private final MailTemplates mailTemplates;
@@ -320,11 +321,12 @@ public class InvoiceService {
     // ---- shared ----
 
     private Organisation getConfiguredOrganisation() {
-        return validateConfigured(organisationRepository.findById(Organisation.ID));
+        // Until B52d gives invoices their city, the first city's details and numbering
+        return validateConfigured(organisationRepository.findByCity(cityResolver.getAdminCity(null).getId()));
     }
 
     private Organisation getConfiguredOrganisationForUpdate() {
-        return validateConfigured(organisationRepository.findForUpdate(Organisation.ID));
+        return validateConfigured(organisationRepository.findForUpdateByCity(cityResolver.getAdminCity(null).getId()));
     }
 
     private static Organisation validateConfigured(Optional<Organisation> organisation) {

@@ -13,13 +13,15 @@ public interface TrustedDeviceRepository extends JpaRepository<TrustedDevice, Lo
     @Query("select d from TrustedDevice d where d.tokenHash = :tokenHash and d.revokedAt is null")
     Optional<TrustedDevice> findActiveByTokenHash(String tokenHash);
 
-    // Active devices first, newest first; admins are fetched in the same query (no N+1)
+    // The city's devices, active first, newest first; admins and the city are fetched in the same query (no N+1)
     @Query("""
             select d from TrustedDevice d
             join fetch d.createdBy
             left join fetch d.revokedBy
+            join fetch d.city
+            where d.city.id = :cityId
             order by d.revokedAt desc nulls first, d.createdAt desc, d.id desc""")
-    List<TrustedDevice> findAllForAdmin();
+    List<TrustedDevice> findAllForAdmin(Long cityId);
 
     // Row lock: two admins revoking at once cannot both succeed
     @Lock(LockModeType.PESSIMISTIC_WRITE)

@@ -22,6 +22,8 @@ public class AdminMemberDto implements Serializable {
     private Boolean flatFeeClub;
     private Long levelId;
     private String levelName;
+    private Long homeCityId;
+    private String homeCityName;
     private Long balanceCents;
     private Boolean passwordSet;
     private OffsetDateTime createdAt;

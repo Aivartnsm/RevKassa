@@ -15,7 +15,8 @@ export const CATEGORY_LABELS = {
   LEVEL: 'Tasemed',
   DEVICE: 'Seadmed',
   VALVE: 'Valve',
-  PURCHASE: 'Ostud'
+  PURCHASE: 'Ostud',
+  CITY: 'Linnad'
 }
 
 const ACTION_LABELS = {
@@ -76,7 +77,9 @@ const ACTION_LABELS = {
   VALVE_REPORTED: 'Salvestas valve kande',
   VALVE_LEVELS_SAVED: 'Muutis valve tasemeid',
   PURCHASE_MADE: 'Ostis',
-  PURCHASE_UNDONE: 'Võttis ostu tagasi'
+  PURCHASE_UNDONE: 'Võttis ostu tagasi',
+  CITY_CREATED: 'Lisas linna',
+  CITY_UPDATED: 'Muutis linna'
 }
 
 const LOGIN_METHOD_LABELS = { PIN: 'PIN', PASSWORD: 'parool' }

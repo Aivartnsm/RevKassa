@@ -42,6 +42,10 @@ public class MemberUpdateRequestDto implements Serializable {
     @Positive
     private Long levelId;
 
+    // null = unchanged. An inactive city only if it already is the member's home city
+    @Positive
+    private Long homeCityId;
+
     // The version the admin loaded; an older one means someone else saved in between (409)
     @NotNull
     private Long version;

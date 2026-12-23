@@ -1,6 +1,7 @@
 package ee.revkassa.controller.admin.invoice;
 
 import com.jayway.jsonpath.JsonPath;
+import ee.revkassa.testdata.Organisations;
 import ee.revkassa.infrastructure.mail.MailMessage;
 import ee.revkassa.infrastructure.mail.MailTemplates;
 import ee.revkassa.persistence.invoice.Invoice;
@@ -95,7 +96,7 @@ class AdminInvoiceFlowTest {
     void createAdminAndPaymentDetails() throws Exception {
         // The clock bean is shared by all tests of this class
         moveClockTo(START);
-        Organisation organisation = entityManager.find(Organisation.class, Organisation.ID);
+        Organisation organisation = Organisations.ofFirstCity(entityManager);
         organisation.setName(PAYEE);
         organisation.setIban(IBAN);
         admin = testSessions.createMember(MemberRoleEnum.ADMIN);
@@ -222,7 +223,7 @@ class AdminInvoiceFlowTest {
     @Test
     void send_withoutPaymentDetails_returns404AndSendsNothing() throws Exception {
         Member debtor = debtor("Ootaja", 300);
-        entityManager.find(Organisation.class, Organisation.ID).setIban(null);
+        Organisations.ofFirstCity(entityManager).setIban(null);
         forget();
 
         send(debtor.getId())

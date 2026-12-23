@@ -8,7 +8,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -25,9 +24,7 @@ class MailTemplatesTest {
 
     @BeforeEach
     void organisationIsSetUp() {
-        Organisation organisation = new Organisation();
-        organisation.setName("MTÜ Revelia");
-        when(organisationRepository.findById(Organisation.ID)).thenReturn(Optional.of(organisation));
+        when(organisationRepository.findNames()).thenReturn(List.of("MTÜ Revelia"));
     }
 
     @Test
@@ -85,7 +82,7 @@ class MailTemplatesTest {
 
     @Test
     void organisationNameNotSet_footerLeavesItOut() {
-        when(organisationRepository.findById(Organisation.ID)).thenReturn(Optional.of(new Organisation()));
+        when(organisationRepository.findNames()).thenReturn(List.of());
 
         MailMessage email = render("password-reset", Map.of("name", "Mari Tamm", "link", LINK));
 
@@ -96,7 +93,7 @@ class MailTemplatesTest {
     void appUrl_isGivenWithoutTrailingSlash() {
         MailMessage email = render("iban-changed", Map.of("name", "Jaan Saar", "changedBy", "Mari Tamm",
                 "changedAt", "01.08.2026 10:00", "oldIban", "(puudus)", "newIban", "EE38 2200 2210 2014 5685",
-                "payeeName", "MTÜ Revelia"));
+                "payeeName", "MTÜ Revelia", "cityName", "Tallinn"));
 
         assertThat(email.htmlBody()).contains("href=\"https://kassa.example.org\"").contains(">Logi RevKassasse</a>");
         assertThat(email.body()).contains("Vana IBAN: (puudus)\nUus IBAN:  EE38 2200 2210 2014 5685\n");

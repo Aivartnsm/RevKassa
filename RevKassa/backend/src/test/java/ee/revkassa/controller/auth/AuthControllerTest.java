@@ -103,7 +103,7 @@ class AuthControllerTest {
 
     @Test
     void loginWithPassword_validInput_returnsMemberSession() throws Exception {
-        when(authService.loginWithPassword(any(LoginRequestDto.class), any(), any()))
+        when(authService.loginWithPassword(any(LoginRequestDto.class), any(), any(), any()))
                 .thenReturn(memberSession(LoginMethodEnum.PASSWORD));
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
@@ -126,7 +126,7 @@ class AuthControllerTest {
 
     @Test
     void loginWithPassword_wrongCredentials_returns403WithoutDetails() throws Exception {
-        when(authService.loginWithPassword(any(LoginRequestDto.class), any(), any()))
+        when(authService.loginWithPassword(any(LoginRequestDto.class), any(), any(), any()))
                 .thenThrow(new ForbiddenException(Error.WRONG_EMAIL_OR_PASSWORD));
 
         mockMvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)

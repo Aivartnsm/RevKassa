@@ -14,6 +14,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DatabaseSchemaTests {
 
 	private static final List<String> TABLES = List.of(
+			"city",
 			"member", "product", "product_image", "cash_movement", "event_mandatory_level", "club_fee", "purchase", "purchase_line", "payment", "member_favourite",
 			"account_entry", "stock_movement", "membership_fee", "membership_charge", "invoice",
 			"membership_level", "event", "event_level_fee", "event_participant", "event_budget_line",
@@ -32,9 +33,12 @@ class DatabaseSchemaTests {
 	}
 
 	@Test
-	void organisationHasExactlyOneRow() {
-		assertThat(jdbcTemplate.queryForObject("select count(*) from organisation where id = 1", Integer.class)).isEqualTo(1);
-		assertThat(jdbcTemplate.queryForObject("select count(*) from organisation", Integer.class)).isEqualTo(1);
+	void everyCityHasExactlyOneOrganisationRow() {
+		assertThat(jdbcTemplate.queryForObject(
+				"select count(*) from city c where (select count(*) from organisation o where o.city_id = c.id) <> 1",
+				Integer.class)).isZero();
+		assertThat(jdbcTemplate.queryForObject("select count(*) from organisation", Integer.class))
+				.isEqualTo(jdbcTemplate.queryForObject("select count(*) from city", Integer.class));
 	}
 
 	@Test

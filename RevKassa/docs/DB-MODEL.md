@@ -40,6 +40,7 @@ erDiagram
     membership_charge ||--|{ account_entry : "FEE rows"
     member ||--o{ invoice : "emailed"
     membership_level ||--o{ member : "level of"
+    city ||--o{ member : "home city of"
     event ||--|{ event_level_fee : "fee per level"
     membership_level ||--o{ event_level_fee : priced
     event ||--o{ event_participant : has
@@ -67,6 +68,7 @@ erDiagram
 | fee_exempt | boolean not null default false | igakuist tasu ei võeta |
 | flat_fee_club | boolean not null default false | "35€ klubi": kuutasu on taseme tasu asemel `club_fee`, ürituste osalustasu alati 0 € |
 | level_id | bigint not null FK membership_level | liikmetase; määrab kuu- ja ürituse tasud |
+| home_city_id | bigint not null FK city | kodulinn (B51) |
 | pin_changed_at | timestamptz | |
 | created_at | timestamptz not null | |
 | version | bigint not null default 0 | optimistlik lukk |
@@ -82,6 +84,7 @@ erDiagram
 | last_used_at | timestamptz | viimane PIN-iga sisselogimine selles seadmes |
 | revoked_by | bigint FK member | admin |
 | revoked_at | timestamptz | seatud = seade pole enam usaldatud |
+| city_id | bigint not null FK city | tahvli linn: ostud ja valve selles tahvlis on alati selles linnas (B52a) |
 
 Ainult usaldatud seadmes (kehtiv, tühistamata küpsis) saab PIN-iga sisse logida. Ridu ei kustutata.
 
@@ -154,14 +157,16 @@ Pilt on andmebaasis, et öine varukoopia sisaldaks ka pilte. Pildi eemaldamisel 
 ### organisation
 | veerg | tüüp | märkused |
 |---|---|---|
-| id | integer PK | alati `1` (`CHECK`): üks rida |
+| id | integer PK | identity |
+| city_id | bigint not null FK city | unikaalne: üks rida linna kohta (B52a); rida luuakse koos linnaga |
 | name | text | saaja nimi pangaülekandel ja arvel; null = seadistamata |
 | iban | text | normaliseeritud (tühikuteta, suurtähed), mod 97 kontrolliga; null = seadistamata |
 | updated_by | bigint FK member | admin, kes viimati muutis |
 | updated_at | timestamptz | |
 | version | bigint not null | optimistlik lukk |
 
-`2_create.sql` lisab rea `id = 1` tühjade väärtustega; admin täidab selle rakenduses.
+`2_create.sql` lisab esimesele linnale rea tühjade väärtustega; admin täidab selle rakenduses. Kassa ja arvete
+numeratsioon lukustavad linna rea (`SELECT … FOR UPDATE`).
 
 ### payment
 | veerg | tüüp | märkused |
@@ -292,6 +297,16 @@ Kui tasu on 0, rida ei kirjutata.
 
 Arve on maksenõude kirje; see ei muuda kunagi saldot.
 
+### city
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| name | text not null | unikaalne `lower(name)` järgi, nt "Tallinn" |
+| active | boolean not null default true | mitteaktiivset linna uutele valikutele ei pakuta; vähemalt üks jääb aktiivseks |
+| created_at | timestamptz not null | |
+
+`2_create.sql` loob esimese linna "Tallinn" (ümbernimetatav). Linna ei kustutata kunagi, ainult võetakse kasutusest maha.
+
 ### membership_level
 | veerg | tüüp | märkused |
 |---|---|---|
@@ -387,12 +402,13 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 | actor_id | bigint FK member | kes tegi; null = süsteem (nt kuutasude töö) või tundmatu (ebaõnnestunud sisselogimine) |
 | actor_name | text | tegija nimi tol hetkel; täidetud, kui `actor_id` on |
 | login_method | text | `PIN` \| `PASSWORD`; null süsteemil ja väljaspool päringut |
-| category | text not null | `AUTH` \| `ORGANISATION` \| `MEMBER` \| `BALANCE` \| `PAYMENT` \| `FEE` \| `INVOICE` \| `PRODUCT` \| `STOCK` \| `CASH` \| `EVENT` \| `LEVEL` \| `DEVICE` \| `VALVE` \| `PURCHASE` (CHECK) |
+| category | text not null | `AUTH` \| `ORGANISATION` \| `MEMBER` \| `BALANCE` \| `PAYMENT` \| `FEE` \| `INVOICE` \| `PRODUCT` \| `STOCK` \| `CASH` \| `EVENT` \| `LEVEL` \| `DEVICE` \| `VALVE` \| `PURCHASE` \| `CITY` (CHECK) |
 | action | text not null | `AuditActionEnum` (nt `PRODUCT_UPDATED`); CHECK-i pole, uus tegevus ei vaja skeemimuudatust |
 | target_type | text | millega: `MEMBER`, `PRODUCT`, `EVENT`, `PAYMENT`, `INVOICE`, `DEVICE`, `PURCHASE`, `MEMBERSHIP_LEVEL`, `ORGANISATION`, `VALVE_REPORT` |
 | target_id | bigint | sihtmärgi id (FK-ta: nt kustutatud tase) |
 | target_name | text | sihtmärgi nimi tol hetkel (makse, ost, arve: liikme nimi) |
 | details | text | eesti keeles, ainult muutunud väljad, nt `hind 2,50 € → 2,80 €`; kunagi PIN-i, parooli ega tokenit |
+| city_id | bigint FK city | linn, kus tegevus tehti (linnaga seotud tegevustel), filtreerimiseks |
 
 Ainult lisatav. Rida kirjutatakse samas transaktsioonis kui muudatus (ebaõnnestunud muudatus rida ei jäta);
 ebaõnnestunud sisselogimine eraldi transaktsioonis (tegijat pole). Sisestatud tundmatut e-posti ei salvestata.

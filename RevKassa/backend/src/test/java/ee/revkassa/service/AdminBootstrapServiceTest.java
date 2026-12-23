@@ -1,6 +1,7 @@
 package ee.revkassa.service;
 
 import ee.revkassa.infrastructure.security.PinService;
+import ee.revkassa.persistence.city.CityRepository;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
@@ -43,6 +44,8 @@ class AdminBootstrapServiceTest {
     @Autowired
     private MembershipLevelRepository membershipLevelRepository;
     @Autowired
+    private CityRepository cityRepository;
+    @Autowired
     private PinService pinService;
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -77,6 +80,7 @@ class AdminBootstrapServiceTest {
         assertThat(admin.getDisplayName()).isEqualTo("Esimene Admin");
         assertThat(admin.getBalanceCents()).isZero();
         assertThat(admin.getLevel().getId()).isEqualTo(membershipLevelRepository.findAllActive().getFirst().getId());
+        assertThat(admin.getHomeCity().getId()).isEqualTo(cityRepository.findAllActive().getFirst().getId());
         assertThat(admin.getPasswordHash()).isNotEqualTo(PASSWORD);
         assertThat(passwordEncoder.matches(PASSWORD, admin.getPasswordHash())).isTrue();
         String loggedPin = loggedPin(output);
@@ -169,7 +173,7 @@ class AdminBootstrapServiceTest {
     }
 
     private AdminBootstrapService service(String email, String password, String name) {
-        return new AdminBootstrapService(memberRepository, membershipLevelRepository, pinService, passwordEncoder,
+        return new AdminBootstrapService(memberRepository, membershipLevelRepository, cityRepository, pinService, passwordEncoder,
                 clock, email, password, name);
     }
 

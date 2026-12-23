@@ -1,5 +1,7 @@
 package ee.revkassa.controller.admin.device;
 
+import org.springframework.web.bind.annotation.RequestParam;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.controller.admin.device.dto.DeviceCreateRequestDto;
 import ee.revkassa.controller.admin.device.dto.DeviceDto;
 import ee.revkassa.infrastructure.error.ApiError;
@@ -47,8 +49,8 @@ public class AdminDeviceController {
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<DeviceDto> findAllDevices() {
-        return trustedDeviceService.findAllDevices();
+    public List<DeviceDto> findAllDevices(@Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
+        return trustedDeviceService.findAllDevices(cityId);
     }
 
     @PostMapping
@@ -69,11 +71,13 @@ public class AdminDeviceController {
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
     public DeviceDto registerThisDevice(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
             @RequestBody @Valid DeviceCreateRequestDto deviceCreateRequest,
             @Parameter(hidden = true) @CookieValue(name = DeviceService.DEVICE_COOKIE_NAME, required = false) String deviceToken,
             @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal,
             HttpServletResponse response) {
-        return trustedDeviceService.registerThisDevice(deviceCreateRequest.getName(), deviceToken, principal.memberId(), response);
+        return trustedDeviceService.registerThisDevice(cityId, deviceCreateRequest.getName(), deviceToken,
+                principal.memberId(), response);
     }
 
     @PostMapping("/{deviceId}/revoke")

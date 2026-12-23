@@ -28,7 +28,7 @@ export default {
     }
   },
   computed: {
-    // The route's meta chooses the navigation; the class keeps the page clear of the fixed bottom tab bar
+    // The route's meta chooses the navigation; the class lays the page out around it
     layoutClass() {
       if (this.$route.meta.member) {
         return 'app--member'
@@ -90,9 +90,11 @@ export default {
   }
 }
 
-@media (max-width: 767px) {
+/* Admin desktop: the menu column on the left, the page beside it */
+@media (min-width: 1024px) {
   .app--admin {
-    padding-bottom: calc(var(--tabbar-height) + env(safe-area-inset-bottom));
+    display: flex;
+    align-items: flex-start;
   }
 }
 </style>

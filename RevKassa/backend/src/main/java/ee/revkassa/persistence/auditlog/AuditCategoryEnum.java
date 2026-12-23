@@ -16,5 +16,6 @@ public enum AuditCategoryEnum {
     LEVEL,
     DEVICE,
     VALVE,
-    PURCHASE
+    PURCHASE,
+    CITY
 }
