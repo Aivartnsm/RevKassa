@@ -127,7 +127,7 @@ Ladu
 - Inventuur: admin sisestab loetud koguse; rakendus kirjutab vahe kohta `STOCKTAKE` liikumise.
 
 Liikmemaks
-- Tasu sõltub liikme **tasemest**: üks summa taseme kohta, salvestatud koos kuuga, millest see
+- Tasu sõltub liikme **tasemest** ja kodulinnast: igal linnal üks summa taseme kohta, salvestatud koos kuuga, millest see
   kehtib (`membership_fee`: tase + kuu + summa). Admin muudab tasusid, salvestades ühe või mitme
   taseme uued summad alates mingist kuust (jooksev kuu ainult siis, kui sellelt tasemelt pole selle kuu eest veel
   tasu võetud); vanad kuud jäävad vanade summadega, nii et maksmata tasud jäävad vana summaga ja uus summa
@@ -152,7 +152,7 @@ Arve e-kirjad
   kuupäevaga. Admin märgib liikmed (vaikimisi kõik, kellel on e-post ja kellele pole viimase
   7 päeva jooksul arvet saadetud), vaatab ühe kirja eelvaadet ja saadab.
 - Arve on maksenõue, mitte käibemaksuarve, ja **saldot ei muuda**. Sellel on number
-  (`2026-0001`, aasta kaupa), saatmise hetke võlasumma, saldo read eelmisest arvest alates
+  (`2026-0001`, linna ja aasta kaupa), saatmise hetke võlasumma, saldo read eelmisest arvest alates
   (kuni viimased 60 päeva) algsaldo ja lõppsaldoga (= võlg), maksetähtaeg (14 päeva) ja makseinfo: organisatsiooni nimi, IBAN ja
   selgitus "Arve 2026-0001" (mitte viitenumber).
 - Kirjad on **eesti keeles**, eesti vormingutega (`27,40 €`, `30.10.2026`, "Liikmemaks ·
@@ -281,7 +281,7 @@ AI abiline (valikuline)
 | `GET /api/payments/details` | liige | `{recipient, iban, description}` pangaülekande jaoks (kodulinna andmed, kuni B53) |
 | `POST /api/payments` | liige | `{amountCents, reference?}` — teata maksest (kodulinnale, kuni B53) |
 | `GET /api/me/payments?status=PENDING` | liige | oma maksed staatuse järgi (`PENDING` / `CONFIRMED` / `REJECTED`) |
-| `GET /api/events` | liige | avaldatud üritused alates tänasest, varasemad avaldatud, kus liige osaleb, ja tema 10 viimast suletud üritust; oma tasu, `nextFee`, registreerimise olek, `signedUp`, `charged` |
+| `GET /api/events` | liige | kõigi linnade avaldatud üritused alates tänasest koos linnaga (`cityId`, `cityName`), varasemad avaldatud, kus liige osaleb, ja tema 10 viimast suletud üritust; oma tasu, `nextFee`, registreerimise olek, `signedUp`, `charged` |
 | `POST /api/events/{id}/signup` | liige (ainult parooliga sessioon) | registreeru; tasu tema taseme ja tänase hinnaperioodi järgi, saldole läheb see tasude võtmisel (tühistamise endpointi pole) |
 | `GET/POST /api/admin/products?cityId=`, `PUT /{id}` | admin | linna toodete ja hindade haldus |
 | `POST /api/admin/stock/deliveries?cityId=` | admin | tarne sisestamine (toode, kogus, ühiku hind) |
@@ -299,19 +299,19 @@ AI abiline (valikuline)
 | `POST /api/admin/devices?cityId=` | admin (parool) | `{name}` → registreeri **see** seade selle linna tahvliks, paneb küpsise `REVKASSA_DEVICE` |
 | `POST /api/admin/devices/{id}/revoke` | admin | tühista seade |
 | `POST /api/admin/members/{id}/adjustments` | admin | käsitsi saldo parandus märkusega |
-| `GET /api/admin/fees` | admin | praegune tasu taseme kaupa ja ajalugu |
-| `POST /api/admin/fees` | admin | `{validFrom: "2026-11", fees:[{levelId, amountCents}]}` — uued tasud alates kuust |
-| `GET /api/admin/fees/charges?month=2026-10` | admin | kellelt kuu tasu võeti, tühistatud |
+| `GET /api/admin/fees?cityId=` | admin | linna praegune tasu taseme kaupa ja ajalugu |
+| `POST /api/admin/fees?cityId=` | admin | `{validFrom: "2026-11", fees:[{levelId, amountCents}]}` — uued tasud alates kuust |
+| `GET /api/admin/fees/charges?cityId=&month=2026-10` | admin | kellelt selles linnas kuu tasu võeti, tühistatud |
 | `POST /api/admin/fees/charges/{id}/waive` | admin | `{note}` → kompenseeriv rida |
-| `GET /api/admin/invoices/candidates` | admin | negatiivse saldoga liikmed, e-post, viimane arve |
-| `GET /api/admin/invoices/preview?memberId=` | admin | kirja pealkiri ja sisu nagu see saadetaks |
-| `POST /api/admin/invoices` | admin | `{memberIds:[...]}` → saadab, tulemus liikme kaupa |
-| `GET /api/admin/invoices?memberId=&page=` | admin | arved (kõik või ühe liikme), uuemad ees, 20 lehel |
+| `GET /api/admin/invoices/candidates?cityId=` | admin | linna negatiivse saldoga liikmed, e-post, viimane arve |
+| `GET /api/admin/invoices/preview?cityId=&memberId=` | admin | kirja pealkiri ja sisu nagu see saadetaks |
+| `POST /api/admin/invoices?cityId=` | admin | `{memberIds:[...]}` → saadab, tulemus liikme kaupa |
+| `GET /api/admin/invoices?cityId=&memberId=&page=` | admin | linna arved (kõik või ühe liikme), uuemad ees, 20 lehel |
 | `POST /api/admin/invoices/{id}/resend` | admin | ebaõnnestunud kirja uus katse |
 | `GET/POST/PUT /api/admin/levels` | admin | liikmetasemed (nimi, järjekord, aktiivne) |
 | `DELETE /api/admin/levels/{id}` | admin | kustuta kasutamata tase (kasutusel olev → ainult kasutusest maha) |
 | `GET/POST/PUT /api/admin/cities` | admin | linnad (nimi, aktiivne; ei kustutata, vähemalt üks aktiivne); liikme vormis `homeCityId` (B51) |
-| `GET/POST /api/admin/events` | admin | ürituste nimekiri / loomine |
+| `GET/POST /api/admin/events?cityId=` | admin | linna ürituste nimekiri / loomine selles linnas (üritus jääb sinna) |
 | `GET/PUT /api/admin/events/{id}` | admin | ürituse detail tasude, osalejate ja eelarve kokkuvõttega / muutmine (k.a `signupOpen`) |
 | `POST /api/admin/events/{id}/publish`, `/unpublish` | admin | avalda liikmetele / tagasi mustandiks (kui keegi ei osale) |
 | `POST /api/admin/events/{id}/charge` | admin | "Võta tasud": kõigilt veel võtmata aktiivsetelt osalejatelt |
@@ -323,7 +323,7 @@ AI abiline (valikuline)
 | `GET/POST/PUT/DELETE /api/admin/events/{id}/budget-lines` | admin | eelarveread; iga vastus on terve eelarve (kategooriad, `plannedResultCents`, `actualResultCents`, `missingActualCount`); tühistatud üritusel ainult lugemine |
 | `GET /api/admin/assistant/status` | admin | `{enabled}` |
 | `POST /api/admin/events/{id}/assistant` | admin | `{kind: BUDGET\|QUANTITIES\|RECIPE\|QUESTION, question}` → `{answer, suggestedLines, structured, remainingToday}`; 20 päringut admini kohta päevas |
-| `GET /api/admin/dashboard?cityId=` | admin | ülevaate näitajad (kinnitamata maksed, ladu, enim müüdud ja viimased ostud linna kaupa) |
+| `GET /api/admin/dashboard?cityId=` | admin | ülevaate näitajad (kinnitamata maksed, ladu, enim müüdud, tulevad üritused ja viimased ostud linna kaupa) |
 | `GET /api/admin/reports/sales?cityId=&from=&to=` | admin | müüdud tükid, tulu, ostuhind ja marginaal toote (ja kuu) kaupa kuupäevade vahemikus (Tallinna aeg, mõlemad kaasa arvatud; mõlemad valikulised) |
 | `GET /api/admin/logs?from=&to=&actorId=&category=&search=&page=` | admin | tegevuste logi, uuemad ees, 50 lehel: aeg, tegija, sisselogimise viis, kategooria, tegevus, sihtmärk, üksikasjad (eesti keeles) |
 | `GET /api/valve?cityId=` | liige selle linna valve tasemel või admin (ka PIN) | linna tooted oodatud laoseisuga, linna kassa jääk ja 10 viimast valve kannet |

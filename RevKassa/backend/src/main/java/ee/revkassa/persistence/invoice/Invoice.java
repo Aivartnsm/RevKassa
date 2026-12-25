@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.invoice;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -24,7 +25,13 @@ public class Invoice {
     @Column(name = "id", nullable = false)
     private Long id;
 
-    // "2026-0001", numbered per year; also the payment explanation
+    // Whose payee name and IBAN are on it
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
+
+    // "2026-0001", numbered per city and year; also the payment explanation
     @NotNull
     @Column(name = "number", nullable = false, length = Integer.MAX_VALUE)
     private String number;

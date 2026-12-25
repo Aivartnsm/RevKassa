@@ -29,7 +29,7 @@ import java.util.stream.Collectors;
 /**
  * The cities where the organisation has a bar. A city is never deleted (members and, later, stock, cash and events
  * refer to it), only deactivated: hidden from new choices while what refers to it keeps it.
- * A new city starts without a payee and with only admins keeping watch (valve), until an admin sets them.
+ * A new city starts without a payee and fees, and with only admins keeping watch (valve), until an admin sets them.
  * At least one city always stays active, because a new member without a chosen city gets the first active one.
  */
 @Slf4j

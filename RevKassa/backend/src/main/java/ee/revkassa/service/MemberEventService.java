@@ -38,7 +38,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Events as a member sees them, and signing up (B33). A member sees published events from today on (Tallinn date),
+ * Events as a member sees them, and signing up (B33). A member sees every city's published events from today
+ * on (Tallinn date),
  * earlier published events they take part in, and their latest closed ones; never drafts or cancelled events.
  * Signing up works like an admin adding them (EventParticipantService.join) with the member as addedBy, needs a
  * password session (not the shared bar tablet's PIN) and only follows the admin's sign-up switch. The balance does
@@ -90,7 +91,8 @@ public class MemberEventService {
         eventParticipantService.join(event, member, previous, feeCents, member, now);
         auditLogService.record(memberId, AuditEntry.of(AuditActionEnum.EVENT_SIGNED_UP)
                 .target(AuditTargetTypeEnum.EVENT, event.getId(), event.getName())
-                .details(new AuditDetails().addEuro("tasu", feeCents)));
+                .details(new AuditDetails().addEuro("tasu", feeCents))
+                .city(event.getCity()));
         log.info("Member signed up: eventId={}, memberId={}, again={}", eventId, memberId, previous != null);
         return toMemberEventDtos(List.of(event), member).getFirst();
     }
@@ -117,7 +119,7 @@ public class MemberEventService {
         Map<Long, List<EventLevelFee>> fees = eventLevelFeeRepository.findFeesOfEvents(eventIds).stream()
                 .collect(Collectors.groupingBy(fee -> fee.getEvent().getId()));
         Set<Long> mandatoryEventIds = new HashSet<>(eventMandatoryLevelRepository
-                .findEventIdsMandatoryFor(eventIds, member.getLevel().getId()));
+                .findEventIdsMandatoryFor(eventIds, member.getLevel().getId(), member.getHomeCity().getId()));
         LocalDate today = today();
         return events.stream()
                 .map(event -> toMemberEventDto(event, member, participations.get(event.getId()),

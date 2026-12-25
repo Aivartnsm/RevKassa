@@ -25,6 +25,7 @@ import ee.revkassa.persistence.invoice.InvoiceRepository;
 import ee.revkassa.persistence.invoice.InvoiceStatusEnum;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.organisation.Organisation;
@@ -32,7 +33,6 @@ import ee.revkassa.persistence.organisation.OrganisationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,10 +51,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Invoice emails (B26): a payment request for a member's debt. An invoice never changes a balance; the member reports
+ * Invoice emails (B26): a payment request for a member's debt in one city, to that city's IBAN. An invoice never changes a balance; the member reports
  * the payment in the app as usual. Each member is invoiced in a transaction of its own, so one bad address does not
- * stop the others. Numbers run per year ("2026-0001") under a lock on the organisation row, and a FAILED invoice keeps
- * its number when it is resent. The balance lines start at the last invoice that reached the member, at most 60 days
+ * stop the others. Numbers run per city and year ("2026-0001") under a lock on the city's organisation row, and a FAILED
+ * invoice keeps its city and number when it is resent. The balance lines start at the last invoice that reached the member, at most 60 days
  * back. Logs carry ids and numbers only, never addresses or amounts.
  */
 @Slf4j
@@ -82,34 +82,36 @@ public class InvoiceService {
     private final Clock clock;
 
     /**
-     * Every member in debt, also deactivated ones, largest debt first.
+     * Every member in debt to the city, also deactivated ones, largest debt first.
      */
     @Transactional(readOnly = true)
-    public List<InvoiceCandidateDto> getCandidates() {
-        List<Member> debtors = memberRepository.findLargestDebtors(Pageable.unpaged());
+    public List<InvoiceCandidateDto> getCandidates(Long cityId) {
+        City city = cityResolver.getAdminCity(cityId);
+        List<Member> debtors = memberRepository.findDebtors(city.getId());
         if (debtors.isEmpty()) {
             return List.of();
         }
         List<Long> memberIds = debtors.stream().map(Member::getId).toList();
-        Map<Long, Invoice> latestInvoices = invoiceRepository.findLatestOfMembers(memberIds).stream()
+        Map<Long, Invoice> latestInvoices = invoiceRepository.findLatestOfMembers(city.getId(), memberIds).stream()
                 .collect(Collectors.toMap(invoice -> invoice.getMember().getId(), Function.identity()));
         Set<Long> recentlyInvoiced = new HashSet<>(
-                invoiceRepository.findMemberIdsSentSince(memberIds, now().minus(RECENTLY_INVOICED)));
+                invoiceRepository.findMemberIdsSentSince(city.getId(), memberIds, now().minus(RECENTLY_INVOICED)));
         return debtors.stream()
                 .map(member -> toCandidateDto(member, latestInvoices.get(member.getId()), recentlyInvoiced))
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public InvoicePreviewDto getPreview(Long memberId) {
-        Organisation organisation = getConfiguredOrganisation();
+    public InvoicePreviewDto getPreview(Long cityId, Long memberId) {
+        City city = cityResolver.getAdminCity(cityId);
+        Organisation organisation = getConfiguredOrganisation(city);
         Member member = getValidMemberBy(memberId);
-        long balanceCents = memberRepository.findBalanceCents(memberId);
+        long balanceCents = findBalanceIn(city, member);
         if (balanceCents >= 0) {
             throw new ForbiddenException(Error.MEMBER_NOT_IN_DEBT);
         }
         // Not saved: the same email the member would get now, with the next free number
-        Invoice invoice = createInvoice(member, balanceCents, null);
+        Invoice invoice = createInvoice(city, member, balanceCents, null);
         MailMessage email = toMailMessage(composeEmail(invoice, organisation));
         return new InvoicePreviewDto(invoice.getNumber(), invoice.getAmountCents(), invoice.getDueDate(),
                 email.to(), email.subject(), email.body(), MailTemplates.withCrestEmbedded(email.htmlBody()));
@@ -118,35 +120,37 @@ public class InvoiceService {
     /**
      * Not one transaction on purpose: every member gets their own, and the result says what happened to each.
      */
-    public List<InvoiceSendResultDto> sendInvoices(InvoiceCreateRequestDto request, Long adminId) {
+    public List<InvoiceSendResultDto> sendInvoices(Long cityId, InvoiceCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
         // Checked before anything is sent: without payee and IBAN no invoice can be paid
-        getConfiguredOrganisation();
+        getConfiguredOrganisation(city);
         Member admin = getValidMemberBy(adminId);
         List<InvoiceSendResultDto> results = request.getMemberIds().stream()
                 .distinct()
-                .map(memberId -> invoiceMember(memberId, admin))
+                .map(memberId -> invoiceMember(city, memberId, admin))
                 .toList();
-        log.info("Invoices sent: adminId={}, sent={}, failed={}, skipped={}", adminId,
+        log.info("Invoices sent: cityId={}, adminId={}, sent={}, failed={}, skipped={}", city.getId(), adminId,
                 countWith(results, InvoiceSendStatusEnum.SENT), countWith(results, InvoiceSendStatusEnum.FAILED),
                 countWith(results, InvoiceSendStatusEnum.SKIPPED));
         return results;
     }
 
     @Transactional(readOnly = true)
-    public InvoicePageDto getInvoices(Long memberId, int page) {
-        Slice<Invoice> invoices = invoiceRepository.findInvoices(memberId, PageRequest.of(page, PAGE_SIZE));
+    public InvoicePageDto getInvoices(Long cityId, Long memberId, int page) {
+        City city = cityResolver.getAdminCity(cityId);
+        Slice<Invoice> invoices = invoiceRepository.findInvoices(city.getId(), memberId, PageRequest.of(page, PAGE_SIZE));
         return new InvoicePageDto(invoiceMapper.toInvoiceDtos(invoices.getContent()), page, invoices.hasNext());
     }
 
     /**
-     * Same number, amount, due date and balance lines as the first attempt, to the member's current address (the usual
+     * Same city, number, amount, due date and balance lines as the first attempt, to the member's current address (the usual
      * fix is a corrected email). Answers with the invoice also when the mail server fails again: then it is still FAILED
      * with the new error.
      */
     @Transactional
     public InvoiceDto resendInvoice(Long invoiceId, Long adminId) {
-        Organisation organisation = getConfiguredOrganisation();
         Invoice invoice = getValidInvoiceForUpdateBy(invoiceId);
+        Organisation organisation = getConfiguredOrganisation(invoice.getCity());
         validateNotSent(invoice);
         validateStillInDebt(invoice);
         invoice.setEmailTo(invoice.getMember().getEmail());
@@ -177,9 +181,9 @@ public class InvoiceService {
     // ---- sending ----
 
     // An unexpected error rolls back only this member: nothing was saved, so the admin can safely send again
-    private InvoiceSendResultDto invoiceMember(Long memberId, Member admin) {
+    private InvoiceSendResultDto invoiceMember(City city, Long memberId, Member admin) {
         try {
-            return transactionTemplate.execute(status -> createAndSend(memberId, admin));
+            return transactionTemplate.execute(status -> createAndSend(city, memberId, admin));
         } catch (RuntimeException e) {
             log.error("Invoice not created: memberId={}", memberId, e);
             return skipped(memberId, InvoiceSkipReasonEnum.ERROR);
@@ -187,23 +191,22 @@ public class InvoiceService {
     }
 
     // Runs in the member's own transaction; the organisation row lock is held until it commits
-    private InvoiceSendResultDto createAndSend(Long memberId, Member admin) {
-        Organisation organisation = getConfiguredOrganisationForUpdate();
+    private InvoiceSendResultDto createAndSend(City city, Long memberId, Member admin) {
+        Organisation organisation = getConfiguredOrganisationForUpdate(city);
         Optional<Member> member = memberRepository.findById(memberId);
         if (member.isEmpty()) {
             return skipped(memberId, InvoiceSkipReasonEnum.MEMBER_NOT_FOUND);
         }
-        // Read with a query: a Member already loaded in this persistence context may hold an old balance
-        long balanceCents = memberRepository.findBalanceCents(memberId);
+        long balanceCents = findBalanceIn(city, member.get());
         if (balanceCents >= 0) {
             return skipped(memberId, InvoiceSkipReasonEnum.NOT_IN_DEBT);
         }
-        Invoice invoice = createInvoice(member.get(), balanceCents, admin);
+        Invoice invoice = createInvoice(city, member.get(), balanceCents, admin);
         send(invoice, organisation);
         invoiceRepository.save(invoice);
         recordInAuditLog(invoice, admin.getId(), false);
-        log.info("Invoice created: invoiceId={}, number={}, memberId={}, status={}", invoice.getId(), invoice.getNumber(),
-                memberId, invoice.getStatus());
+        log.info("Invoice created: invoiceId={}, cityId={}, number={}, memberId={}, status={}", invoice.getId(),
+                city.getId(), invoice.getNumber(), memberId, invoice.getStatus());
         return toSendResult(invoice);
     }
 
@@ -215,14 +218,16 @@ public class InvoiceService {
                         .add("arve", invoice.getNumber())
                         .addEuro("summa", invoice.getAmountCents())
                         .addText(resent ? "uuesti saadetud" : null)
-                        .addText(invoice.getStatus() == InvoiceStatusEnum.FAILED ? "e-kiri ei läinud välja" : null)));
+                        .addText(invoice.getStatus() == InvoiceStatusEnum.FAILED ? "e-kiri ei läinud välja" : null))
+                .city(invoice.getCity()));
     }
 
-    private Invoice createInvoice(Member member, long balanceCents, Member admin) {
+    private Invoice createInvoice(City city, Member member, long balanceCents, Member admin) {
         OffsetDateTime now = now();
         LocalDate today = now.atZoneSameInstant(ClockConfig.APP_ZONE).toLocalDate();
         Invoice invoice = new Invoice();
-        invoice.setNumber(nextNumber(today.getYear()));
+        invoice.setCity(city);
+        invoice.setNumber(nextNumber(city, today.getYear()));
         invoice.setMember(member);
         invoice.setEmailTo(member.getEmail());
         invoice.setAmountCents(-balanceCents);
@@ -232,8 +237,8 @@ public class InvoiceService {
         return invoice;
     }
 
-    private String nextNumber(int year) {
-        int last = invoiceRepository.findLastNumberOfYear(year + "-%").orElse(0);
+    private String nextNumber(City city, int year) {
+        int last = invoiceRepository.findLastNumberOfYear(city.getId(), year + "-%").orElse(0);
         return NUMBER_FORMAT.formatted(year, last + 1);
     }
 
@@ -251,13 +256,13 @@ public class InvoiceService {
     }
 
     /**
-     * Lines from the last invoice that reached the member before this one (at most 60 days back) up to the moment this
+     * Lines from the city's last invoice that reached the member before this one (at most 60 days back) up to the moment this
      * one was made. The closing balance is the debt; the opening balance is what the lines started from.
      */
     private InvoiceEmail composeEmail(Invoice invoice, Organisation organisation) {
         Long memberId = invoice.getMember().getId();
         OffsetDateTime periodEnd = invoice.getCreatedAt();
-        OffsetDateTime periodStart = periodStartFor(memberId, periodEnd);
+        OffsetDateTime periodStart = periodStartFor(invoice.getCity(), memberId, periodEnd);
         List<AccountEntryDto> entries = accountEntryService.getMemberEntriesBetween(memberId, periodStart, periodEnd);
         long entriesTotal = entries.stream().mapToLong(AccountEntryDto::getAmountCents).sum();
         long openingBalanceCents = -invoice.getAmountCents() - entriesTotal;
@@ -270,9 +275,9 @@ public class InvoiceService {
         return mailTemplates.render(email.to(), email.subject(), "invoice", email.variables());
     }
 
-    private OffsetDateTime periodStartFor(Long memberId, OffsetDateTime periodEnd) {
+    private OffsetDateTime periodStartFor(City city, Long memberId, OffsetDateTime periodEnd) {
         OffsetDateTime earliest = periodEnd.minus(MAX_LINES_PERIOD);
-        return invoiceRepository.findLastSentCreatedAt(memberId, periodEnd)
+        return invoiceRepository.findLastSentCreatedAt(city.getId(), memberId, periodEnd)
                 .filter(lastSent -> lastSent.isAfter(earliest))
                 .orElse(earliest);
     }
@@ -311,22 +316,27 @@ public class InvoiceService {
         }
     }
 
-    // A member who has paid meanwhile must not get an old payment request
+    // A member who has paid meanwhile, or whose debt is now another city's, must not get an old payment request
     private void validateStillInDebt(Invoice invoice) {
-        if (memberRepository.findBalanceCents(invoice.getMember().getId()) >= 0) {
+        if (findBalanceIn(invoice.getCity(), invoice.getMember()) >= 0) {
             throw new ForbiddenException(Error.MEMBER_NOT_IN_DEBT);
         }
     }
 
     // ---- shared ----
 
-    private Organisation getConfiguredOrganisation() {
-        // Until B52d gives invoices their city, the first city's details and numbering
-        return validateConfigured(organisationRepository.findByCity(cityResolver.getAdminCity(null).getId()));
+    // Until balances are per city (B53), the whole balance is the home city's: reported payments go there too.
+    // Read with a query: a Member already loaded in this persistence context may hold an old balance
+    private long findBalanceIn(City city, Member member) {
+        return member.getHomeCity().getId().equals(city.getId()) ? memberRepository.findBalanceCents(member.getId()) : 0;
     }
 
-    private Organisation getConfiguredOrganisationForUpdate() {
-        return validateConfigured(organisationRepository.findForUpdateByCity(cityResolver.getAdminCity(null).getId()));
+    private Organisation getConfiguredOrganisation(City city) {
+        return validateConfigured(organisationRepository.findByCity(city.getId()));
+    }
+
+    private Organisation getConfiguredOrganisationForUpdate(City city) {
+        return validateConfigured(organisationRepository.findForUpdateByCity(city.getId()));
     }
 
     private static Organisation validateConfigured(Optional<Organisation> organisation) {

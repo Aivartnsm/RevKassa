@@ -313,6 +313,7 @@ class AdminMembershipChargeFlowTest {
 
     private void fee(MembershipLevel feeLevel, YearMonth validFrom, long amountCents) {
         MembershipFee fee = new MembershipFee();
+        fee.setCity(admin.getHomeCity());
         fee.setLevel(feeLevel);
         fee.setValidFrom(validFrom.atDay(1));
         fee.setAmountCents(amountCents);

@@ -770,14 +770,21 @@ alati tahvli linn; mujal (telefon, parooliga) valib liige linna (`cityId`, puudu
   `valveAllowed` on tahvlis tahvli linna, mujal kodulinna kohta. Uues linnas valvavad ainult adminid, kuni tasemed valitakse.
   Valmis, kui: testid tõestavad, et kassa, maksed ja valve ei segune linnade vahel.
 
-- [ ] **B52d · Tasud ja arved linna kaupa** (M) — pärast B52a
+- [x] **B52d · Tasud ja arved linna kaupa** (M) — pärast B52a
   `membership_fee.city_id`, `club_fee.city_id`, `membership_charge.city_id`, `invoice.city_id`. Kuu tasu võetakse
   liikme kodulinna summadega; arved linna kaupa selle linna ühingu andmetega.
+  Uues linnas on kõik tasud 0, kuni admin need määrab (senised linnad said muudatusskriptiga senised tasud). Võetud tasu
+  ja arve linn ei muutu, kui liige kolib. Igal linnal on oma arvete numeratsioon. Kuni B53 on kogu saldo kodulinna
+  võlg: arve saab saata ainult liikme kodulinnast (mujal `NOT_IN_DEBT`), nii et arve IBAN ja teatatud makse on samas
+  linnas (`InvoiceService.findBalanceIn` ja `MemberRepository.findDebtors`; B53 muudab seal).
   Valmis, kui: testid katavad kahe linna erinevad tasud ja arve õige IBAN-iga.
 
-- [ ] **B52e · Üritused linna kaupa** (M) — pärast B52a
+- [x] **B52e · Üritused linna kaupa** (M) — pärast B52a
   `event.city_id`; admini üritused ja töölaua üritused linna kaupa. Liige näeb kõigi linnade avaldatud üritusi koos
   linna nimega ja saab igale registreeruda.
+  Ürituse linn määratakse loomisel ja ei muutu; muutmine käib ürituse id järgi. Kohustuslik tase (B44) kohustab ainult
+  ürituse linna liikmeid (kodulinn): teise linna üritus ei lisa kedagi ega võta tasu ise. Teisest linnast saab ise
+  registreeruda või admin lisab. Kuni B53 läheb ürituse tasu liikme ühisele saldole.
   Valmis, kui: testid katavad admini linna filtri ja liikme nimekirja linnadega.
 
 - [ ] **B53 · Saldo linna kaupa** (L) — pärast B52a–e

@@ -12,6 +12,9 @@ import java.time.OffsetDateTime;
 @Data
 public class MemberEventDto implements Serializable {
     private Long eventId;
+    // The city that organises it; members of every city can sign up
+    private Long cityId;
+    private String cityName;
     private String name;
     private OffsetDateTime startsAt;
     private String location;
@@ -22,7 +25,7 @@ public class MemberEventDto implements Serializable {
     // Active participants only
     private long participantCount;
     private boolean signedUp;
-    // The member's level must take part: the admin adds them when the event is published
+    // The member's level must take part and the event is in their home city: the admin adds them when the event is published
     private boolean mandatory;
     // The fee has gone to the balance
     private boolean charged;

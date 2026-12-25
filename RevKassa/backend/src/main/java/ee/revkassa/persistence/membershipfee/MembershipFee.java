@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.membershipfee;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import jakarta.persistence.*;
@@ -12,7 +13,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 /**
- * A level's monthly fee from validFrom on, until the level's next row. A row whose month has been charged never
+ * A level's monthly fee in one city from validFrom on, until the level's next row there. A row whose month has been charged never
  * changes again, so old months keep their old amounts.
  */
 @Getter
@@ -24,6 +25,12 @@ public class MembershipFee {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
+
+    // Members whose home city this is pay it
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
     @NotNull
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

@@ -32,7 +32,7 @@ import java.util.stream.Collectors;
 
 /**
  * The admin's overview: what needs attention (debts, payments to confirm, stock to refill or count) and the month's
- * best sellers. Payments, stock, best sellers and recent purchases are one city's; debts and events are still
+ * best sellers. Payments, stock, best sellers, events and recent purchases are one city's; debts are still
  * all cities' together. Every figure is computed by the database from the cached balance and stock columns.
  */
 @Service
@@ -64,7 +64,7 @@ public class DashboardService {
         addPendingPayments(city, dto);
         addStockToCheck(city, dto);
         addTopProductsOf(YearMonth.now(clock), city, dto);
-        dto.setUpcomingEvents(eventService.getUpcomingEvents(UPCOMING_EVENTS));
+        dto.setUpcomingEvents(eventService.getUpcomingEvents(city, UPCOMING_EVENTS));
         addRecentPurchases(city, dto);
         return dto;
     }

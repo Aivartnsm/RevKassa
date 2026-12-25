@@ -71,6 +71,7 @@ class MembershipChargeConcurrencyTest {
                     "parallel-charge-hmac-" + UUID.randomUUID());
             member.setLevel(level);
             MembershipFee fee = new MembershipFee();
+            fee.setCity(member.getHomeCity());
             fee.setLevel(level);
             fee.setValidFrom(MONTH.atDay(1));
             fee.setAmountCents(FEE_CENTS);

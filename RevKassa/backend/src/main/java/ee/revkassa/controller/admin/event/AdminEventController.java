@@ -5,6 +5,7 @@ import ee.revkassa.controller.admin.event.dto.EventDto;
 import ee.revkassa.controller.admin.event.dto.EventFeesUpdateRequestDto;
 import ee.revkassa.controller.admin.event.dto.EventSummaryDto;
 import ee.revkassa.controller.admin.event.dto.EventUpdateRequestDto;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.service.EventParticipantService;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -39,7 +41,7 @@ public class AdminEventController {
     private final EventParticipantService eventParticipantService;
 
     @GetMapping
-    @Operation(summary = "All events: draft and published ones first (soonest first), then closed and cancelled (newest first)",
+    @Operation(summary = "The city's events: draft and published ones first (soonest first), then closed and cancelled (newest first)",
             description = "participantCount and feeIncomeCents count active participants only. "
                     + "Admin password session only.")
     @ApiResponses(value = {
@@ -48,17 +50,19 @@ public class AdminEventController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<EventSummaryDto> getEvents() {
-        return eventService.getEvents();
+    public List<EventSummaryDto> getEvents(@Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
+        return eventService.getEvents(cityId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Create an event",
-            description = "The new event is a DRAFT (members do not see it) with sign-up closed and every level's fee 0: "
+    @Operation(summary = "Create an event in the city",
+            description = "The city cannot be changed later. The new event is a DRAFT (members do not see it) with sign-up closed and every level's fee 0: "
                     + "set the fees, publish, then open sign-up. startsAt may be in the past. Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Created, with the detail view"),
@@ -69,12 +73,15 @@ public class AdminEventController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city or level (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public EventDto createEvent(@RequestBody @Valid EventCreateRequestDto eventCreateRequest,
+    public EventDto createEvent(@Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+                                @RequestBody @Valid EventCreateRequestDto eventCreateRequest,
                                 @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return eventService.createEvent(eventCreateRequest, principal.memberId());
+        return eventService.createEvent(cityId, eventCreateRequest, principal.memberId());
     }
 
     @GetMapping("/{eventId}")

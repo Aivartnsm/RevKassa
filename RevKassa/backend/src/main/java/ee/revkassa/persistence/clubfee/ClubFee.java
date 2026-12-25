@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.clubfee;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -18,7 +19,7 @@ import org.hibernate.annotations.ColumnDefault;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
-// The "35€ klubi" monthly fee from a month on; club members pay it instead of their level's fee
+// The "35€ klubi" monthly fee in one city from a month on; club members pay it instead of their level's fee
 @Getter
 @Setter
 @Entity
@@ -28,6 +29,12 @@ public class ClubFee {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
+
+    // Club members whose home city this is pay it
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
     @NotNull
     @Column(name = "amount_cents", nullable = false)

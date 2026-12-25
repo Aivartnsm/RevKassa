@@ -33,7 +33,7 @@ public class EventController {
 
     @GetMapping
     @Operation(summary = "Your events: published ones from today on, earlier ones you take part in, your last 10 closed",
-            description = "Published events soonest first, then closed ones newest first. Drafts and cancelled events "
+            description = "Every city's events, with cityId and cityName. Published events soonest first, then closed ones newest first. Drafts and cancelled events "
                     + "are never listed. feeCents: your copied fee when signed up, otherwise your level's fee today; "
                     + "nextFee: the next date your fee would change (null when none or signed up). Any logged-in "
                     + "member (PIN or password).")
@@ -51,7 +51,7 @@ public class EventController {
     }
 
     @PostMapping("/{eventId}/signup")
-    @Operation(summary = "Sign up for a published event whose sign-up is open",
+    @Operation(summary = "Sign up for a published event whose sign-up is open, in any city",
             description = "Your level and its fee in today's price period are copied; the fee goes to your balance "
                     + "when an admin charges the event's fees. A member an admin removed may sign up again. Only in a "
                     + "password session, not with a PIN on the bar tablet. Cannot be undone by the member. "

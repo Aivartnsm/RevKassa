@@ -47,7 +47,7 @@ class MembershipFeeServiceTest {
 
     @Test
     void levelWithoutFees_isFree() {
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER)).isZero();
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER)).isZero();
     }
 
     @Test
@@ -55,11 +55,11 @@ class MembershipFeeServiceTest {
         fee(level, SEPTEMBER, 500);
         fee(level, SEPTEMBER.plusMonths(2), 700);
 
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER.minusMonths(1))).isZero();
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER)).isEqualTo(500);
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER.plusMonths(1))).isEqualTo(500);
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER.plusMonths(2))).isEqualTo(700);
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER.plusMonths(14))).isEqualTo(700);
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER.minusMonths(1))).isZero();
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER)).isEqualTo(500);
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER.plusMonths(1))).isEqualTo(500);
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER.plusMonths(2))).isEqualTo(700);
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER.plusMonths(14))).isEqualTo(700);
     }
 
     @Test
@@ -67,8 +67,8 @@ class MembershipFeeServiceTest {
         fee(level, SEPTEMBER, 500);
         fee(level, SEPTEMBER.plusMonths(1), 0);
 
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER)).isEqualTo(500);
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER.plusMonths(1))).isZero();
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER)).isEqualTo(500);
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER.plusMonths(1))).isZero();
     }
 
     @Test
@@ -77,8 +77,8 @@ class MembershipFeeServiceTest {
         fee(otherLevel, SEPTEMBER, 900);
         fee(level, SEPTEMBER, 250);
 
-        assertThat(membershipFeeService.feeFor(level.getId(), SEPTEMBER)).isEqualTo(250);
-        assertThat(membershipFeeService.feeFor(otherLevel.getId(), SEPTEMBER)).isEqualTo(900);
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), level.getId(), SEPTEMBER)).isEqualTo(250);
+        assertThat(membershipFeeService.feeFor(admin.getHomeCity(), otherLevel.getId(), SEPTEMBER)).isEqualTo(900);
     }
 
     private MembershipLevel level() {
@@ -93,6 +93,7 @@ class MembershipFeeServiceTest {
 
     private void fee(MembershipLevel feeLevel, YearMonth validFrom, long amountCents) {
         MembershipFee fee = new MembershipFee();
+        fee.setCity(admin.getHomeCity());
         fee.setLevel(feeLevel);
         fee.setValidFrom(validFrom.atDay(1));
         fee.setAmountCents(amountCents);

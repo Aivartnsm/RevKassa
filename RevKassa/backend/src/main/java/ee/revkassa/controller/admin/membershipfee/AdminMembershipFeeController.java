@@ -7,6 +7,7 @@ import ee.revkassa.controller.admin.membershipfee.dto.LevelFeesDto;
 import ee.revkassa.controller.admin.membershipfee.dto.MembershipChargeDto;
 import ee.revkassa.controller.admin.membershipfee.dto.MembershipFeesCreateRequestDto;
 import ee.revkassa.controller.admin.membershipfee.dto.MonthChargesDto;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.service.ClubFeeService;
@@ -43,7 +44,7 @@ public class AdminMembershipFeeController {
     private final ClubFeeService clubFeeService;
 
     @GetMapping
-    @Operation(summary = "Monthly fee per membership level: current amount, next scheduled change and history",
+    @Operation(summary = "The city's monthly fee per membership level: current amount, next scheduled change and history",
             description = "All levels in display order. currentAmountCents is this month's fee (0 if never set); "
                     + "upcoming is the next scheduled change or null; history is newest month first, scheduled "
                     + "rows included. Admin password session only.")
@@ -53,15 +54,18 @@ public class AdminMembershipFeeController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<LevelFeesDto> getFees() {
-        return membershipFeeService.getFees();
+    public List<LevelFeesDto> getFees(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
+        return membershipFeeService.getFees(cityId);
     }
 
     @PostMapping
-    @Operation(summary = "Set new monthly fees from a month on, for some or all levels",
+    @Operation(summary = "Set the city's new monthly fees from a month on, for some or all levels",
             description = "validFrom as \"YYYY-MM\": the current month or later. Months already charged keep their "
                     + "amounts, so members who have not paid owe the old fees plus the new ones. Saving a month again "
                     + "replaces it while that month is not charged for the level. All listed levels are saved or none. "
@@ -76,18 +80,20 @@ public class AdminMembershipFeeController {
             @ApiResponse(responseCode = "403", description = "Month in the past (139), month already charged for a "
                     + "level (140), not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "404", description = "No such level (101)",
+            @ApiResponse(responseCode = "404", description = "No such level or city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<LevelFeesDto> saveFees(@RequestBody @Valid MembershipFeesCreateRequestDto feesCreateRequest,
-                                       @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return membershipFeeService.saveFees(feesCreateRequest, principal.memberId());
+    public List<LevelFeesDto> saveFees(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid MembershipFeesCreateRequestDto feesCreateRequest,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return membershipFeeService.saveFees(cityId, feesCreateRequest, principal.memberId());
     }
 
     @GetMapping("/club")
-    @Operation(summary = "The \"35€ klubi\" fee: current amount, next scheduled change, history and member count",
+    @Operation(summary = "The city's \"35€ klubi\" fee: current amount, next scheduled change, history and member count",
             description = "Club members pay this every month instead of their level's fee, and every event fee is 0 "
                     + "for them. Admin password session only.")
     @ApiResponses(value = {
@@ -95,14 +101,17 @@ public class AdminMembershipFeeController {
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public ClubFeeDto getClubFee() {
-        return clubFeeService.getClubFee();
+    public ClubFeeDto getClubFee(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
+        return clubFeeService.getClubFee(cityId);
     }
 
     @PostMapping("/club")
-    @Operation(summary = "Set the \"35€ klubi\" fee from a month on",
+    @Operation(summary = "Set the city's \"35€ klubi\" fee from a month on",
             description = "validFrom as \"YYYY-MM\": the current month or later. Saving a month again replaces it while "
                     + "no club fee is charged for that month. Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
@@ -113,15 +122,19 @@ public class AdminMembershipFeeController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Month in the past (139), month already charged (140), not "
                     + "an admin password session or CSRF token missing (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public ClubFeeDto saveClubFee(@RequestBody @Valid ClubFeeRequestDto clubFeeRequest,
-                                  @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return clubFeeService.saveClubFee(clubFeeRequest, principal.memberId());
+    public ClubFeeDto saveClubFee(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid ClubFeeRequestDto clubFeeRequest,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return clubFeeService.saveClubFee(cityId, clubFeeRequest, principal.memberId());
     }
 
     @GetMapping("/charges")
-    @Operation(summary = "A month's fees by member name, with charged and waived totals",
+    @Operation(summary = "The city's fees of a month by member name, with charged and waived totals",
             description = "month as \"YYYY-MM\", the current month if left out. Each fee keeps the level and amount it "
                     + "was charged with. Admin password session only.")
     @ApiResponses(value = {
@@ -132,11 +145,15 @@ public class AdminMembershipFeeController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public MonthChargesDto getMonthCharges(@RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
-        return membershipChargeService.getMonthCharges(month);
+    public MonthChargesDto getMonthCharges(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "yyyy-MM") YearMonth month) {
+        return membershipChargeService.getMonthCharges(cityId, month);
     }
 
     @PostMapping("/charges/{chargeId}/waive")

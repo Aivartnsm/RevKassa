@@ -90,7 +90,8 @@ public class EventParticipantService {
     }
 
     /**
-     * Publishing adds the active members of the mandatory levels as participants, with their level's fee of today.
+     * Publishing adds the active members of the mandatory levels as participants, with their level's fee of today. Only
+     * members whose home city is the event's: another city's event never adds or charges anyone by itself.
      */
     @Transactional
     public EventDto publishEvent(Long eventId, Long adminId) {
@@ -209,7 +210,8 @@ public class EventParticipantService {
     private void recordInAuditLog(AuditActionEnum action, Event event, Long adminId, AuditDetails details) {
         auditLogService.record(adminId, AuditEntry.of(action)
                 .target(AuditTargetTypeEnum.EVENT, event.getId(), event.getName())
-                .details(details));
+                .details(details)
+                .city(event.getCity()));
     }
 
     // ---- adding ----

@@ -297,9 +297,10 @@ class AdminMembershipLevelFlowTest {
     void delete_levelWithAMonthlyFee_returns403() throws Exception {
         long levelId = create("Tasuga" + suffix);
         entityManager.createNativeQuery("""
-                        insert into membership_fee (level_id, amount_cents, valid_from, created_by, created_at)
-                        values (:levelId, 500, date '2027-01-01', :adminId, now())""")
+                        insert into membership_fee (city_id, level_id, amount_cents, valid_from, created_by, created_at)
+                        values (:cityId, :levelId, 500, date '2027-01-01', :adminId, now())""")
                 .setParameter("levelId", levelId)
+                .setParameter("cityId", admin.getHomeCity().getId())
                 .setParameter("adminId", admin.getId())
                 .executeUpdate();
 

@@ -130,35 +130,35 @@ INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, st
 
 
 -- membership_fee (taseme tasu alates septembrist; Auliige 0 €)
-INSERT INTO membership_fee (id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 1, 500, '2026-09-01', 5, '2026-08-15 12:00+03');
-INSERT INTO membership_fee (id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 2, 250, '2026-09-01', 5, '2026-08-15 12:00+03');
-INSERT INTO membership_fee (id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 3, 300, '2026-09-01', 5, '2026-08-15 12:00+03');
-INSERT INTO membership_fee (id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 4, 1000, '2026-09-01', 5, '2026-08-15 12:00+03');
-INSERT INTO membership_fee (id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 5, 0, '2026-09-01', 5, '2026-08-15 12:00+03');
+INSERT INTO membership_fee (id, city_id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 1, 1, 500, '2026-09-01', 5, '2026-08-15 12:00+03');
+INSERT INTO membership_fee (id, city_id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 1, 2, 250, '2026-09-01', 5, '2026-08-15 12:00+03');
+INSERT INTO membership_fee (id, city_id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 1, 3, 300, '2026-09-01', 5, '2026-08-15 12:00+03');
+INSERT INTO membership_fee (id, city_id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 1, 4, 1000, '2026-09-01', 5, '2026-08-15 12:00+03');
+INSERT INTO membership_fee (id, city_id, level_id, amount_cents, valid_from, created_by, created_at) VALUES (default, 1, 5, 0, '2026-09-01', 5, '2026-08-15 12:00+03');
 
 
 -- membership_charge (september ja oktoober; Jaan vabastatud, Kertu mitteaktiivne; Rasmuse oktoober tühistatud)
-INSERT INTO membership_charge (id, member_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 1, '2026-09-01', 1, 500, 'CHARGED', '2026-09-01 06:00+03', null, null, null);
-INSERT INTO membership_charge (id, member_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 2, '2026-09-01', 1, 500, 'CHARGED', '2026-09-01 06:00+03', null, null, null);
-INSERT INTO membership_charge (id, member_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 3, '2026-09-01', 2, 250, 'CHARGED', '2026-09-01 06:00+03', null, null, null);
-INSERT INTO membership_charge (id, member_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 4, '2026-09-01', 2, 250, 'CHARGED', '2026-09-01 06:00+03', null, null, null);
-INSERT INTO membership_charge (id, member_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 1, '2026-10-01', 1, 500, 'CHARGED', '2026-10-01 06:00+03', null, null, null);
-INSERT INTO membership_charge (id, member_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 2, '2026-10-01', 1, 500, 'CHARGED', '2026-10-01 06:00+03', null, null, null);
-INSERT INTO membership_charge (id, member_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 3, '2026-10-01', 2, 250, 'CHARGED', '2026-10-01 06:00+03', null, null, null);
-INSERT INTO membership_charge (id, member_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 4, '2026-10-01', 2, 250, 'WAIVED', '2026-10-01 06:00+03', 5, '2026-10-06 12:00+03', 'Juhatuse otsus, oktoobris tasuta');
+INSERT INTO membership_charge (id, member_id, city_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 1, 1, '2026-09-01', 1, 500, 'CHARGED', '2026-09-01 06:00+03', null, null, null);
+INSERT INTO membership_charge (id, member_id, city_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 2, 1, '2026-09-01', 1, 500, 'CHARGED', '2026-09-01 06:00+03', null, null, null);
+INSERT INTO membership_charge (id, member_id, city_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 3, 1, '2026-09-01', 2, 250, 'CHARGED', '2026-09-01 06:00+03', null, null, null);
+INSERT INTO membership_charge (id, member_id, city_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 4, 1, '2026-09-01', 2, 250, 'CHARGED', '2026-09-01 06:00+03', null, null, null);
+INSERT INTO membership_charge (id, member_id, city_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 1, 1, '2026-10-01', 1, 500, 'CHARGED', '2026-10-01 06:00+03', null, null, null);
+INSERT INTO membership_charge (id, member_id, city_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 2, 1, '2026-10-01', 1, 500, 'CHARGED', '2026-10-01 06:00+03', null, null, null);
+INSERT INTO membership_charge (id, member_id, city_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 3, 1, '2026-10-01', 2, 250, 'CHARGED', '2026-10-01 06:00+03', null, null, null);
+INSERT INTO membership_charge (id, member_id, city_id, month, level_id, amount_cents, status, created_at, waived_by, waived_at, waive_note) VALUES (default, 4, 1, '2026-10-01', 2, 250, 'WAIVED', '2026-10-01 06:00+03', 5, '2026-10-06 12:00+03', 'Juhatuse otsus, oktoobris tasuta');
 
 
 -- invoice (Kaspar sai arve alla 7 päeva tagasi → vaikimisi valimata; Liisi aadressil kirjaviga → FAILED)
-INSERT INTO invoice (id, number, member_id, email_to, amount_cents, due_date, status, error, sent_by, created_at, sent_at) VALUES (default, '2026-0001', 2, 'kaspar@example.org', 1500, '2026-09-29', 'SENT', null, 5, '2026-09-15 12:00+03', '2026-09-15 12:00+03');
-INSERT INTO invoice (id, number, member_id, email_to, amount_cents, due_date, status, error, sent_by, created_at, sent_at) VALUES (default, '2026-0002', 3, 'liis@exmaple.org', 1080, '2026-10-26', 'FAILED', '550 5.1.1 postkasti ei leitud – kontrolli aadressi', 1, '2026-10-12 12:00+03', null);
-INSERT INTO invoice (id, number, member_id, email_to, amount_cents, due_date, status, error, sent_by, created_at, sent_at) VALUES (default, '2026-0003', 2, 'kaspar@example.org', 2740, '2026-11-04', 'SENT', null, 5, '2026-10-21 12:00+03', '2026-10-21 12:00+03');
+INSERT INTO invoice (id, city_id, number, member_id, email_to, amount_cents, due_date, status, error, sent_by, created_at, sent_at) VALUES (default, 1, '2026-0001', 2, 'kaspar@example.org', 1500, '2026-09-29', 'SENT', null, 5, '2026-09-15 12:00+03', '2026-09-15 12:00+03');
+INSERT INTO invoice (id, city_id, number, member_id, email_to, amount_cents, due_date, status, error, sent_by, created_at, sent_at) VALUES (default, 1, '2026-0002', 3, 'liis@exmaple.org', 1080, '2026-10-26', 'FAILED', '550 5.1.1 postkasti ei leitud – kontrolli aadressi', 1, '2026-10-12 12:00+03', null);
+INSERT INTO invoice (id, city_id, number, member_id, email_to, amount_cents, due_date, status, error, sent_by, created_at, sent_at) VALUES (default, 1, '2026-0003', 2, 'kaspar@example.org', 2740, '2026-11-04', 'SENT', null, 5, '2026-10-21 12:00+03', '2026-10-21 12:00+03');
 
 
 -- event
-INSERT INTO event (id, name, starts_at, location, description, status, signup_open, created_by, created_at, updated_at) VALUES (default, 'Jõulupidu 2026', '2026-12-12 19:00+02', 'Klubiruum', 'Aasta lõpu pidu õhtusöögi ja muusikaga.', 'PUBLISHED', true, 5, '2026-10-01 12:00+03', '2026-10-01 12:00+03');
-INSERT INTO event (id, name, starts_at, location, description, status, signup_open, created_by, created_at, updated_at) VALUES (default, 'Õllematk Tartusse', '2026-11-14 10:00+02', 'Tartu', 'Bussiga kahte väikepruulikotta.', 'PUBLISHED', true, 5, '2026-10-15 12:00+03', '2026-10-15 12:00+03');
-INSERT INTO event (id, name, starts_at, location, description, status, signup_open, created_by, created_at, updated_at) VALUES (default, 'Sügisene mälumäng', '2026-10-09 19:00+03', 'Klubiruum', 'Jäi osalejate puudusel ära.', 'CANCELLED', false, 1, '2026-09-20 12:00+03', '2026-10-05 12:00+03');
-INSERT INTO event (id, name, starts_at, location, description, status, signup_open, created_by, created_at, updated_at) VALUES (default, 'Kevadine väljasõit', '2027-05-15 10:00+03', 'Lahemaa', 'Mustand: liikmed seda veel ei näe.', 'DRAFT', false, 1, '2026-11-20 12:00+02', '2026-11-20 12:00+02');
+INSERT INTO event (id, city_id, name, starts_at, location, description, status, signup_open, created_by, created_at, updated_at) VALUES (default, 1, 'Jõulupidu 2026', '2026-12-12 19:00+02', 'Klubiruum', 'Aasta lõpu pidu õhtusöögi ja muusikaga.', 'PUBLISHED', true, 5, '2026-10-01 12:00+03', '2026-10-01 12:00+03');
+INSERT INTO event (id, city_id, name, starts_at, location, description, status, signup_open, created_by, created_at, updated_at) VALUES (default, 1, 'Õllematk Tartusse', '2026-11-14 10:00+02', 'Tartu', 'Bussiga kahte väikepruulikotta.', 'PUBLISHED', true, 5, '2026-10-15 12:00+03', '2026-10-15 12:00+03');
+INSERT INTO event (id, city_id, name, starts_at, location, description, status, signup_open, created_by, created_at, updated_at) VALUES (default, 1, 'Sügisene mälumäng', '2026-10-09 19:00+03', 'Klubiruum', 'Jäi osalejate puudusel ära.', 'CANCELLED', false, 1, '2026-09-20 12:00+03', '2026-10-05 12:00+03');
+INSERT INTO event (id, city_id, name, starts_at, location, description, status, signup_open, created_by, created_at, updated_at) VALUES (default, 1, 'Kevadine väljasõit', '2027-05-15 10:00+03', 'Lahemaa', 'Mustand: liikmed seda veel ei näe.', 'DRAFT', false, 1, '2026-11-20 12:00+02', '2026-11-20 12:00+02');
 
 
 -- event_level_fee (rea puudumine = 0 €; valid_from null = algusest, Jõulupeol hind tõuseb 01.12 ja peopäeval)

@@ -7,6 +7,7 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.membershipfee.MembershipFee;
@@ -29,10 +30,11 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Monthly fees per membership level, kept as a history: a row is a level's fee from its month on, until the level's
- * next row. When a month is charged (B23), each member's fee is copied to that month's charge, so a later fee change
+ * Monthly fees per city and membership level, kept as a history: a row is a level's fee in the city from its month on,
+ * until the level's next row there. Members pay the fees of their home city. When a month is charged (B23), each member's fee is copied to that month's charge, so a later fee change
  * never reprices months already charged: a member who has not paid owes the old fees plus the new ones.
- * Hence a fee can be set or corrected only for a month that has not been charged for that level yet.
+ * Hence a fee can be set or corrected only for a month that has not been charged for that level in
+ * the city yet.
  */
 @Slf4j
 @Service
@@ -43,17 +45,13 @@ public class MembershipFeeService {
     private final MembershipFeeMapper membershipFeeMapper;
     private final MembershipLevelRepository membershipLevelRepository;
     private final MemberRepository memberRepository;
+    private final CityResolver cityResolver;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public List<LevelFeesDto> getFees() {
-        YearMonth currentMonth = YearMonth.now(clock);
-        Map<Long, List<MembershipFee>> feesByLevelId = membershipFeeRepository.findAllFees().stream()
-                .collect(Collectors.groupingBy(fee -> fee.getLevel().getId()));
-        return membershipLevelRepository.findAllLevels().stream()
-                .map(level -> toLevelFeesDto(level, feesByLevelId.getOrDefault(level.getId(), List.of()), currentMonth))
-                .toList();
+    public List<LevelFeesDto> getFees(Long cityId) {
+        return getFees(cityResolver.getAdminCity(cityId));
     }
 
     /**
@@ -61,37 +59,48 @@ public class MembershipFeeService {
      * month has not been charged for the level.
      */
     @Transactional
-    public List<LevelFeesDto> saveFees(MembershipFeesCreateRequestDto request, Long adminId) {
+    public List<LevelFeesDto> saveFees(Long cityId, MembershipFeesCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
         YearMonth month = request.getValidFrom();
         validateNotPast(month);
         Member admin = getValidMemberBy(adminId);
         Map<Long, MembershipLevel> levels = getValidLevelsForUpdateBy(request.getFees());
         LocalDate validFrom = month.atDay(1);
-        levels.values().forEach(level -> validateNotCharged(level, validFrom));
+        levels.values().forEach(level -> validateNotCharged(city, level, validFrom));
         OffsetDateTime now = OffsetDateTime.now(clock);
         request.getFees().forEach(levelFee ->
-                saveFee(levels.get(levelFee.getLevelId()), validFrom, levelFee.getAmountCents(), admin, now));
-        recordInAuditLog(request, levels, adminId);
-        return getFees();
+                saveFee(city, levels.get(levelFee.getLevelId()), validFrom, levelFee.getAmountCents(), admin, now));
+        recordInAuditLog(city, request, levels, adminId);
+        return getFees(city);
     }
 
     /**
-     * The level's fee for this month: its latest row starting in or before the month, 0 if there is none.
+     * The level's fee in the city for this month: its latest row starting in or before the month, 0 if there is none.
      * The monthly fee job (B23) charges this amount.
      */
     @Transactional(readOnly = true)
-    public long feeFor(Long levelId, YearMonth month) {
-        return membershipFeeRepository.findAmountFor(levelId, month.atDay(1)).orElse(0L);
+    public long feeFor(City city, Long levelId, YearMonth month) {
+        return membershipFeeRepository.findAmountFor(city.getId(), levelId, month.atDay(1)).orElse(0L);
     }
 
     // ---- helpers ----
 
+    private List<LevelFeesDto> getFees(City city) {
+        YearMonth currentMonth = YearMonth.now(clock);
+        Map<Long, List<MembershipFee>> feesByLevelId = membershipFeeRepository.findAllFees(city.getId()).stream()
+                .collect(Collectors.groupingBy(fee -> fee.getLevel().getId()));
+        return membershipLevelRepository.findAllLevels().stream()
+                .map(level -> toLevelFeesDto(level, feesByLevelId.getOrDefault(level.getId(), List.of()), currentMonth))
+                .toList();
+    }
+
     // "alates 01.2027; Täisliige 10,00 €; Noorliige 5,00 €"
-    private void recordInAuditLog(MembershipFeesCreateRequestDto request, Map<Long, MembershipLevel> levels, Long adminId) {
+    private void recordInAuditLog(City city, MembershipFeesCreateRequestDto request, Map<Long, MembershipLevel> levels,
+                                  Long adminId) {
         AuditDetails details = new AuditDetails().add("alates", AuditDetails.month(request.getValidFrom()));
         request.getFees().forEach(levelFee ->
                 details.addEuro(levels.get(levelFee.getLevelId()).getName(), levelFee.getAmountCents()));
-        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.LEVEL_FEES_SAVED).details(details));
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.LEVEL_FEES_SAVED).city(city).details(details));
     }
 
     // fees: newest month first
@@ -141,26 +150,28 @@ public class MembershipFeeService {
     }
 
     // Only the current month can have been charged already; its charges keep the amount they were made with
-    private void validateNotCharged(MembershipLevel level, LocalDate validFrom) {
-        if (membershipFeeRepository.isMonthCharged(level.getId(), validFrom)) {
+    private void validateNotCharged(City city, MembershipLevel level, LocalDate validFrom) {
+        if (membershipFeeRepository.isMonthCharged(city.getId(), level.getId(), validFrom)) {
             throw new ForbiddenException(Error.FEE_MONTH_ALREADY_CHARGED);
         }
     }
 
-    private void saveFee(MembershipLevel level, LocalDate validFrom, long amountCents, Member admin, OffsetDateTime now) {
-        MembershipFee fee = membershipFeeRepository.findByLevelAndMonth(level.getId(), validFrom)
-                .orElseGet(() -> createFee(level, validFrom));
+    private void saveFee(City city, MembershipLevel level, LocalDate validFrom, long amountCents, Member admin,
+                         OffsetDateTime now) {
+        MembershipFee fee = membershipFeeRepository.findByLevelAndMonth(city.getId(), level.getId(), validFrom)
+                .orElseGet(() -> createFee(city, level, validFrom));
         Long oldAmountCents = fee.getAmountCents();
         fee.setAmountCents(amountCents);
         fee.setCreatedBy(admin);
         fee.setCreatedAt(now);
         membershipFeeRepository.save(fee);
-        log.info("Membership fee set: levelId={}, validFrom={}, amountCents={}->{}, adminId={}",
-                level.getId(), validFrom, oldAmountCents, amountCents, admin.getId());
+        log.info("Membership fee set: cityId={}, levelId={}, validFrom={}, amountCents={}->{}, adminId={}",
+                city.getId(), level.getId(), validFrom, oldAmountCents, amountCents, admin.getId());
     }
 
-    private static MembershipFee createFee(MembershipLevel level, LocalDate validFrom) {
+    private static MembershipFee createFee(City city, MembershipLevel level, LocalDate validFrom) {
         MembershipFee fee = new MembershipFee();
+        fee.setCity(city);
         fee.setLevel(level);
         fee.setValidFrom(validFrom);
         return fee;

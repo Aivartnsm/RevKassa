@@ -320,6 +320,7 @@ class AdminMembershipFeeFlowTest {
     // Past months cannot be set through the API: written directly, as if saved back then
     private void pastFee(MembershipLevel feeLevel, YearMonth validFrom, long amountCents) {
         MembershipFee fee = new MembershipFee();
+        fee.setCity(admin.getHomeCity());
         fee.setLevel(entityManager.find(MembershipLevel.class, feeLevel.getId()));
         fee.setValidFrom(validFrom.atDay(1));
         fee.setAmountCents(amountCents);
@@ -333,9 +334,10 @@ class AdminMembershipFeeFlowTest {
     private void chargeThisMonth(MembershipLevel chargedLevel, long amountCents) {
         Member member = testSessions.createMember(MemberRoleEnum.MEMBER);
         entityManager.createNativeQuery("""
-                        insert into membership_charge (member_id, month, level_id, amount_cents, status, created_at)
-                        values (:memberId, :month, :levelId, :amountCents, 'CHARGED', now())""")
+                        insert into membership_charge (member_id, city_id, month, level_id, amount_cents, status, created_at)
+                        values (:memberId, :cityId, :month, :levelId, :amountCents, 'CHARGED', now())""")
                 .setParameter("memberId", member.getId())
+                .setParameter("cityId", member.getHomeCity().getId())
                 .setParameter("month", thisMonth.atDay(1))
                 .setParameter("levelId", chargedLevel.getId())
                 .setParameter("amountCents", amountCents)

@@ -245,13 +245,14 @@ Ainult lisatav. Linna kassa jääk = selle linna `sum(amount_cents)`; vahemälu 
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
+| city_id | bigint not null FK city | tasu maksavad liikmed, kelle kodulinn see on (B52d) |
 | level_id | bigint not null FK membership_level | |
 | amount_cents | bigint not null | ≥ 0; 0 = sellelt tasemelt tasu ei võeta |
 | valid_from | date not null | kuu esimene päev |
 | created_by | bigint not null FK member | admin |
 | created_at | timestamptz not null | |
 
-Unikaalne `(level_id, valid_from)`. Taseme tasu kuu jaoks on tema rida, mille `valid_from` on
+Unikaalne `(city_id, level_id, valid_from)`. Taseme tasu linnas kuu jaoks on selle linna rida, mille `valid_from` on
 hiliseim ≤ see kuu; rea puudumine = 0. Rida, mille kuu eest on sellelt tasemelt juba tasu võetud, ei muutu enam
 kunagi (tasu kopeeritakse `membership_charge`-i), nii et ajalugu jääb nähtavaks ja tasu tõus ei muuda varasemaid
 kuid. Veel võtmata kuu rida võib admin asendada (vale summa parandamine). `2_create.sql` tasusid ei loo (adminid määravad).
@@ -260,8 +261,9 @@ kuid. Veel võtmata kuu rida võib admin asendada (vale summa parandamine). `2_c
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
-| amount_cents | bigint not null | ≥ 0; algväärtus 3500 (35 €) |
-| valid_from | date not null | kuu esimene päev; unikaalne |
+| city_id | bigint not null FK city | tasu maksavad klubi liikmed, kelle kodulinn see on (B52d) |
+| amount_cents | bigint not null | ≥ 0; esimeses linnas algul 3500 (35 €), uues linnas rida pole = 0, kuni admin määrab |
+| valid_from | date not null | kuu esimene päev; unikaalne `(city_id, valid_from)` |
 | created_by | bigint FK member | null = skeemiga loodud algrida |
 | created_at | timestamptz not null | |
 
@@ -272,6 +274,7 @@ kuid. Veel võtmata kuu rida võib admin asendada (vale summa parandamine). `2_c
 |---|---|---|
 | id | bigint PK | |
 | member_id | bigint not null FK member | |
+| city_id | bigint not null FK city | liikme kodulinn tasu võtmisel, ei muutu (B52d) |
 | month | date not null | tasustatud kuu esimene päev |
 | level_id | bigint not null FK membership_level | liikme tase tasu võtmisel |
 | amount_cents | bigint not null | > 0, kopeeritud selle taseme `membership_fee`-st |
@@ -289,7 +292,8 @@ Kui tasu on 0, rida ei kirjutata.
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
-| number | text not null | unikaalne, `YYYY-NNNN` aasta kaupa; ka makse selgitus |
+| city_id | bigint not null FK city | linn, kelle saaja nimi ja IBAN arvel on; ei muutu (B52d) |
+| number | text not null | `YYYY-NNNN` linna ja aasta kaupa, unikaalne `(city_id, number)`; ka makse selgitus |
 | member_id | bigint not null FK member | |
 | email_to | text not null | kasutatud aadress, kopeeritud liikmelt |
 | amount_cents | bigint not null | > 0, võlg saatmise hetkel (`-balance_cents`) |
@@ -328,6 +332,7 @@ Arve on maksenõude kirje; see ei muuda kunagi saldot.
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
+| city_id | bigint not null FK city | korraldav linn, loomisel määratud, ei muutu; osaleda saavad kõigi linnade liikmed (B52e) |
 | name | text not null | nt "Jõulupidu 2026" |
 | starts_at | timestamptz not null | |
 | location | text | |
@@ -468,11 +473,11 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `stock_movement (product_id, created_at desc)`
 - `cash_movement (city_id, created_at desc, id desc)`; `cash_movement (purchase_id, type)` unikaalne, kui `purchase_id` pole null
 - `member_favourite (member_id, position)` unikaalne
-- `membership_fee (level_id, valid_from)` unikaalne
-- `membership_charge (member_id, month)` unikaalne; `membership_charge (month)`
-- `invoice (number)` unikaalne; `invoice (member_id, created_at desc)`
+- `membership_fee (city_id, level_id, valid_from)` unikaalne; `club_fee (city_id, valid_from)` unikaalne
+- `membership_charge (member_id, month)` unikaalne; `membership_charge (city_id, month)`
+- `invoice (city_id, number)` unikaalne; `invoice (city_id, created_at desc)`; `invoice (member_id, created_at desc)`
 - `membership_level (lower(name))` unikaalne
-- `event (starts_at desc)`
+- `event (starts_at desc)`; `event (city_id, starts_at desc)`
 - `event_level_fee (event_id, level_id, valid_from)` unikaalne (`NULLS NOT DISTINCT`)
 - `event_mandatory_level (event_id, level_id)` unikaalne
 - `event_participant (event_id, member_id)` unikaalne; `event_participant (member_id)`

@@ -8,6 +8,7 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
@@ -29,7 +30,7 @@ import java.util.List;
 
 /**
  * Charges the monthly fee: every member who is active, not exempt and joined before the month gets their level's fee
- * for that month (feeFor(level, month), never a later fee), as a membership_charge row and one MEMBERSHIP_FEE ledger
+ * in their home city for that month (feeFor(city, level, month), never a later fee), as a membership_charge row and one MEMBERSHIP_FEE ledger
  * row. A fee of 0 writes nothing. Running again only fills in members still missing, so a missed run is made up later
  * in the month and two runs never charge twice (member row lock + unique (member_id, month)).
  * An admin may waive a charged fee with a note (B24): the charge stays as WAIVED, so it is never charged again, and a
@@ -47,6 +48,7 @@ public class MembershipChargeService {
     private final MembershipFeeService membershipFeeService;
     private final ClubFeeService clubFeeService;
     private final AccountService accountService;
+    private final CityResolver cityResolver;
     private final AuditLogService auditLogService;
     private final TransactionTemplate transactionTemplate;
     private final Clock clock;
@@ -94,18 +96,22 @@ public class MembershipChargeService {
             return false;
         }
         MembershipLevel level = getValidLevelForShareBy(member.getLevel().getId());
+        City city = member.getHomeCity();
         boolean clubFee = member.getFlatFeeClub();
-        long amountCents = clubFee ? clubFeeService.feeFor(month) : membershipFeeService.feeFor(level.getId(), month);
+        long amountCents = clubFee
+                ? clubFeeService.feeFor(city, month) : membershipFeeService.feeFor(city, level.getId(), month);
         if (amountCents == 0) {
             return false;
         }
-        MembershipCharge charge = membershipChargeRepository.save(createCharge(member, month, level, amountCents, clubFee));
+        MembershipCharge charge = membershipChargeRepository.save(
+                createCharge(member, city, month, level, amountCents, clubFee));
         accountService.post(AccountPosting.membershipFee(charge));
         // Done by the monthly job, so by nobody
-        auditLogService.record(null, AuditEntry.of(AuditActionEnum.MEMBERSHIP_CHARGED).member(member).details(new AuditDetails()
+        auditLogService.record(null, AuditEntry.of(AuditActionEnum.MEMBERSHIP_CHARGED).member(member).city(city).details(new AuditDetails()
                 .add("kuu", AuditDetails.month(month))
                 .addEuro(clubFee ? "klubitasu" : "liikmemaks", amountCents)));
-        log.info("Membership fee charged: chargeId={}, memberId={}, month={}", charge.getId(), memberId, month);
+        log.info("Membership fee charged: chargeId={}, memberId={}, cityId={}, month={}", charge.getId(), memberId,
+                city.getId(), month);
         return true;
     }
 
@@ -113,9 +119,10 @@ public class MembershipChargeService {
      * @param month null = the current month
      */
     @Transactional(readOnly = true)
-    public MonthChargesDto getMonthCharges(YearMonth month) {
+    public MonthChargesDto getMonthCharges(Long cityId, YearMonth month) {
+        City city = cityResolver.getAdminCity(cityId);
         YearMonth shownMonth = month != null ? month : YearMonth.now(clock);
-        List<MembershipCharge> charges = membershipChargeRepository.findMonthCharges(shownMonth.atDay(1));
+        List<MembershipCharge> charges = membershipChargeRepository.findMonthCharges(city.getId(), shownMonth.atDay(1));
         MonthChargesDto dto = new MonthChargesDto();
         dto.setMonth(shownMonth);
         dto.setCharges(membershipChargeMapper.toMembershipChargeDtos(charges));
@@ -138,6 +145,7 @@ public class MembershipChargeService {
         markWaived(charge, admin, note);
         accountService.post(AccountPosting.membershipFeeWaiver(charge, note, admin));
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBERSHIP_CHARGE_WAIVED).member(member)
+                .city(charge.getCity())
                 .details(new AuditDetails()
                         .add("kuu", AuditDetails.month(YearMonth.from(charge.getMonth())))
                         .addEuro("summa", charge.getAmountCents())
@@ -207,10 +215,11 @@ public class MembershipChargeService {
         charge.setWaiveNote(note);
     }
 
-    private MembershipCharge createCharge(Member member, YearMonth month, MembershipLevel level, long amountCents,
-                                          boolean clubFee) {
+    private MembershipCharge createCharge(Member member, City city, YearMonth month, MembershipLevel level,
+                                          long amountCents, boolean clubFee) {
         MembershipCharge charge = new MembershipCharge();
         charge.setMember(member);
+        charge.setCity(city);
         charge.setMonth(month.atDay(1));
         charge.setLevel(level);
         charge.setAmountCents(amountCents);

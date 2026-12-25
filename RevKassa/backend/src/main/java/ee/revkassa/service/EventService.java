@@ -15,6 +15,7 @@ import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.event.EventMapper;
 import ee.revkassa.persistence.event.EventRepository;
@@ -55,7 +56,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Club events and their fee table (B28). A new event is a DRAFT that members do not see; publishing shows it to them
+ * Club events and their fee table (B28). The admin list is one city's; an event stays in the city it was created in,
+ * and changes to it go by its own id, never by the request's city (B52e). A new event is a DRAFT that members do not see; publishing shows it to them
  * and only then can sign-up be opened. Only DRAFT and PUBLISHED events can be changed. Nothing is deleted: a mistaken
  * event is cancelled. The fee table has price periods (from a date on) with a fee per level; saving it raises the
  * event's version, so it conflicts with a parallel edit of the event like any other change. Participants and their
@@ -78,12 +80,13 @@ public class EventService {
     private final MembershipLevelRepository membershipLevelRepository;
     private final EventMandatoryLevelRepository eventMandatoryLevelRepository;
     private final MemberRepository memberRepository;
+    private final CityResolver cityResolver;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public List<EventSummaryDto> getEvents() {
-        List<Event> events = eventRepository.findAllEvents();
+    public List<EventSummaryDto> getEvents(Long cityId) {
+        List<Event> events = eventRepository.findCityEvents(cityResolver.getAdminCity(cityId).getId());
         List<Long> eventIds = events.stream().map(Event::getId).toList();
         Map<Long, ParticipantTotal> totals = participantTotalsOf(eventIds);
         Map<Long, BudgetTotal> budgets = budgetTotalsOf(eventIds);
@@ -104,9 +107,11 @@ public class EventService {
      * A new event is a DRAFT with sign-up closed and no fees: the admin sets the fees, publishes, then opens sign-up.
      */
     @Transactional
-    public EventDto createEvent(EventCreateRequestDto request, Long adminId) {
+    public EventDto createEvent(Long cityId, EventCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
         Event event = eventMapper.toEvent(request);
         normalizeTexts(event);
+        event.setCity(city);
         event.setStatus(EventStatusEnum.DRAFT);
         event.setSignupOpen(false);
         event.setCreatedBy(memberRepository.getReferenceById(adminId));
@@ -118,7 +123,7 @@ public class EventService {
         recordInAuditLog(AuditActionEnum.EVENT_CREATED, event, adminId, new AuditDetails()
                 .add("algus", AuditDetails.time(event.getStartsAt()))
                 .add("koht", event.getLocation()));
-        log.info("Event created: eventId={}, adminId={}", event.getId(), adminId);
+        log.info("Event created: eventId={}, cityId={}, adminId={}", event.getId(), city.getId(), adminId);
         return toEventDto(event);
     }
 
@@ -191,7 +196,8 @@ public class EventService {
     private void recordInAuditLog(AuditActionEnum action, Event event, Long adminId, AuditDetails details) {
         auditLogService.record(adminId, AuditEntry.of(action)
                 .target(AuditTargetTypeEnum.EVENT, event.getId(), event.getName())
-                .details(details));
+                .details(details)
+                .city(event.getCity()));
     }
 
     // Read before the change is applied; a long description is only mentioned, not copied
@@ -208,11 +214,11 @@ public class EventService {
     }
 
     /**
-     * Draft and published events from now on, soonest first: the admin overview card.
+     * The city's draft and published events from now on, soonest first: the admin overview card.
      */
     @Transactional(readOnly = true)
-    public List<UpcomingEventDto> getUpcomingEvents(int limit) {
-        List<Event> events = eventRepository.findUpcoming(now(), PageRequest.of(0, limit));
+    public List<UpcomingEventDto> getUpcomingEvents(City city, int limit) {
+        List<Event> events = eventRepository.findUpcoming(city.getId(), now(), PageRequest.of(0, limit));
         Map<Long, ParticipantTotal> totals = participantTotalsOf(events.stream().map(Event::getId).toList());
         return events.stream()
                 .map(event -> toUpcomingEventDto(event, totals))
@@ -360,7 +366,7 @@ public class EventService {
         }
     }
 
-    // Active members of the mandatory levels with no row on the event; nobody when no level is mandatory
+    // Active members of the mandatory levels in the event's city with no row on the event; nobody when no level is mandatory
     List<Member> findMissingMandatory(Long eventId, List<Long> mandatoryLevelIds) {
         return mandatoryLevelIds.isEmpty() ? List.of() : memberRepository.findMissingMandatory(eventId, mandatoryLevelIds);
     }

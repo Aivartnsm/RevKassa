@@ -12,9 +12,10 @@ public interface EventMandatoryLevelRepository extends JpaRepository<EventMandat
     @Query("select m.level.id from EventMandatoryLevel m where m.event.id = :eventId order by m.level.id")
     List<Long> findLevelIds(Long eventId);
 
-    // The events among these where this level must take part
-    @Query("select m.event.id from EventMandatoryLevel m where m.event.id in :eventIds and m.level.id = :levelId")
-    List<Long> findEventIdsMandatoryFor(Collection<Long> eventIds, Long levelId);
+    // The events among these where a member of this level and home city must take part
+    @Query("select m.event.id from EventMandatoryLevel m where m.event.id in :eventIds and m.level.id = :levelId "
+            + "and m.event.city.id = :homeCityId")
+    List<Long> findEventIdsMandatoryFor(Collection<Long> eventIds, Long levelId, Long homeCityId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("delete from EventMandatoryLevel m where m.event.id = :eventId")

@@ -364,6 +364,7 @@ class AdminEventAssistantFlowTest {
 
     private Event event(String name, String description) {
         Event created = new Event();
+        created.setCity(admin.getHomeCity());
         created.setName(name);
         created.setStartsAt(OffsetDateTime.parse("2026-12-12T19:00:00+02:00"));
         created.setLocation("Salajane saal");

@@ -10,6 +10,8 @@ import java.util.List;
 @Data
 public class EventDto implements Serializable {
     private Long eventId;
+    private Long cityId;
+    private String cityName;
     private String name;
     private OffsetDateTime startsAt;
     private String location;
@@ -24,7 +26,7 @@ public class EventDto implements Serializable {
     // Send back with PUT and PUT fees; saving fees also raises it
     private Long version;
     private List<Long> mandatoryLevelIds;
-    // Active members of the mandatory levels with no row on the event (a removed member is not missing)
+    // Active members of the mandatory levels in the event's city with no row on the event (a removed member is not missing)
     private long missingMandatoryCount;
     // Active participants only
     private long participantCount;

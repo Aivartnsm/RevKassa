@@ -17,27 +17,28 @@ public interface EventRepository extends JpaRepository<Event, Long> {
     String ACTIVE_PARTICIPATION = "select p.id from EventParticipant p where p.event = e and p.member.id = :memberId "
             + "and p.status = ee.revkassa.persistence.eventparticipant.EventParticipantStatusEnum.ACTIVE";
 
-    // Open events (draft or published) first, the soonest first; then closed and cancelled ones, the newest first
-    @Query("select e from Event e "
+    // One city's events: open ones (draft or published) first, the soonest first; then closed and cancelled ones, the newest first
+    @Query("select e from Event e where e.city.id = :cityId "
             + "order by case when e.status in " + OPEN_STATUSES + " then 0 else 1 end, "
             + "case when e.status in " + OPEN_STATUSES + " then e.startsAt end asc, "
             + "e.startsAt desc, e.id desc")
-    List<Event> findAllEvents();
+    List<Event> findCityEvents(Long cityId);
 
-    @Query("select e from Event e where e.status in " + OPEN_STATUSES + " and e.startsAt >= :from order by e.startsAt, e.id")
-    List<Event> findUpcoming(OffsetDateTime from, Pageable pageable);
+    @Query("select e from Event e where e.city.id = :cityId and e.status in " + OPEN_STATUSES
+            + " and e.startsAt >= :from order by e.startsAt, e.id")
+    List<Event> findUpcoming(Long cityId, OffsetDateTime from, Pageable pageable);
 
-    // Published events from a moment on, and earlier published ones the member takes part in; soonest first
-    @Query("select e from Event e where e.status = ee.revkassa.persistence.event.EventStatusEnum.PUBLISHED "
+    // Every city's published events from a moment on, and earlier published ones the member takes part in; soonest first
+    @Query("select e from Event e join fetch e.city where e.status = ee.revkassa.persistence.event.EventStatusEnum.PUBLISHED "
             + "and (e.startsAt >= :from or exists (" + ACTIVE_PARTICIPATION + ")) order by e.startsAt, e.id")
     List<Event> findPublishedForMember(Long memberId, OffsetDateTime from);
 
     // Closed events the member took part in, the newest first
-    @Query("select e from Event e where e.status = ee.revkassa.persistence.event.EventStatusEnum.CLOSED "
+    @Query("select e from Event e join fetch e.city where e.status = ee.revkassa.persistence.event.EventStatusEnum.CLOSED "
             + "and exists (" + ACTIVE_PARTICIPATION + ") order by e.startsAt desc, e.id desc")
     List<Event> findClosedForMember(Long memberId, Pageable pageable);
 
-    @Query("select e from Event e join fetch e.createdBy where e.id = :id")
+    @Query("select e from Event e join fetch e.createdBy join fetch e.city where e.id = :id")
     Optional<Event> findWithCreator(Long id);
 
     // Row lock: status changes and participant changes of one event run one after another

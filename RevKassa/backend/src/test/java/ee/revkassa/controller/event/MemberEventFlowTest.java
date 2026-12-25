@@ -323,6 +323,7 @@ class MemberEventFlowTest {
     // From the start: full 15 €, youth 8 €; from 01.12: full 25 €, youth has no row (= 0)
     private Event event(OffsetDateTime startsAt, EventStatusEnum status, boolean signupOpen) {
         Event event = new Event();
+        event.setCity(entityManager.find(Member.class, admin.getId()).getHomeCity());
         event.setName("Üritus " + COUNTER.incrementAndGet());
         event.setStartsAt(startsAt);
         event.setStatus(status);

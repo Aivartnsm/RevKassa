@@ -30,7 +30,7 @@ public class AdminDashboardController {
                     + "figures count products for sale only: LOW = 0 up to the warning level, NEGATIVE = below 0. "
                     + "largestDebts and topProducts hold at most 5 rows; undone purchases are not counted. "
                     + "upcomingEvents: at most 3 draft or published events from now on, soonest first, with status and active "
-                    + "participants. Pending payments, stock, topProducts and recentPurchases "
+                    + "participants. Pending payments, stock, topProducts, upcomingEvents and recentPurchases "
                     + "are the given city's. "
                     + "Admin password session only.")
     @ApiResponses(value = {

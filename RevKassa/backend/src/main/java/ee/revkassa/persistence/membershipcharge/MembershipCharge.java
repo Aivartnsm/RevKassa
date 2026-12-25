@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.membershipcharge;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import jakarta.persistence.*;
@@ -12,8 +13,8 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 /**
- * One member's monthly fee for one month, with the level and amount of the moment it was charged: a later fee or level
- * change never alters it. At most one per member and month (unique index).
+ * One member's monthly fee for one month, with the city, level and amount of the moment it was charged: a later fee,
+ * level or home city change never alters it. At most one per member and month (unique index).
  */
 @Getter
 @Setter
@@ -29,6 +30,12 @@ public class MembershipCharge {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
+
+    // The member's home city when charged
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
     // Always the first day of a month
     @NotNull

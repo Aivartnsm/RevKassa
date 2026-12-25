@@ -6,6 +6,7 @@ import ee.revkassa.controller.admin.invoice.dto.InvoiceDto;
 import ee.revkassa.controller.admin.invoice.dto.InvoicePageDto;
 import ee.revkassa.controller.admin.invoice.dto.InvoicePreviewDto;
 import ee.revkassa.controller.admin.invoice.dto.InvoiceSendResultDto;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.service.InvoiceService;
@@ -40,9 +41,9 @@ public class AdminInvoiceController {
     private final InvoiceService invoiceService;
 
     @GetMapping("/candidates")
-    @Operation(summary = "Members in debt to invoice, largest debt first",
+    @Operation(summary = "Members in debt to the city to invoice, largest debt first",
             description = "Also deactivated members (active = false): their debt is still owed. lastInvoiceAt and "
-                    + "lastInvoiceStatus describe the newest invoice. defaultSelected is false when an invoice reached "
+                    + "lastInvoiceStatus describe the city's newest invoice. defaultSelected is false when an invoice reached "
                     + "the member in the last 7 days. Admin password session only.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK (empty list when nobody is in debt)"),
@@ -50,16 +51,19 @@ public class AdminInvoiceController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<InvoiceCandidateDto> getCandidates() {
-        return invoiceService.getCandidates();
+    public List<InvoiceCandidateDto> getCandidates(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
+        return invoiceService.getCandidates(cityId);
     }
 
     @GetMapping("/preview")
     @Operation(summary = "The invoice email a member would get now: recipient, subject and body",
-            description = "Nothing is saved or sent. The number is the next free one and is not reserved. "
+            description = "Nothing is saved or sent. The debt, payee, IBAN and number are the city's. The number is the next free one and is not reserved. "
                     + "Admin password session only.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
@@ -70,19 +74,22 @@ public class AdminInvoiceController {
             @ApiResponse(responseCode = "403", description = "Member has no debt (146), not an admin password "
                     + "session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "404", description = "No such member (101), payee name or IBAN not set (131)",
+            @ApiResponse(responseCode = "404", description = "No such member or city (101), payee name or IBAN not set (131)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public InvoicePreviewDto getPreview(@RequestParam Long memberId) {
-        return invoiceService.getPreview(memberId);
+    public InvoicePreviewDto getPreview(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestParam Long memberId) {
+        return invoiceService.getPreview(cityId, memberId);
     }
 
     @PostMapping
-    @Operation(summary = "Create and email an invoice to each listed member",
+    @Operation(summary = "Create and email the city's invoice to each listed member",
             description = "Each member separately: SENT, FAILED (saved with the mail server's error, can be resent) or "
-                    + "SKIPPED with skipReason NOT_IN_DEBT, MEMBER_NOT_FOUND or ERROR (nothing saved). One bad address "
+                    + "SKIPPED with skipReason NOT_IN_DEBT, MEMBER_NOT_FOUND or ERROR (nothing saved). A debt to "
+                    + "another city counts as NOT_IN_DEBT. One bad address "
                     + "does not stop the others. Balances never change. Ids listed twice are invoiced once. "
                     + "Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
@@ -94,18 +101,20 @@ public class AdminInvoiceController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "404", description = "Payee name or IBAN not set (131): nothing was sent",
+            @ApiResponse(responseCode = "404", description = "Payee name or IBAN not set (131), no such city (101): nothing was sent",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<InvoiceSendResultDto> sendInvoices(@RequestBody @Valid InvoiceCreateRequestDto invoiceCreateRequest,
-                                                   @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return invoiceService.sendInvoices(invoiceCreateRequest, principal.memberId());
+    public List<InvoiceSendResultDto> sendInvoices(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid InvoiceCreateRequestDto invoiceCreateRequest,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return invoiceService.sendInvoices(cityId, invoiceCreateRequest, principal.memberId());
     }
 
     @GetMapping
-    @Operation(summary = "Invoices, newest first, 20 per page",
+    @Operation(summary = "The city's invoices, newest first, 20 per page",
             description = "Only one member's when memberId is given. Admin password session only.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
@@ -116,16 +125,20 @@ public class AdminInvoiceController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public InvoicePageDto getInvoices(@RequestParam(required = false) Long memberId,
-                                      @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
-        return invoiceService.getInvoices(memberId, page);
+    public InvoicePageDto getInvoices(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestParam(required = false) Long memberId,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
+        return invoiceService.getInvoices(cityId, memberId, page);
     }
 
     @PostMapping("/{invoiceId}/resend")
-    @Operation(summary = "Send a FAILED invoice again, with the same number, amount and due date",
+    @Operation(summary = "Send a FAILED invoice again, with the same city, number, amount and due date",
             description = "Goes to the member's current email, so correct the address first. Answers with the invoice "
                     + "also when sending fails again: then it is still FAILED with the new error. "
                     + "Needs the X-XSRF-TOKEN header.")

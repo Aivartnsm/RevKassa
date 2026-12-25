@@ -145,6 +145,8 @@ CREATE TABLE member_favourite (
 -- Table: membership_fee
 CREATE TABLE membership_fee (
     id           bigint      GENERATED ALWAYS AS IDENTITY,
+    -- Every city sets its own fees (B52d)
+    city_id      bigint      NOT NULL,
     level_id     bigint      NOT NULL,
     amount_cents bigint      NOT NULL,
     valid_from   date        NOT NULL,
@@ -159,6 +161,7 @@ CREATE TABLE membership_fee (
 -- The 35€ club's monthly fee, from a month on; it replaces the level's fee for club members
 CREATE TABLE club_fee (
     id           bigint      GENERATED ALWAYS AS IDENTITY,
+    city_id      bigint      NOT NULL,
     amount_cents bigint      NOT NULL,
     valid_from   date        NOT NULL,
     created_by   bigint,
@@ -171,6 +174,8 @@ CREATE TABLE club_fee (
 CREATE TABLE membership_charge (
     id           bigint      GENERATED ALWAYS AS IDENTITY,
     member_id    bigint      NOT NULL,
+    -- The member's home city when charged
+    city_id      bigint      NOT NULL,
     month        date        NOT NULL,
     level_id     bigint      NOT NULL,
     amount_cents bigint      NOT NULL,
@@ -190,6 +195,8 @@ CREATE TABLE membership_charge (
 -- Table: invoice
 CREATE TABLE invoice (
     id           bigint      GENERATED ALWAYS AS IDENTITY,
+    -- Whose IBAN is on it; numbered per city
+    city_id      bigint      NOT NULL,
     number       text        NOT NULL,
     member_id    bigint      NOT NULL,
     email_to     text        NOT NULL,
@@ -248,6 +255,7 @@ CREATE TABLE organisation (
 -- Table: event
 CREATE TABLE event (
     id          bigint      GENERATED ALWAYS AS IDENTITY,
+    city_id     bigint      NOT NULL,
     name        text        NOT NULL,
     starts_at   timestamptz NOT NULL,
     location    text,
@@ -460,15 +468,19 @@ ALTER TABLE payment ADD CONSTRAINT fk_payment_decided_by FOREIGN KEY (decided_by
 ALTER TABLE member_favourite ADD CONSTRAINT fk_member_favourite_member_id FOREIGN KEY (member_id) REFERENCES member (id) ON DELETE CASCADE;
 ALTER TABLE member_favourite ADD CONSTRAINT fk_member_favourite_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 
+ALTER TABLE club_fee ADD CONSTRAINT fk_club_fee_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE club_fee ADD CONSTRAINT fk_club_fee_created_by FOREIGN KEY (created_by) REFERENCES member (id);
+ALTER TABLE membership_fee ADD CONSTRAINT fk_membership_fee_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE membership_fee ADD CONSTRAINT fk_membership_fee_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
 ALTER TABLE membership_fee ADD CONSTRAINT fk_membership_fee_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
 ALTER TABLE membership_charge ADD CONSTRAINT fk_membership_charge_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE membership_charge ADD CONSTRAINT fk_membership_charge_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE membership_charge ADD CONSTRAINT fk_membership_charge_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
 ALTER TABLE membership_charge ADD CONSTRAINT fk_membership_charge_waived_by FOREIGN KEY (waived_by) REFERENCES member (id);
 
 ALTER TABLE invoice ADD CONSTRAINT fk_invoice_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE invoice ADD CONSTRAINT fk_invoice_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE invoice ADD CONSTRAINT fk_invoice_sent_by FOREIGN KEY (sent_by) REFERENCES member (id);
 
 ALTER TABLE trusted_device ADD CONSTRAINT fk_trusted_device_created_by FOREIGN KEY (created_by) REFERENCES member (id);
@@ -482,6 +494,7 @@ ALTER TABLE organisation ADD CONSTRAINT fk_organisation_updated_by FOREIGN KEY (
 ALTER TABLE organisation ADD CONSTRAINT fk_organisation_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 
+ALTER TABLE event ADD CONSTRAINT fk_event_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE event ADD CONSTRAINT fk_event_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
 ALTER TABLE event_level_fee ADD CONSTRAINT fk_event_level_fee_event_id FOREIGN KEY (event_id) REFERENCES event (id) ON DELETE CASCADE;
@@ -537,11 +550,12 @@ CREATE INDEX ix_cash_movement_city_id_created_at ON cash_movement (city_id, crea
 CREATE UNIQUE INDEX ux_cash_movement_purchase_id_type ON cash_movement (purchase_id, type) WHERE purchase_id IS NOT NULL;
 CREATE INDEX ix_stock_movement_product_id_created_at ON stock_movement (product_id, created_at DESC);
 CREATE UNIQUE INDEX ux_member_favourite_member_id_position ON member_favourite (member_id, position);
-CREATE UNIQUE INDEX ux_membership_fee_level_id_valid_from ON membership_fee (level_id, valid_from);
-CREATE UNIQUE INDEX ux_club_fee_valid_from ON club_fee (valid_from);
+CREATE UNIQUE INDEX ux_membership_fee_city_id_level_id_valid_from ON membership_fee (city_id, level_id, valid_from);
+CREATE UNIQUE INDEX ux_club_fee_city_id_valid_from ON club_fee (city_id, valid_from);
 CREATE UNIQUE INDEX ux_membership_charge_member_id_month ON membership_charge (member_id, month);
-CREATE INDEX ix_membership_charge_month ON membership_charge (month);
-CREATE UNIQUE INDEX ux_invoice_number ON invoice (number);
+CREATE INDEX ix_membership_charge_city_id_month ON membership_charge (city_id, month);
+CREATE UNIQUE INDEX ux_invoice_city_id_number ON invoice (city_id, number);
+CREATE INDEX ix_invoice_city_id_created_at ON invoice (city_id, created_at DESC);
 CREATE INDEX ix_invoice_member_id_created_at ON invoice (member_id, created_at DESC);
 CREATE UNIQUE INDEX ux_trusted_device_token_hash ON trusted_device (token_hash);
 CREATE INDEX ix_trusted_device_city_id ON trusted_device (city_id);
@@ -551,6 +565,7 @@ CREATE UNIQUE INDEX ux_password_token_token_hash ON password_token (token_hash);
 CREATE INDEX ix_password_token_member_id ON password_token (member_id);
 CREATE UNIQUE INDEX ux_membership_level_name ON membership_level (lower(name));
 CREATE INDEX ix_event_starts_at ON event (starts_at DESC);
+CREATE INDEX ix_event_city_id_starts_at ON event (city_id, starts_at DESC);
 CREATE UNIQUE INDEX ux_event_level_fee_event_id_level_id_valid_from ON event_level_fee (event_id, level_id, valid_from) NULLS NOT DISTINCT;
 CREATE UNIQUE INDEX ux_event_mandatory_level_event_id_level_id ON event_mandatory_level (event_id, level_id);
 CREATE UNIQUE INDEX ux_event_participant_event_id_member_id ON event_participant (event_id, member_id);
@@ -563,10 +578,10 @@ CREATE INDEX ix_valve_report_city_id_created_at ON valve_report (city_id, create
 CREATE INDEX ix_image_library_search_name ON image_library (search_name);
 
 -- initial data: viis liikmetaset (adminid saavad ümber nimetada, lisada, järjestada, maha võtta)
--- The club fee starts at 35 € (created_by null: set with the schema, not by an admin)
-INSERT INTO club_fee (amount_cents, valid_from) VALUES (3500, '2026-01-01');
 -- The first city; the admin renames it and adds the others in the app
 INSERT INTO city (name) VALUES ('Tallinn');
+-- The first city's club fee starts at 35 € (created_by null: set with the schema, not by an admin)
+INSERT INTO club_fee (city_id, amount_cents, valid_from) SELECT id, 3500, '2026-01-01' FROM city;
 INSERT INTO membership_level (name, sort_order) VALUES ('Täisliige', 1);
 INSERT INTO membership_level (name, sort_order) VALUES ('Noorliige', 2);
 INSERT INTO membership_level (name, sort_order) VALUES ('Vilistlane', 3);

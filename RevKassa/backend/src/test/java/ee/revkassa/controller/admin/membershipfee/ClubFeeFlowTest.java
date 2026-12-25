@@ -215,6 +215,7 @@ class ClubFeeFlowTest {
 
     private void levelFee(YearMonth validFrom, long amountCents) {
         MembershipFee fee = new MembershipFee();
+        fee.setCity(admin.getHomeCity());
         fee.setLevel(level);
         fee.setValidFrom(validFrom.atDay(1));
         fee.setAmountCents(amountCents);

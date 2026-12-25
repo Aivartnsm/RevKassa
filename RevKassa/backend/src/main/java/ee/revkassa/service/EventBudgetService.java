@@ -138,7 +138,8 @@ public class EventBudgetService {
     private void recordInAuditLog(AuditActionEnum action, Event event, Long adminId, AuditDetails details) {
         auditLogService.record(adminId, AuditEntry.of(action)
                 .target(AuditTargetTypeEnum.EVENT, event.getId(), event.getName())
-                .details(details));
+                .details(details)
+                .city(event.getCity()));
     }
 
     // ---- reading ----
