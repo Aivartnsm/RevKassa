@@ -58,6 +58,7 @@ public interface ProductMapper {
     List<StockToCheckDto> toStockToCheckDtos(List<Product> products);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "city", ignore = true)
     @Mapping(source = "name", target = "name")
     @Mapping(source = "style", target = "style")
     @Mapping(source = "volumeMl", target = "volumeMl")
@@ -76,6 +77,7 @@ public interface ProductMapper {
     Product toProduct(ProductCreateRequestDto request);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "city", ignore = true)
     @Mapping(source = "name", target = "name")
     @Mapping(source = "style", target = "style")
     @Mapping(source = "volumeMl", target = "volumeMl")

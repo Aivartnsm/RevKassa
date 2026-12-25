@@ -32,7 +32,7 @@ public class PaymentController {
 
     @GetMapping("/details")
     @Operation(summary = "Where to transfer money: recipient name, IBAN and a suggested description",
-            description = "Any logged-in member (PIN or password). The admin sets the recipient and IBAN "
+            description = "Any logged-in member (PIN or password). The details of the member's home city. The admin sets the recipient and IBAN "
                     + "(/api/admin/organisation); the description carries the member's name so the admin recognises the "
                     + "transfer on the bank statement.")
     @ApiResponses(value = {
@@ -53,7 +53,8 @@ public class PaymentController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Report a bank transfer you made: amount and an optional reference",
-            description = "Any logged-in member (PIN or password), always for themselves. The payment is PENDING and the "
+            description = "Any logged-in member (PIN or password), always for themselves and to "
+                    + "their home city's account. The payment is PENDING and the "
                     + "balance does not change until an admin confirms it. No upper limit on the amount. Reporting the "
                     + "same transfer twice makes two payments; the admin rejects the extra one. "
                     + "Needs the X-XSRF-TOKEN header.")

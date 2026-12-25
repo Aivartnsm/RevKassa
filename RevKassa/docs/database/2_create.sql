@@ -47,6 +47,8 @@ CREATE TABLE member (
 -- Table: product
 CREATE TABLE product (
     id                  bigint      GENERATED ALWAYS AS IDENTITY,
+    -- Every city has its own products and stock (B52b)
+    city_id             bigint      NOT NULL,
     name                text        NOT NULL,
     style               text,
     volume_ml           integer,
@@ -84,6 +86,7 @@ CREATE TABLE product_image (
 CREATE TABLE purchase (
     id             bigint      GENERATED ALWAYS AS IDENTITY,
     member_id      bigint      NOT NULL,
+    city_id        bigint      NOT NULL,
     total_cents    bigint      NOT NULL,
     status         text        NOT NULL,
     created_at     timestamptz NOT NULL DEFAULT now(),
@@ -114,6 +117,8 @@ CREATE TABLE purchase_line (
 CREATE TABLE payment (
     id            bigint      GENERATED ALWAYS AS IDENTITY,
     member_id     bigint      NOT NULL,
+    -- Whose bank account it was paid to (B52c)
+    city_id       bigint      NOT NULL,
     amount_cents  bigint      NOT NULL,
     method        text        NOT NULL,
     reference     text,
@@ -358,10 +363,11 @@ CREATE TABLE audit_log (
     CONSTRAINT ck_audit_log_actor_name CHECK (actor_id IS NULL OR actor_name IS NOT NULL)
 );
 
--- Table: valve_level — the levels whose members may keep watch (valve); admins always may
+-- Table: valve_level — the levels whose members may keep watch (valve) in a city; admins always may
 CREATE TABLE valve_level (
+    city_id  bigint NOT NULL,
     level_id bigint NOT NULL,
-    CONSTRAINT valve_level_pk PRIMARY KEY (level_id)
+    CONSTRAINT valve_level_pk PRIMARY KEY (city_id, level_id)
 );
 
 -- Table: valve_report — what a member on watch left: notes for the next one, and whether they counted the beer and
@@ -369,6 +375,7 @@ CREATE TABLE valve_level (
 CREATE TABLE valve_report (
     id                  bigint      GENERATED ALWAYS AS IDENTITY,
     member_id           bigint      NOT NULL,
+    city_id             bigint      NOT NULL,
     note                text,
     products_counted    integer,
     cash_counted_cents  bigint,
@@ -399,6 +406,8 @@ CREATE TABLE image_library (
 -- balance alone and puts the money here instead.
 CREATE TABLE cash_movement (
     id           bigint      GENERATED ALWAYS AS IDENTITY,
+    -- Every city has its own cash box (B52c)
+    city_id      bigint      NOT NULL,
     type         text        NOT NULL,
     amount_cents bigint      NOT NULL,
     purchase_id  bigint,
@@ -433,6 +442,9 @@ CREATE TABLE stock_movement (
 ALTER TABLE member ADD CONSTRAINT fk_member_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
 ALTER TABLE member ADD CONSTRAINT fk_member_home_city_id FOREIGN KEY (home_city_id) REFERENCES city (id);
 
+ALTER TABLE product ADD CONSTRAINT fk_product_city_id FOREIGN KEY (city_id) REFERENCES city (id);
+
+ALTER TABLE purchase ADD CONSTRAINT fk_purchase_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE purchase ADD CONSTRAINT fk_purchase_member_id FOREIGN KEY (member_id) REFERENCES member (id);
 ALTER TABLE purchase ADD CONSTRAINT fk_purchase_reversed_by FOREIGN KEY (reversed_by) REFERENCES member (id);
 
@@ -441,6 +453,7 @@ ALTER TABLE product_image ADD CONSTRAINT fk_product_image_product_id FOREIGN KEY
 ALTER TABLE purchase_line ADD CONSTRAINT fk_purchase_line_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 
 ALTER TABLE payment ADD CONSTRAINT fk_payment_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE payment ADD CONSTRAINT fk_payment_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE payment ADD CONSTRAINT fk_payment_decided_by FOREIGN KEY (decided_by) REFERENCES member (id);
 
 -- lemmikud on eelistus, mitte pearaamat: liikme kustutamine kustutab ka need
@@ -492,13 +505,16 @@ ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_membership_charge_id F
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_event_participant_id FOREIGN KEY (event_participant_id) REFERENCES event_participant (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
+ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
 ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_actor_id FOREIGN KEY (actor_id) REFERENCES member (id);
+ALTER TABLE valve_level ADD CONSTRAINT fk_valve_level_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE valve_level ADD CONSTRAINT fk_valve_level_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id) ON DELETE CASCADE;
+ALTER TABLE valve_report ADD CONSTRAINT fk_valve_report_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE valve_report ADD CONSTRAINT fk_valve_report_member_id FOREIGN KEY (member_id) REFERENCES member (id);
 ALTER TABLE image_library ADD CONSTRAINT fk_image_library_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
@@ -507,15 +523,17 @@ CREATE UNIQUE INDEX ux_city_name ON city (lower(name));
 CREATE INDEX ix_member_home_city_id ON member (home_city_id);
 CREATE UNIQUE INDEX ux_member_email ON member (lower(email));
 CREATE UNIQUE INDEX ux_member_pin_hmac ON member (pin_hmac);
+CREATE INDEX ix_product_city_id ON product (city_id);
+CREATE INDEX ix_purchase_city_id_created_at ON purchase (city_id, created_at DESC);
 CREATE INDEX ix_purchase_member_id_created_at ON purchase (member_id, created_at DESC);
 CREATE UNIQUE INDEX ux_purchase_request_id ON purchase (request_id);
-CREATE INDEX ix_payment_status_reported_at ON payment (status, reported_at);
+CREATE INDEX ix_payment_city_id_status_reported_at ON payment (city_id, status, reported_at);
 CREATE INDEX ix_payment_member_id_status_reported_at ON payment (member_id, status, reported_at DESC);
 CREATE UNIQUE INDEX ux_account_entry_payment_id ON account_entry (payment_id);
 -- liikmemaksul kõige rohkem üks MEMBERSHIP_FEE ja üks MEMBERSHIP_FEE_WAIVER rida
 CREATE UNIQUE INDEX ux_account_entry_membership_charge_id_type ON account_entry (membership_charge_id, type);
 CREATE INDEX ix_account_entry_member_id_created_at ON account_entry (member_id, created_at DESC);
-CREATE INDEX ix_cash_movement_created_at ON cash_movement (created_at DESC, id DESC);
+CREATE INDEX ix_cash_movement_city_id_created_at ON cash_movement (city_id, created_at DESC, id DESC);
 CREATE UNIQUE INDEX ux_cash_movement_purchase_id_type ON cash_movement (purchase_id, type) WHERE purchase_id IS NOT NULL;
 CREATE INDEX ix_stock_movement_product_id_created_at ON stock_movement (product_id, created_at DESC);
 CREATE UNIQUE INDEX ux_member_favourite_member_id_position ON member_favourite (member_id, position);
@@ -541,7 +559,7 @@ CREATE INDEX ix_event_budget_line_event_id_category ON event_budget_line (event_
 CREATE INDEX ix_audit_log_created_at ON audit_log (created_at DESC, id DESC);
 CREATE INDEX ix_audit_log_actor_id_created_at ON audit_log (actor_id, created_at DESC);
 CREATE INDEX ix_audit_log_category_created_at ON audit_log (category, created_at DESC);
-CREATE INDEX ix_valve_report_created_at ON valve_report (created_at DESC, id DESC);
+CREATE INDEX ix_valve_report_city_id_created_at ON valve_report (city_id, created_at DESC, id DESC);
 CREATE INDEX ix_image_library_search_name ON image_library (search_name);
 
 -- initial data: viis liikmetaset (adminid saavad ümber nimetada, lisada, järjestada, maha võtta)
@@ -555,7 +573,7 @@ INSERT INTO membership_level (name, sort_order) VALUES ('Vilistlane', 3);
 INSERT INTO membership_level (name, sort_order) VALUES ('Toetajaliige', 4);
 INSERT INTO membership_level (name, sort_order) VALUES ('Auliige', 5);
 -- initial data: täisliikmed peavad valvet (B47)
-INSERT INTO valve_level (level_id) SELECT id FROM membership_level WHERE name = 'Täisliige';
+INSERT INTO valve_level (city_id, level_id) SELECT c.id, l.id FROM city c CROSS JOIN membership_level l WHERE l.name = 'Täisliige';
 
 -- initial data: ühingu andmete rida, tühi kuni admin täidab (B39)
 INSERT INTO organisation (city_id) SELECT id FROM city;

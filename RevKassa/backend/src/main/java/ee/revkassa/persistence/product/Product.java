@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.product;
 
+import ee.revkassa.persistence.city.City;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -20,6 +21,12 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
+
+    // Every city sells its own products; set when the product is created, never changed
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
     @NotNull
     @Column(name = "name", nullable = false, length = Integer.MAX_VALUE)

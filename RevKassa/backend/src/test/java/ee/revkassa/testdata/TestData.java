@@ -58,8 +58,14 @@ public class TestData {
         entityManager.flush();
     }
 
+    // In the first city, like the members made here
     public Product product(String name, long priceCents, int sortOrder, boolean active) {
+        return product(name, priceCents, sortOrder, active, firstCity());
+    }
+
+    public Product product(String name, long priceCents, int sortOrder, boolean active, City city) {
         Product product = new Product();
+        product.setCity(city);
         product.setName(name);
         product.setStyle("Lager");
         product.setVolumeMl(500);

@@ -106,6 +106,7 @@ Link kehtib, kui `used_at is null` ja `expires_at > now()`. Ühekordne.
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
+| city_id | bigint not null FK city | iga linn müüb oma tooteid, laoseis käib tootega kaasas; loomisel määratud, ei muutu (B52b) |
 | name | text not null | nt "Saku Originaal" |
 | style | text | nt "Lager", valikuline |
 | volume_ml | integer | nt 500 |
@@ -136,6 +137,7 @@ Pilt on andmebaasis, et öine varukoopia sisaldaks ka pilte. Pildi eemaldamisel 
 |---|---|---|
 | id | bigint PK | |
 | member_id | bigint not null FK member | |
+| city_id | bigint not null FK city | linn, kus ost tehti (tahvli linn või telefonis valitud); kõik read selle linna toodetest (B52b) |
 | total_cents | bigint not null | ridade summa, > 0 |
 | status | text not null | `COMPLETED` \| `REVERSED` |
 | created_at | timestamptz not null | |
@@ -173,6 +175,7 @@ numeratsioon lukustavad linna rea (`SELECT … FOR UPDATE`).
 |---|---|---|
 | id | bigint PK | |
 | member_id | bigint not null FK member | kes maksis |
+| city_id | bigint not null FK city | linn, kelle IBAN-ile maksti; selle linna admin kinnitab, ei muutu (B52c) |
 | amount_cents | bigint not null | > 0 |
 | method | text not null | `BANK_TRANSFER` (ainus viis; veerg jääb tulevase kaarditerminali jaoks) |
 | reference | text | panga viide / liikme märkus |
@@ -187,11 +190,12 @@ numeratsioon lukustavad linna rea (`SELECT … FOR UPDATE`).
 |---|---|---|
 | member_id | bigint not null FK member | PK osa 1 |
 | product_id | bigint not null FK product | PK osa 2 |
-| position | integer not null | järjekord liikme ostuvaates, 0-põhine; liikme piires unikaalne |
+| position | integer not null | järjekord liikme ostuvaates, liikme piires (kõik linnad kokku) unikaalne |
 | created_at | timestamptz not null | |
 
-Primaarvõti `(member_id, product_id)`. Salvestamine asendab liikme kogu nimekirja ühes
-transaktsioonis (delete + insert), nii et positsioonid jäävad 0..n−1. Mitteaktiivsed tooted
+Primaarvõti `(member_id, product_id)`. Igas linnas on oma nimekiri (linna ütleb toode): salvestamine
+asendab ühes transaktsioonis (delete + insert) ainult selle linna read, uued positsioonid tulevad teiste linnade omade
+järele (B52b). Mitteaktiivsed tooted
 jäävad alles, aga neid ei näidata. `ON DELETE CASCADE` liikmelt on siin lubatud — see on
 eelistus, mitte pearaamat.
 
@@ -227,6 +231,7 @@ eelistus, mitte pearaamat.
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
+| city_id | bigint not null FK city | igas linnas oma kassa; `SALE*` ridadel ostu linn (B52c) |
 | type | text not null | `SALE` (+) \| `SALE_REVERSAL` (−) \| `WITHDRAWAL` (−, viidud panka) \| `DEPOSIT` (+, vahetusraha) \| `CORRECTION` (±, loenduse vahe) |
 | amount_cents | bigint not null | märgiga; märk sõltub tüübist (CHECK) |
 | purchase_id | bigint FK purchase | täpselt `SALE*` ridadel; (purchase_id, type) unikaalne |
@@ -234,7 +239,7 @@ eelistus, mitte pearaamat.
 | created_by | bigint not null FK member | ostja (`SALE`), tagasivõtja või admin |
 | created_at | timestamptz not null | |
 
-Ainult lisatav. Kassa jääk = `sum(amount_cents)`; vahemälu veergu pole.
+Ainult lisatav. Linna kassa jääk = selle linna `sum(amount_cents)`; vahemälu veergu pole.
 
 ### membership_fee
 | veerg | tüüp | märkused |
@@ -417,15 +422,17 @@ Logi algab B46 paigaldamisest.
 ### valve_level
 | veerg | tüüp | märkused |
 |---|---|---|
-| level_id | bigint PK FK membership_level | selle taseme liikmed näevad valve lehte (adminid alati); taseme kustutamisel kaob ka rida |
+| city_id | bigint not null FK city | PK osa 1 (B52c) |
+| level_id | bigint not null FK membership_level | PK osa 2; selle taseme liikmed näevad selles linnas valve lehte (adminid alati); taseme kustutamisel kaob ka rida |
 
-Algul Täisliige. Admin valib tasemed (`PUT /api/admin/valve/levels`).
+Esimeses linnas algul Täisliige, uues linnas ainult adminid. Admin valib tasemed linna kaupa (`PUT /api/admin/valve/levels?cityId=`).
 
 ### valve_report
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
 | member_id | bigint not null FK member | kes valves oli |
+| city_id | bigint not null FK city | linn, kus valvati; loendused on selle linna õlu ja kassa (B52c) |
 | note | text | "Märkused viimasest valvest" |
 | products_counted | integer | > 0; null = õlut ei loendatud (loendus ise on `stock_movement` `STOCKTAKE` read, märkusega "Valve") |
 | cash_counted_cents | bigint | null = kassat ei loendatud (vahe on `cash_movement` `CORRECTION` rida) |
@@ -454,11 +461,12 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `trusted_device (token_hash)` unikaalne
 - `password_token (token_hash)` unikaalne; `password_token (member_id)`
 - `member (pin_hmac)` unikaalne — sisselogimise otsing
-- `purchase (member_id, created_at desc)`
-- `payment (status, reported_at)` — admini "ootel" nimekiri; `payment (member_id, status, reported_at desc)` — liikme maksed
+- `product (city_id)`
+- `purchase (city_id, created_at desc)` — linna viimased ostud ja müügiaruanne; `purchase (member_id, created_at desc)`
+- `payment (city_id, status, reported_at)` — admini "ootel" nimekiri; `payment (member_id, status, reported_at desc)` — liikme maksed
 - `account_entry (member_id, created_at desc)` — liikme ajalugu
 - `stock_movement (product_id, created_at desc)`
-- `cash_movement (created_at desc, id desc)`; `cash_movement (purchase_id, type)` unikaalne, kui `purchase_id` pole null
+- `cash_movement (city_id, created_at desc, id desc)`; `cash_movement (purchase_id, type)` unikaalne, kui `purchase_id` pole null
 - `member_favourite (member_id, position)` unikaalne
 - `membership_fee (level_id, valid_from)` unikaalne
 - `membership_charge (member_id, month)` unikaalne; `membership_charge (month)`
@@ -470,7 +478,7 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `event_participant (event_id, member_id)` unikaalne; `event_participant (member_id)`
 - `event_budget_line (event_id, category)`
 - `audit_log (created_at desc, id desc)`; `audit_log (actor_id, created_at desc)`; `audit_log (category, created_at desc)`
-- `valve_report (created_at desc, id desc)`
+- `valve_report (city_id, created_at desc, id desc)`
 - `image_library (search_name)`
 
 ## Piirangud
@@ -479,6 +487,8 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 ## Invariandid (kontrollitakse testides)
 - `member.balance_cents = sum(account_entry.amount_cents)` liikme kohta.
 - `product.stock_qty = sum(stock_movement.quantity_delta)` toote kohta.
+- Ostu iga rea toode on ostu linnast (`product.city_id = purchase.city_id`).
+- Ostuga seotud `cash_movement` on ostu linnas (`cash_movement.city_id = purchase.city_id`).
 - `COMPLETED` ostul on üks `SALE` laoliikumine rea kohta ja: saldoostul (`BALANCE`) üks `PURCHASE` rida summaga
   `-total_cents`, sularahaostul (`CASH`) üks `cash_movement` `SALE` rida summaga `+total_cents` ja **mitte ühtegi**
   `account_entry` rida. `REVERSED` ostul on lisaks vastavad `*_REVERSAL` read.

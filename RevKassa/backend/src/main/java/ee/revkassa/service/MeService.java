@@ -21,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Optional;
 
 /**
  * The member always comes from the session, never from the request, so nobody can read or change another
@@ -45,8 +46,9 @@ public class MeService {
     public MemberSessionDto getMe(MemberPrincipal principal, String deviceToken) {
         Member member = getValidMemberBy(principal.memberId());
         MemberSessionDto dto = memberMapper.toMemberSessionDto(member, principal.loginMethod());
-        dto.setValveAllowed(valveService.isAllowed(member));
-        dto.setDeviceCityId(cityResolver.findDeviceCity(deviceToken).map(City::getId).orElse(null));
+        Optional<City> deviceCity = cityResolver.findDeviceCity(deviceToken);
+        dto.setValveAllowed(valveService.isAllowed(member, deviceCity.orElseGet(member::getHomeCity)));
+        dto.setDeviceCityId(deviceCity.map(City::getId).orElse(null));
         return dto;
     }
 

@@ -12,6 +12,7 @@ import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.organisation.Organisation;
@@ -37,6 +38,7 @@ import java.util.List;
  * Confirming writes exactly one PAYMENT ledger row; an admin may also enter a payment as confirmed at once.
  * Deciding locks the payer's member row first (the same lock order as purchases), so two decisions on one payment
  * run one after the other and the second sees the first.
+ * A payment belongs to the city whose IBAN it was paid to; deciding never changes the city.
  */
 @Slf4j
 @Service
@@ -55,6 +57,7 @@ public class PaymentService {
     private final MemberRepository memberRepository;
     private final AccountService accountService;
     private final AuditLogService auditLogService;
+    private final CityResolver cityResolver;
     private final Clock clock;
 
     // ---- member ----
@@ -62,7 +65,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public PaymentDetailsDto getPaymentDetails(Long memberId) {
         Member member = getValidMemberBy(memberId);
-        Organisation organisation = getConfiguredOrganisation(member);
+        Organisation organisation = getConfiguredOrganisation(getPaymentCity(member));
         return new PaymentDetailsDto(organisation.getName(), organisation.getIban(),
                 DESCRIPTION_PREFIX + member.getDisplayName());
     }
@@ -71,9 +74,11 @@ public class PaymentService {
     public PaymentDto reportPayment(Long memberId, PaymentCreateRequestDto request) {
         Member member = getValidMemberBy(memberId);
         Payment payment = paymentRepository.save(
-                createPayment(member, request.getAmountCents(), request.getReference(), PaymentStatusEnum.PENDING));
+                createPayment(member, getPaymentCity(member), request.getAmountCents(), request.getReference(),
+                        PaymentStatusEnum.PENDING));
         recordInAuditLog(memberId, AuditActionEnum.PAYMENT_REPORTED, payment);
-        log.info("Payment reported: paymentId={}, memberId={}", payment.getId(), memberId);
+        log.info("Payment reported: paymentId={}, memberId={}, cityId={}", payment.getId(), memberId,
+                payment.getCity().getId());
         return paymentMapper.toPaymentDto(payment);
     }
 
@@ -87,11 +92,12 @@ public class PaymentService {
     // ---- admin ----
 
     @Transactional(readOnly = true)
-    public List<AdminPaymentDto> getPayments(PaymentStatusEnum status) {
+    public List<AdminPaymentDto> getPayments(Long cityId, PaymentStatusEnum status) {
+        City city = cityResolver.getAdminCity(cityId);
         PageRequest firstPage = PageRequest.of(0, MAX_ADMIN_LISTED_PAYMENTS);
         List<Payment> payments = status == PaymentStatusEnum.PENDING
-                ? paymentRepository.findPendingPayments(firstPage)
-                : paymentRepository.findDecidedPayments(status, firstPage);
+                ? paymentRepository.findPendingPayments(city.getId(), firstPage)
+                : paymentRepository.findDecidedPayments(city.getId(), status, firstPage);
         return paymentMapper.toAdminPaymentDtos(payments);
     }
 
@@ -120,17 +126,18 @@ public class PaymentService {
 
     // Also for a deactivated member: a former member may still settle their debt
     @Transactional
-    public AdminPaymentDto createConfirmedPayment(AdminPaymentCreateRequestDto request, Long adminId) {
+    public AdminPaymentDto createConfirmedPayment(Long cityId, AdminPaymentCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
         Member payer = getValidMemberForUpdateBy(request.getMemberId());
         Member admin = getValidMemberBy(adminId);
-        Payment payment = createPayment(payer, request.getAmountCents(), request.getReference(),
+        Payment payment = createPayment(payer, city, request.getAmountCents(), request.getReference(),
                 PaymentStatusEnum.CONFIRMED);
         markDecided(payment, PaymentStatusEnum.CONFIRMED, admin, null);
         paymentRepository.save(payment);
         accountService.post(AccountPosting.payment(payment, admin));
         recordInAuditLog(adminId, AuditActionEnum.PAYMENT_ENTERED, payment);
-        log.info("Payment entered as confirmed: paymentId={}, memberId={}, adminId={}", payment.getId(), payer.getId(),
-                adminId);
+        log.info("Payment entered as confirmed: paymentId={}, memberId={}, cityId={}, adminId={}", payment.getId(),
+                payer.getId(), city.getId(), adminId);
         return paymentMapper.toAdminPaymentDto(payment);
     }
 
@@ -143,12 +150,19 @@ public class PaymentService {
                 .details(new AuditDetails()
                         .addEuro("summa", payment.getAmountCents())
                         .add("selgitus", payment.getReference())
-                        .add("põhjus", payment.getDecisionNote())));
+                        .add("põhjus", payment.getDecisionNote()))
+                .city(payment.getCity()));
     }
 
-    // Until an admin has entered both, there is nowhere to pay to. The home city's details until balances are per city (B53)
-    private Organisation getConfiguredOrganisation(Member member) {
-        return organisationRepository.findByCity(member.getHomeCity().getId())
+    // The IBAN shown and the reported payment must be of the same city. Until balances are per city (B53) that is the
+    // home city, also on another city's tablet
+    private static City getPaymentCity(Member member) {
+        return member.getHomeCity();
+    }
+
+    // Until an admin has entered both, there is nowhere to pay to
+    private Organisation getConfiguredOrganisation(City city) {
+        return organisationRepository.findByCity(city.getId())
                 .filter(organisation -> organisation.getName() != null && organisation.getIban() != null)
                 .orElseThrow(() -> new DataNotFoundException(Error.PAYMENT_DETAILS_NOT_SET));
     }
@@ -158,9 +172,11 @@ public class PaymentService {
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
     }
 
-    private Payment createPayment(Member member, long amountCents, String reference, PaymentStatusEnum status) {
+    private Payment createPayment(Member member, City city, long amountCents, String reference,
+                                  PaymentStatusEnum status) {
         Payment payment = new Payment();
         payment.setMember(member);
+        payment.setCity(city);
         payment.setAmountCents(amountCents);
         payment.setMethod(PaymentMethodEnum.BANK_TRANSFER);
         payment.setReference(clean(reference));

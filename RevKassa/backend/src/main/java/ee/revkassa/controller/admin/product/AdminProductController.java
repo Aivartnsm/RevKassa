@@ -3,6 +3,7 @@ package ee.revkassa.controller.admin.product;
 import ee.revkassa.controller.admin.product.dto.AdminProductDto;
 import ee.revkassa.controller.admin.product.dto.ProductCreateRequestDto;
 import ee.revkassa.controller.admin.product.dto.ProductUpdateRequestDto;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.service.ProductImageService;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -42,7 +44,7 @@ public class AdminProductController {
     private final ProductImageService productImageService;
 
     @GetMapping
-    @Operation(summary = "All products including hidden ones, in sort order",
+    @Operation(summary = "The city's products including hidden ones, in sort order",
             description = "Admin password session only.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
@@ -50,16 +52,19 @@ public class AdminProductController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<AdminProductDto> findAllProducts() {
-        return productService.findAllProducts();
+    public List<AdminProductDto> findAllProducts(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
+        return productService.findAllProducts(cityId);
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Add a product (stock starts at 0, deliveries add to it)",
+    @Operation(summary = "Add a product to the city (stock starts at 0, deliveries add to it)",
             description = "Price in cents, must be > 0. Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Created"),
@@ -69,12 +74,16 @@ public class AdminProductController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public AdminProductDto createProduct(@RequestBody @Valid ProductCreateRequestDto productCreateRequest,
-                                         @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return productService.createProduct(productCreateRequest, principal.memberId());
+    public AdminProductDto createProduct(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid ProductCreateRequestDto productCreateRequest,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return productService.createProduct(cityId, productCreateRequest, principal.memberId());
     }
 
     @PutMapping("/{productId}")

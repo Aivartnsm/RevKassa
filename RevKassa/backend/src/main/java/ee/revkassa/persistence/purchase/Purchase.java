@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.purchase;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +25,12 @@ public class Purchase {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
+
+    // Where it was bought: all its lines are this city's products
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
     // Sum of the lines at the prices of the moment of sale
     @NotNull

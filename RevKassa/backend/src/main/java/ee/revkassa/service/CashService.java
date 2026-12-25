@@ -10,6 +10,7 @@ import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.cashmovement.CashMovement;
 import ee.revkassa.persistence.cashmovement.CashMovementRepository;
 import ee.revkassa.persistence.cashmovement.CashMovementTypeEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.organisation.OrganisationRepository;
@@ -26,8 +27,8 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 
 /**
- * The cash box: cash purchases put money in, their reversals and withdrawals to the bank take it out, a count records
- * the difference. Append only; the balance is the sum of the rows.
+ * The cash box, one in every city: cash purchases put money in, their reversals and withdrawals to the bank take it out, a count records
+ * the difference. Append only; the balance is the sum of the city's rows.
  */
 @Slf4j
 @Service
@@ -46,13 +47,13 @@ public class CashService {
     // Inside the purchase's transaction
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordSale(Purchase purchase, Member buyer) {
-        save(CashMovementTypeEnum.SALE, purchase.getTotalCents(), purchase, null, buyer);
+        save(purchase.getCity(), CashMovementTypeEnum.SALE, purchase.getTotalCents(), purchase, null, buyer);
     }
 
     // Inside the reversal's transaction: the money is given back from the box
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordSaleReversal(Purchase purchase, Member actor) {
-        save(CashMovementTypeEnum.SALE_REVERSAL, -purchase.getTotalCents(), purchase, null, actor);
+        save(purchase.getCity(), CashMovementTypeEnum.SALE_REVERSAL, -purchase.getTotalCents(), purchase, null, actor);
     }
 
     /**
@@ -62,38 +63,35 @@ public class CashService {
      * @return what should have been in the box
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public long countBox(long countedCents, String note, Member counter) {
-        // Until B52c/B52d give this its own city, the first city's row is the one lock
-        organisationRepository.findForUpdateByCity(cityResolver.getAdminCity(null).getId());
-        long balanceCents = cashMovementRepository.findBalanceCents();
-        save(CashMovementTypeEnum.CORRECTION, countedCents - balanceCents, null, note, counter);
-        log.info("Cash counted on watch: countedCents={}, balanceBeforeCents={}, memberId={}",
-                countedCents, balanceCents, counter.getId());
+    public long countBox(City city, long countedCents, String note, Member counter) {
+        lockBox(city);
+        long balanceCents = getBalanceCents(city);
+        save(city, CashMovementTypeEnum.CORRECTION, countedCents - balanceCents, null, note, counter);
+        log.info("Cash counted on watch: cityId={}, countedCents={}, balanceBeforeCents={}, memberId={}",
+                city.getId(), countedCents, balanceCents, counter.getId());
         return balanceCents;
     }
 
-    public long getBalanceCents() {
-        return cashMovementRepository.findBalanceCents();
+    public long getBalanceCents(City city) {
+        return cashMovementRepository.findBalanceCents(city.getId());
     }
 
     @Transactional(readOnly = true)
-    public CashPageDto getCash(int page) {
-        Slice<CashMovement> movements = cashMovementRepository.findNewestFirst(PageRequest.of(page, PAGE_SIZE));
-        return new CashPageDto(cashMovementRepository.findBalanceCents(),
-                movements.getContent().stream().map(CashService::toCashMovementDto).toList(), page, movements.hasNext());
+    public CashPageDto getCash(Long cityId, int page) {
+        return getCash(cityResolver.getAdminCity(cityId), page);
     }
 
     /**
-     * Admins change the box one at a time (lock on the organisation row), so a withdrawal is compared with the balance
+     * Admins change a city's box one at a time (lock on its organisation row), so a withdrawal is compared with the balance
      * another admin has not just changed.
      */
     @Transactional
-    public CashPageDto addMovement(CashMovementRequestDto request, Long adminId) {
-        // Until B52c/B52d give this its own city, the first city's row is the one lock
-        organisationRepository.findForUpdateByCity(cityResolver.getAdminCity(null).getId());
+    public CashPageDto addMovement(Long cityId, CashMovementRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
+        lockBox(city);
         Member admin = memberRepository.findById(adminId)
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
-        long balanceCents = cashMovementRepository.findBalanceCents();
+        long balanceCents = getBalanceCents(city);
         long amountCents = request.getAmountCents();
         String note = request.getNote().strip();
         switch (request.getAction()) {
@@ -102,26 +100,26 @@ public class CashService {
                 if (amountCents > balanceCents) {
                     throw new BadRequestException(Error.CASH_NOT_ENOUGH);
                 }
-                save(CashMovementTypeEnum.WITHDRAWAL, -amountCents, null, note, admin);
-                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_WITHDRAWN).details(new AuditDetails()
+                save(city, CashMovementTypeEnum.WITHDRAWAL, -amountCents, null, note, admin);
+                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_WITHDRAWN).city(city).details(new AuditDetails()
                         .addEuro("summa", amountCents).add("märkus", note)));
             }
             case DEPOSIT -> {
                 validatePositive(amountCents);
-                save(CashMovementTypeEnum.DEPOSIT, amountCents, null, note, admin);
-                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_DEPOSITED).details(new AuditDetails()
+                save(city, CashMovementTypeEnum.DEPOSIT, amountCents, null, note, admin);
+                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_DEPOSITED).city(city).details(new AuditDetails()
                         .addEuro("summa", amountCents).add("märkus", note)));
             }
             // Recorded also when the count matches: the list then shows when the box was last counted
             case COUNT -> {
-                save(CashMovementTypeEnum.CORRECTION, amountCents - balanceCents, null, note, admin);
-                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_COUNTED)
+                save(city, CashMovementTypeEnum.CORRECTION, amountCents - balanceCents, null, note, admin);
+                auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.CASH_COUNTED).city(city)
                         .details(describeCount(balanceCents, amountCents).add("märkus", note)));
             }
         }
-        log.info("Cash movement: action={}, amountCents={}, balanceBeforeCents={}, adminId={}",
-                request.getAction(), amountCents, balanceCents, adminId);
-        return getCash(0);
+        log.info("Cash movement: cityId={}, action={}, amountCents={}, balanceBeforeCents={}, adminId={}",
+                city.getId(), request.getAction(), amountCents, balanceCents, adminId);
+        return getCash(city, 0);
     }
 
     // "loendatud 118,00 €; oodatud 120,00 €; vahe −2,00 €"
@@ -132,14 +130,27 @@ public class CashService {
                 .addEuro("vahe", countedCents - expectedCents);
     }
 
+    // Every city has an organisation row (CityService); it is the lock of the city's box
+    private void lockBox(City city) {
+        organisationRepository.findForUpdateByCity(city.getId());
+    }
+
+    private CashPageDto getCash(City city, int page) {
+        Slice<CashMovement> movements = cashMovementRepository.findNewestFirst(city.getId(), PageRequest.of(page, PAGE_SIZE));
+        return new CashPageDto(getBalanceCents(city),
+                movements.getContent().stream().map(CashService::toCashMovementDto).toList(), page, movements.hasNext());
+    }
+
     private static void validatePositive(long amountCents) {
         if (amountCents <= 0) {
             throw new BadRequestException(Error.INVALID_DATA_IN_FIELDS);
         }
     }
 
-    private void save(CashMovementTypeEnum type, long amountCents, Purchase purchase, String note, Member createdBy) {
+    private void save(City city, CashMovementTypeEnum type, long amountCents, Purchase purchase, String note,
+                      Member createdBy) {
         CashMovement movement = new CashMovement();
+        movement.setCity(city);
         movement.setType(type);
         movement.setAmountCents(amountCents);
         movement.setPurchase(purchase);

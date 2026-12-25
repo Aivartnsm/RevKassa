@@ -267,6 +267,7 @@ class AdminSalesReportFlowTest {
     private Purchase sale(OffsetDateTime createdAt, Product product, int quantity, long unitPriceCents, Long unitCostCents) {
         Purchase purchase = new Purchase();
         purchase.setMember(entityManager.find(Member.class, buyer.getId()));
+        purchase.setCity(product.getCity());
         purchase.setTotalCents(quantity * unitPriceCents);
         purchase.setStatus(PurchaseStatusEnum.COMPLETED);
         purchase.setCreatedAt(createdAt);

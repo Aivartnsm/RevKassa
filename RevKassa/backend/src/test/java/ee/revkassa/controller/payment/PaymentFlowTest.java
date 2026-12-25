@@ -293,6 +293,7 @@ class PaymentFlowTest {
     private void decidedPayment(Member someone, PaymentStatusEnum status, String note) {
         Payment payment = new Payment();
         payment.setMember(entityManager.getReference(Member.class, someone.getId()));
+        payment.setCity(someone.getHomeCity());
         payment.setAmountCents(700L);
         payment.setMethod(PaymentMethodEnum.BANK_TRANSFER);
         payment.setStatus(status);

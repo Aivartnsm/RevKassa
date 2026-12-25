@@ -3,6 +3,7 @@ package ee.revkassa.controller.admin.payment;
 import ee.revkassa.controller.admin.payment.dto.AdminPaymentCreateRequestDto;
 import ee.revkassa.controller.admin.payment.dto.AdminPaymentDto;
 import ee.revkassa.controller.admin.payment.dto.PaymentRejectRequestDto;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.persistence.payment.PaymentStatusEnum;
@@ -36,7 +37,7 @@ public class AdminPaymentController {
     private final PaymentService paymentService;
 
     @GetMapping
-    @Operation(summary = "Payments with one status, at most 100",
+    @Operation(summary = "The city's payments with one status, at most 100",
             description = "Admin with a password session. PENDING (default) is the queue to work through, oldest first; "
                     + "CONFIRMED and REJECTED come latest decision first.")
     @ApiResponses(value = {
@@ -47,11 +48,15 @@ public class AdminPaymentController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin, or an admin with a PIN session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<AdminPaymentDto> getPayments(@RequestParam(defaultValue = "PENDING") PaymentStatusEnum status) {
-        return paymentService.getPayments(status);
+    public List<AdminPaymentDto> getPayments(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestParam(defaultValue = "PENDING") PaymentStatusEnum status) {
+        return paymentService.getPayments(cityId, status);
     }
 
     @PostMapping("/{paymentId}/confirm")
@@ -101,7 +106,7 @@ public class AdminPaymentController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Enter a payment for a member, confirmed at once",
+    @Operation(summary = "Enter a payment to the city's account for a member, confirmed at once",
             description = "Admin with a password session, for money seen on the bank statement that nobody reported. "
                     + "Saved as CONFIRMED with one PAYMENT ledger row. Works for deactivated members too (settling a "
                     + "debt). Needs the X-XSRF-TOKEN header.")
@@ -114,13 +119,15 @@ public class AdminPaymentController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "404", description = "No such member (101)",
+            @ApiResponse(responseCode = "404", description = "No such member or city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public AdminPaymentDto createPayment(@RequestBody @Valid AdminPaymentCreateRequestDto paymentCreateRequest,
-                                         @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return paymentService.createConfirmedPayment(paymentCreateRequest, principal.memberId());
+    public AdminPaymentDto createPayment(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid AdminPaymentCreateRequestDto paymentCreateRequest,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return paymentService.createConfirmedPayment(cityId, paymentCreateRequest, principal.memberId());
     }
 }

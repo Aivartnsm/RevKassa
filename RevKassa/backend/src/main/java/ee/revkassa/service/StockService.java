@@ -12,6 +12,7 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.product.Product;
@@ -36,6 +37,7 @@ import java.util.stream.Collectors;
 /**
  * The stock ledger. move() is the only way stock changes: it adds a stock_movement row and changes
  * product.stock_qty by the same amount in the same transaction, so stock_qty = sum(quantity_delta) always holds.
+ * A product belongs to one city, so its stock does too: one count, delivery or write-off is for one city's products.
  * Stock may go negative (the fridge is the truth; a sale is never blocked).
  */
 @Slf4j
@@ -46,6 +48,7 @@ public class StockService {
     private final StockMovementRepository stockMovementRepository;
     private final ProductRepository productRepository;
     private final MemberRepository memberRepository;
+    private final CityResolver cityResolver;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
@@ -60,11 +63,13 @@ public class StockService {
     }
 
     /**
-     * All lines or none: an unknown product cancels the whole delivery.
+     * All lines or none: an unknown product, also another city's, cancels the whole delivery.
      */
     @Transactional
-    public List<ProductStockDto> recordDelivery(DeliveryCreateRequestDto request, Long adminId) {
-        Map<Long, Product> products = getValidProductsBy(request.getLines().stream().map(DeliveryLineDto::getProductId).toList());
+    public List<ProductStockDto> recordDelivery(Long cityId, DeliveryCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
+        Map<Long, Product> products = getValidProductsBy(
+                request.getLines().stream().map(DeliveryLineDto::getProductId).toList(), city);
         Member admin = getValidMemberBy(adminId);
         String note = request.getNote();
         Map<Long, Integer> stockAfter = new LinkedHashMap<>();
@@ -76,8 +81,10 @@ public class StockService {
             details.addText(product.getName() + " +" + line.getQuantity() + " tk"
                     + (line.getUnitCostCents() == null ? "" : " à " + AuditDetails.euro(line.getUnitCostCents())));
         }
-        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.DELIVERY_RECORDED).details(details.add("märkus", note)));
-        log.info("Delivery recorded: lines={}, products={}, adminId={}", request.getLines().size(), stockAfter.size(), adminId);
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.DELIVERY_RECORDED)
+                .details(details.add("märkus", note)).city(city));
+        log.info("Delivery recorded: cityId={}, lines={}, products={}, adminId={}",
+                city.getId(), request.getLines().size(), stockAfter.size(), adminId);
         return toProductStockDtos(stockAfter, products);
     }
 
@@ -86,12 +93,13 @@ public class StockService {
      * The counted products are locked first, so a sale cannot slip in between reading the stock and correcting it.
      */
     @Transactional
-    public List<StocktakeResultDto> recordStocktake(StocktakeCreateRequestDto request, Long adminId) {
+    public List<StocktakeResultDto> recordStocktake(Long cityId, StocktakeCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
         String note = request.getNote();
-        List<StocktakeResultDto> results = countStock(request.getLines(), note, getValidMemberBy(adminId));
+        List<StocktakeResultDto> results = countStock(city, request.getLines(), note, getValidMemberBy(adminId));
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.STOCKTAKE_RECORDED)
-                .details(describeStocktake(results).add("märkus", note)));
-        log.info("Stocktake recorded: counted={}, corrected={}, adminId={}", results.size(),
+                .details(describeStocktake(results).add("märkus", note)).city(city));
+        log.info("Stocktake recorded: cityId={}, counted={}, corrected={}, adminId={}", city.getId(), results.size(),
                 results.stream().filter(result -> result.getDifference() != 0).count(), adminId);
         return results;
     }
@@ -100,10 +108,10 @@ public class StockService {
      * The stocktake itself, also for a member on watch (valve): inside the caller's transaction, not logged here.
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public List<StocktakeResultDto> countStock(List<StocktakeLineDto> lines, String note, Member counter) {
+    public List<StocktakeResultDto> countStock(City city, List<StocktakeLineDto> lines, String note, Member counter) {
         List<Long> productIds = lines.stream().map(StocktakeLineDto::getProductId).toList();
         validateEachProductOnce(productIds);
-        Map<Long, Product> products = getValidProductsForUpdateBy(productIds);
+        Map<Long, Product> products = getValidProductsForUpdateBy(productIds, city);
         List<StocktakeResultDto> results = new ArrayList<>();
         for (StocktakeLineDto line : lines) {
             results.add(correctStock(products.get(line.getProductId()), line.getCountedQty(), note, counter));
@@ -112,8 +120,10 @@ public class StockService {
     }
 
     @Transactional
-    public List<ProductStockDto> recordWriteOff(WriteOffCreateRequestDto request, Long adminId) {
-        Map<Long, Product> products = getValidProductsBy(request.getLines().stream().map(WriteOffLineDto::getProductId).toList());
+    public List<ProductStockDto> recordWriteOff(Long cityId, WriteOffCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
+        Map<Long, Product> products = getValidProductsBy(
+                request.getLines().stream().map(WriteOffLineDto::getProductId).toList(), city);
         Member admin = getValidMemberBy(adminId);
         String note = request.getNote();
         Map<Long, Integer> stockAfter = new LinkedHashMap<>();
@@ -124,8 +134,9 @@ public class StockService {
             stockAfter.put(product.getId(), stockQty);
             details.addText(product.getName() + " −" + line.getQuantity() + " tk");
         }
-        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.WRITE_OFF_RECORDED).details(details.add("märkus", note)));
-        log.info("Write-off recorded: lines={}, adminId={}", request.getLines().size(), adminId);
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.WRITE_OFF_RECORDED)
+                .details(details.add("märkus", note)).city(city));
+        log.info("Write-off recorded: cityId={}, lines={}, adminId={}", city.getId(), request.getLines().size(), adminId);
         return toProductStockDtos(stockAfter, products);
     }
 
@@ -154,12 +165,13 @@ public class StockService {
     }
 
     // One query for all lines
-    private Map<Long, Product> getValidProductsBy(List<Long> productIds) {
-        return toValidProductMap(productIds, productRepository.findAllById(productIds.stream().distinct().toList()));
+    private Map<Long, Product> getValidProductsBy(List<Long> productIds, City city) {
+        return toValidProductMap(productIds,
+                productRepository.findAllByIdsInCity(productIds.stream().distinct().toList(), city.getId()));
     }
 
-    private Map<Long, Product> getValidProductsForUpdateBy(List<Long> productIds) {
-        return toValidProductMap(productIds, productRepository.findAllForUpdate(productIds));
+    private Map<Long, Product> getValidProductsForUpdateBy(List<Long> productIds, City city) {
+        return toValidProductMap(productIds, productRepository.findAllForUpdate(productIds, city.getId()));
     }
 
     private static Map<Long, Product> toValidProductMap(List<Long> productIds, List<Product> found) {

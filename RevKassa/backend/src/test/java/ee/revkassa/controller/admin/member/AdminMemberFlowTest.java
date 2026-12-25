@@ -718,6 +718,7 @@ class AdminMemberFlowTest {
     private void savePurchase(Member owner, OffsetDateTime createdAt) {
         Purchase purchase = new Purchase();
         purchase.setMember(entityManager.find(Member.class, owner.getId()));
+        purchase.setCity(owner.getHomeCity());
         purchase.setTotalCents(100L);
         purchase.setStatus(PurchaseStatusEnum.COMPLETED);
         purchase.setCreatedAt(createdAt);

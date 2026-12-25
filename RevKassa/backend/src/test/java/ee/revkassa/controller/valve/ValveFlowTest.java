@@ -66,16 +66,18 @@ class ValveFlowTest {
 
     private MockHttpSession pinSession;
     private Long pinMemberId;
+    private Long cityId;
     private Product lager;
 
-    // Test members get the first level; only it keeps watch here
+    // Test members get the first level and city; only that level keeps watch there
     @BeforeEach
     void setUp() throws Exception {
-        valveLevelRepository.deleteAllLevels();
         pinSession = testSessions.pinSession(MemberRoleEnum.MEMBER);
         pinMemberId = memberIdOf(pinSession);
         Member member = entityManager.find(Member.class, pinMemberId);
-        valveLevelRepository.saveAndFlush(new ValveLevel(member.getLevel().getId()));
+        cityId = member.getHomeCity().getId();
+        valveLevelRepository.deleteByCity(cityId);
+        valveLevelRepository.saveAndFlush(new ValveLevel(cityId, member.getLevel().getId()));
         lager = testData.product("Valve Lager", 250, 950, true);
         stockService.move(StockMove.delivery(lager, 20, null, null, member));
         entityManager.flush();
@@ -98,7 +100,7 @@ class ValveFlowTest {
 
     @Test
     void memberOfAnotherLevel_returns403With161() throws Exception {
-        valveLevelRepository.deleteAllLevels();
+        valveLevelRepository.deleteByCity(cityId);
 
         mockMvc.perform(get("/api/valve").session(pinSession))
                 .andExpect(status().isForbidden())
@@ -110,7 +112,7 @@ class ValveFlowTest {
 
     @Test
     void admin_alwaysMay_evenWithNoLevelsChosen() throws Exception {
-        valveLevelRepository.deleteAllLevels();
+        valveLevelRepository.deleteByCity(cityId);
 
         mockMvc.perform(get("/api/valve").session(testSessions.pinSession(MemberRoleEnum.ADMIN)))
                 .andExpect(status().isOk());
@@ -200,7 +202,7 @@ class ValveFlowTest {
 
     @Test
     void session_notAllowed_staysOneMinute() throws Exception {
-        valveLevelRepository.deleteAllLevels();
+        valveLevelRepository.deleteByCity(cityId);
 
         mockMvc.perform(post("/api/valve/session").with(csrf()).session(pinSession))
                 .andExpect(status().isForbidden())
@@ -282,7 +284,8 @@ class ValveFlowTest {
     }
 
     private long boxBalance() {
-        return entityManager.createQuery("select coalesce(sum(c.amountCents), 0) from CashMovement c", Long.class)
+        return entityManager.createQuery("select coalesce(sum(c.amountCents), 0) from CashMovement c where c.city.id = :cityId", Long.class)
+                .setParameter("cityId", cityId)
                 .getSingleResult();
     }
 

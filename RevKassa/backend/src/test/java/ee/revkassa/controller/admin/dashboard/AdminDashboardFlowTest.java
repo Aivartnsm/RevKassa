@@ -295,6 +295,7 @@ class AdminDashboardFlowTest {
     private void payment(Member payer, long amountCents, PaymentStatusEnum status) {
         Payment payment = new Payment();
         payment.setMember(payer);
+        payment.setCity(payer.getHomeCity());
         payment.setAmountCents(amountCents);
         payment.setMethod(PaymentMethodEnum.BANK_TRANSFER);
         payment.setStatus(status);
@@ -320,6 +321,7 @@ class AdminDashboardFlowTest {
     private void purchase(Member buyer, OffsetDateTime createdAt, PurchaseStatusEnum status, Product product, int quantity) {
         Purchase purchase = new Purchase();
         purchase.setMember(entityManager.find(Member.class, buyer.getId()));
+        purchase.setCity(product.getCity());
         purchase.setTotalCents((long) quantity * product.getPriceCents());
         purchase.setStatus(status);
         purchase.setCreatedAt(createdAt);

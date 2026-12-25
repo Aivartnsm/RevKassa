@@ -11,7 +11,7 @@ import org.hibernate.annotations.ColumnDefault;
 import java.time.OffsetDateTime;
 
 /**
- * One product a member has starred. A preference, not a ledger: the member's whole list is replaced on save.
+ * One product a member has starred. A preference, not a ledger: the member's list in one city is replaced on save.
  */
 @Getter
 @Setter
@@ -31,7 +31,7 @@ public class MemberFavourite {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
-    // Order in the member's buying view, 0..n-1 within one member
+    // Order in the member's buying view; unique within the member, across all cities
     @NotNull
     @Column(name = "position", nullable = false)
     private Integer position;

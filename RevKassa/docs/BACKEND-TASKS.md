@@ -754,14 +754,20 @@ alati tahvli linn; mujal (telefon, parooliga) valib liige linna (`cityId`, puudu
   Valmis, kui: testid katavad linna leidmise (puuduv, tundmatu, mitteaktiivne, tahvel vs telefon), tahvli linna,
   ühingu andmed kahes linnas eraldi ja uue linna ühingu rea.
 
-- [ ] **B52b · Tooted, ladu ja ostud linna kaupa** (L) — pärast B52a
+- [x] **B52b · Tooted, ladu ja ostud linna kaupa** (L) — pärast B52a
   `product.city_id`, `purchase.city_id` (ostu read ainult selle linna toodetest). Admini tooted, tarne, inventuur,
   mahakandmine, müügiaruanne ja töölaua laoosa linna kaupa; liikme tooted, lemmikud ja ost liikme linnas.
+  Lemmikud on igas linnas eraldi nimekiri. Töölaual on linna kaupa ka enim müüdud ja viimased ostud (need tulevad
+  ostudest). Valve õlleloendus on juba siin liikme/tahvli linna toodetest; valve kassa, kanded ja tasemed B52c-s.
   Valmis, kui: testid tõestavad, et teise linna toodet ei näe, ei osta ega muuda.
 
-- [ ] **B52c · Kassa, maksed ja valve linna kaupa** (M) — pärast B52a
+- [x] **B52c · Kassa, maksed ja valve linna kaupa** (M) — pärast B52a
   `cash_movement.city_id`, `payment.city_id`, `valve_report.city_id`, `valve_level` linna kaupa (PK `city_id`+`level_id`).
   Kassa saldo, maksete nimekiri ja kinnitamine, valve leht ja seaded linna kaupa; `valveAllowed` liikme linnas.
+  Liikme teatatud makse läheb kodulinnale, sest seni kuni B53 näidatakse ka makse juhises kodulinna IBAN-i (mõlemad
+  loevad linna ühest kohast, `PaymentService.getPaymentCity`; B53 muudab seal). Admini sisestatud makse läheb valitud
+  linnale; kinnitamine ja tagasilükkamine linna ei muuda. Töölaua kinnitamata maksed on linna kaupa.
+  `valveAllowed` on tahvlis tahvli linna, mujal kodulinna kohta. Uues linnas valvavad ainult adminid, kuni tasemed valitakse.
   Valmis, kui: testid tõestavad, et kassa, maksed ja valve ei segune linnade vahel.
 
 - [ ] **B52d · Tasud ja arved linna kaupa** (M) — pärast B52a

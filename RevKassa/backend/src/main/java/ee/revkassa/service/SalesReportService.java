@@ -6,6 +6,7 @@ import ee.revkassa.controller.admin.report.dto.SalesReportDto;
 import ee.revkassa.infrastructure.config.ClockConfig;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.BadRequestException;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.product.ProductRepository;
 import ee.revkassa.persistence.purchaseline.ProductMonthSales;
@@ -28,7 +29,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * The sales report: units, revenue, purchase cost and margin per product between two days (club time, both
+ * One city's sales report: units, revenue, purchase cost and margin per product between two days (club time, both
  * included), undone purchases left out. Revenue uses the price of the moment of sale; cost uses the purchase price
  * stored with the sale, or the product's current one for sales made before it had one. The database sums per product
  * and month; products are named as they are now.
@@ -43,6 +44,7 @@ public class SalesReportService {
 
     private final PurchaseLineRepository purchaseLineRepository;
     private final ProductRepository productRepository;
+    private final CityResolver cityResolver;
     private final Clock clock;
 
     /**
@@ -50,16 +52,17 @@ public class SalesReportService {
      * @param to   null = today
      */
     @Transactional(readOnly = true)
-    public SalesReportDto getSalesReport(LocalDate from, LocalDate to) {
+    public SalesReportDto getSalesReport(Long cityId, LocalDate from, LocalDate to) {
+        City city = cityResolver.getAdminCity(cityId);
         LocalDate end = to != null ? to : LocalDate.now(clock);
-        LocalDate start = from != null ? from : firstSaleDayOr(end);
+        LocalDate start = from != null ? from : firstSaleDayOr(end, city);
         validateRange(start, end);
         Map<Long, List<ProductMonthSales>> salesByProductId = purchaseLineRepository
-                .findMonthlySales(startOf(start), startOf(end.plusDays(1))).stream()
+                .findMonthlySales(city.getId(), startOf(start), startOf(end.plusDays(1))).stream()
                 .collect(Collectors.groupingBy(ProductMonthSales::getProductId));
         List<ProductSalesDto> products = Stream.concat(
                         soldProducts(salesByProductId).stream(),
-                        unsoldActiveProducts(salesByProductId).stream())
+                        unsoldActiveProducts(salesByProductId, city).stream())
                 .toList();
         return createReport(start, end, products);
     }
@@ -67,8 +70,8 @@ public class SalesReportService {
     // ---- helpers ----
 
     // A range ending before the first sale is just its last day
-    private LocalDate firstSaleDayOr(LocalDate end) {
-        return purchaseLineRepository.findFirstSaleTime()
+    private LocalDate firstSaleDayOr(LocalDate end, City city) {
+        return purchaseLineRepository.findFirstSaleTime(city.getId())
                 .map(time -> time.atZoneSameInstant(ClockConfig.APP_ZONE).toLocalDate())
                 .filter(firstDay -> firstDay.isBefore(end))
                 .orElse(end);
@@ -95,8 +98,8 @@ public class SalesReportService {
     }
 
     // Slow sellers are worth seeing too; hidden products that sold nothing are not
-    private List<ProductSalesDto> unsoldActiveProducts(Map<Long, List<ProductMonthSales>> salesByProductId) {
-        return productRepository.findActiveProducts().stream()
+    private List<ProductSalesDto> unsoldActiveProducts(Map<Long, List<ProductMonthSales>> salesByProductId, City city) {
+        return productRepository.findActiveProducts(city.getId()).stream()
                 .filter(product -> !salesByProductId.containsKey(product.getId()))
                 .map(product -> toProductSalesDto(product, List.of()))
                 .sorted(Comparator.comparing(ProductSalesDto::getName, String.CASE_INSENSITIVE_ORDER))

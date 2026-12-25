@@ -5,6 +5,7 @@ import ee.revkassa.controller.admin.dashboard.dto.RecentPurchaseDto;
 import ee.revkassa.controller.admin.dashboard.dto.StockCheckStatusEnum;
 import ee.revkassa.controller.admin.dashboard.dto.StockToCheckDto;
 import ee.revkassa.infrastructure.config.ClockConfig;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.DebtTotal;
 import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
@@ -31,7 +32,8 @@ import java.util.stream.Collectors;
 
 /**
  * The admin's overview: what needs attention (debts, payments to confirm, stock to refill or count) and the month's
- * best sellers. Every figure is computed by the database from the cached balance and stock columns.
+ * best sellers. Payments, stock, best sellers and recent purchases are one city's; debts and events are still
+ * all cities' together. Every figure is computed by the database from the cached balance and stock columns.
  */
 @Service
 @RequiredArgsConstructor
@@ -51,17 +53,19 @@ public class DashboardService {
     private final PurchaseLineRepository purchaseLineRepository;
     private final PurchaseLineMapper purchaseLineMapper;
     private final EventService eventService;
+    private final CityResolver cityResolver;
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public DashboardDto getDashboard() {
+    public DashboardDto getDashboard(Long cityId) {
+        City city = cityResolver.getAdminCity(cityId);
         DashboardDto dto = new DashboardDto();
         addDebts(dto);
-        addPendingPayments(dto);
-        addStockToCheck(dto);
-        addTopProductsOf(YearMonth.now(clock), dto);
+        addPendingPayments(city, dto);
+        addStockToCheck(city, dto);
+        addTopProductsOf(YearMonth.now(clock), city, dto);
         dto.setUpcomingEvents(eventService.getUpcomingEvents(UPCOMING_EVENTS));
-        addRecentPurchases(dto);
+        addRecentPurchases(city, dto);
         return dto;
     }
 
@@ -73,14 +77,14 @@ public class DashboardService {
                 memberRepository.findLargestDebtors(PageRequest.of(0, LARGEST_DEBTS))));
     }
 
-    private void addPendingPayments(DashboardDto dto) {
-        PaymentTotal pending = paymentRepository.findPendingTotal();
+    private void addPendingPayments(City city, DashboardDto dto) {
+        PaymentTotal pending = paymentRepository.findPendingTotal(city.getId());
         dto.setPendingPaymentCount(pending.count());
         dto.setPendingPaymentCents(pending.amountCents());
     }
 
-    private void addStockToCheck(DashboardDto dto) {
-        List<StockToCheckDto> stockToCheck = productMapper.toStockToCheckDtos(productRepository.findStockToCheck());
+    private void addStockToCheck(City city, DashboardDto dto) {
+        List<StockToCheckDto> stockToCheck = productMapper.toStockToCheckDtos(productRepository.findStockToCheck(city.getId()));
         dto.setStockToCheck(stockToCheck);
         dto.setLowStockCount(countWith(stockToCheck, StockCheckStatusEnum.LOW));
         dto.setNegativeStockCount(countWith(stockToCheck, StockCheckStatusEnum.NEGATIVE));
@@ -91,14 +95,14 @@ public class DashboardService {
     }
 
     // The month runs from midnight on the 1st to midnight on the next 1st, club time
-    private void addTopProductsOf(YearMonth month, DashboardDto dto) {
+    private void addTopProductsOf(YearMonth month, City city, DashboardDto dto) {
         dto.setMonth(month);
         dto.setTopProducts(purchaseLineMapper.toTopProductDtos(purchaseLineRepository.findTopSellers(
-                startOf(month), startOf(month.plusMonths(1)), PageRequest.of(0, TOP_PRODUCTS))));
+                city.getId(), startOf(month), startOf(month.plusMonths(1)), PageRequest.of(0, TOP_PRODUCTS))));
     }
 
-    private void addRecentPurchases(DashboardDto dto) {
-        List<Purchase> purchases = purchaseRepository.findRecent(PageRequest.of(0, RECENT_PURCHASES));
+    private void addRecentPurchases(City city, DashboardDto dto) {
+        List<Purchase> purchases = purchaseRepository.findRecent(city.getId(), PageRequest.of(0, RECENT_PURCHASES));
         Map<Long, List<PurchaseLine>> linesByPurchaseId = purchases.isEmpty() ? Map.of()
                 : purchaseLineRepository.findAllByPurchaseIds(purchases.stream().map(Purchase::getId).toList()).stream()
                 .collect(Collectors.groupingBy(line -> line.getPurchase().getId()));

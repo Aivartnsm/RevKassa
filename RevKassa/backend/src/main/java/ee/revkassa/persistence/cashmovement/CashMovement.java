@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.cashmovement;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.purchase.Purchase;
 import jakarta.persistence.Column;
@@ -20,7 +21,7 @@ import org.hibernate.annotations.ColumnDefault;
 
 import java.time.OffsetDateTime;
 
-// One row of the cash box ledger. Append only: the box's balance is the sum of the rows
+// One row of a city's cash box ledger. Append only: the box's balance is the sum of the city's rows
 @Getter
 @Setter
 @Entity
@@ -30,6 +31,12 @@ public class CashMovement {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
+
+    // Whose box it is; for SALE and SALE_REVERSAL the purchase's city
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
     @NotNull
     @Enumerated(EnumType.STRING)

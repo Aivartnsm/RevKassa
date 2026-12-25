@@ -17,11 +17,12 @@ public interface PurchaseLineRepository extends JpaRepository<PurchaseLine, Long
     @Query("""
             select new ee.revkassa.persistence.purchaseline.ProductSales(l.product.id, l.product.name, sum(l.quantity))
             from PurchaseLine l
-            where l.purchase.status = ee.revkassa.persistence.purchase.PurchaseStatusEnum.COMPLETED
+            where l.purchase.city.id = :cityId
+              and l.purchase.status = ee.revkassa.persistence.purchase.PurchaseStatusEnum.COMPLETED
               and l.purchase.createdAt >= :from and l.purchase.createdAt < :to
             group by l.product.id, l.product.name
             order by sum(l.quantity) desc, l.product.name""")
-    List<ProductSales> findTopSellers(OffsetDateTime from, OffsetDateTime to, Pageable pageable);
+    List<ProductSales> findTopSellers(Long cityId, OffsetDateTime from, OffsetDateTime to, Pageable pageable);
 
     /**
      * Completed sales per product and month (club time: the zone of ClockConfig.APP_ZONE), from inclusive, to exclusive. Cost per unit: the purchase
@@ -39,12 +40,13 @@ public interface PurchaseLineRepository extends JpaRepository<PurchaseLine, Long
             from purchase_line l
             join purchase p on p.id = l.purchase_id
             join product pr on pr.id = l.product_id
-            where p.status = 'COMPLETED' and p.created_at >= :from and p.created_at < :to
+            where p.city_id = :cityId and p.status = 'COMPLETED' and p.created_at >= :from and p.created_at < :to
             group by l.product_id, 2""", nativeQuery = true)
-    List<ProductMonthSales> findMonthlySales(OffsetDateTime from, OffsetDateTime to);
+    List<ProductMonthSales> findMonthlySales(Long cityId, OffsetDateTime from, OffsetDateTime to);
 
-    @Query("select min(p.createdAt) from Purchase p where p.status = ee.revkassa.persistence.purchase.PurchaseStatusEnum.COMPLETED")
-    Optional<OffsetDateTime> findFirstSaleTime();
+    @Query("select min(p.createdAt) from Purchase p where p.city.id = :cityId "
+            + "and p.status = ee.revkassa.persistence.purchase.PurchaseStatusEnum.COMPLETED")
+    Optional<OffsetDateTime> findFirstSaleTime(Long cityId);
 
     @Query("select l from PurchaseLine l join fetch l.product where l.purchase.id in :purchaseIds order by l.id")
     List<PurchaseLine> findAllByPurchaseIds(List<Long> purchaseIds);

@@ -3,6 +3,7 @@ package ee.revkassa.controller.admin.valve;
 import ee.revkassa.controller.admin.valve.dto.ValveLevelDto;
 import ee.revkassa.controller.admin.valve.dto.ValveLevelsUpdateRequestDto;
 import ee.revkassa.controller.admin.valve.dto.ValveReportPageDto;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.service.ValveService;
@@ -36,22 +37,25 @@ public class AdminValveController {
     private final ValveService valveService;
 
     @GetMapping("/levels")
-    @Operation(summary = "Every membership level and whether its members may keep watch",
+    @Operation(summary = "Every membership level and whether its members may keep watch in the city",
             description = "Admins may always. Admin password session only.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<ValveLevelDto> getLevels() {
-        return valveService.getLevels();
+    public List<ValveLevelDto> getLevels(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
+        return valveService.getLevels(cityId);
     }
 
     @PutMapping("/levels")
-    @Operation(summary = "Choose the levels whose members may keep watch",
-            description = "Replaces the whole list; empty = admins only. Needs the X-XSRF-TOKEN header.")
+    @Operation(summary = "Choose the levels whose members may keep watch in the city",
+            description = "Replaces the city's whole list; empty = admins only. Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Saved; every level with the new choice"),
             @ApiResponse(responseCode = "400", description = "Invalid fields (103)",
@@ -60,16 +64,18 @@ public class AdminValveController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "404", description = "Unknown level (101)",
+            @ApiResponse(responseCode = "404", description = "Unknown level or city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<ValveLevelDto> saveLevels(@RequestBody @Valid ValveLevelsUpdateRequestDto request,
-                                          @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return valveService.saveLevels(request, principal.memberId());
+    public List<ValveLevelDto> saveLevels(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid ValveLevelsUpdateRequestDto request,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return valveService.saveLevels(cityId, request, principal.memberId());
     }
 
     @GetMapping("/reports")
-    @Operation(summary = "Valve reports, newest first",
+    @Operation(summary = "The city's valve reports, newest first",
             description = ValveService.ADMIN_PAGE_SIZE + " per page. Admin password session only.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
@@ -78,9 +84,13 @@ public class AdminValveController {
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public ValveReportPageDto getReports(@RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
-        return valveService.getReports(page);
+    public ValveReportPageDto getReports(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
+        return valveService.getReports(cityId, page);
     }
 }

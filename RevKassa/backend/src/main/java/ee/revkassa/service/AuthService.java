@@ -136,7 +136,7 @@ public class AuthService {
 
     private MemberSessionDto toMemberSessionDto(Member member, LoginMethodEnum loginMethod, Optional<City> deviceCity) {
         MemberSessionDto dto = memberMapper.toMemberSessionDto(member, loginMethod);
-        dto.setValveAllowed(valveService.isAllowed(member));
+        dto.setValveAllowed(valveService.isAllowed(member, deviceCity.orElseGet(member::getHomeCity)));
         dto.setDeviceCityId(deviceCity.map(City::getId).orElse(null));
         return dto;
     }

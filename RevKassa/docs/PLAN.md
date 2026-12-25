@@ -272,25 +272,25 @@ AI abiline (valikuline)
 | `GET /api/cities` | liige | aktiivsed linnad (linna vahetaja telefonis; tahvlis kehtib alati tahvli linn) |
 | `PUT /api/me/pin` | liige | `{currentPin, newPin}` — muuda oma PIN-i |
 | `PUT /api/me/password` | liige | `{currentPassword, newPassword}` — muuda oma parooli |
-| `GET /api/products` | liige | aktiivsed tooted hinna ja laoseisuga |
-| `POST /api/purchases` | liige | `{lines:[{productId, quantity}]}` → ost |
+| `GET /api/products?cityId=` | liige | linna aktiivsed tooted hinna ja laoseisuga (liikme `cityId`: puudub → kodulinn; tahvlis alati tahvli linn) |
+| `POST /api/purchases?cityId=` | liige | `{lines:[{productId, quantity}]}` → ost selles linnas (ainult selle linna tooted, muidu 404) |
 | `POST /api/purchases/{id}/undo` | liige (oma, ≤10 min) / admin | võta ost tagasi |
 | `GET /api/me/entries` | liige | saldo ajalugu |
-| `GET /api/me/favourites` | liige | lemmiktoodete id-d järjekorras |
-| `PUT /api/me/favourites` | liige | `{productIds:[...]}` — asendab järjestatud nimekirja |
-| `GET /api/payments/details` | liige | `{recipient, iban, description}` pangaülekande jaoks |
-| `POST /api/payments` | liige | `{amountCents, reference?}` — teata maksest |
+| `GET /api/me/favourites?cityId=` | liige | lemmiktoodete id-d selles linnas järjekorras |
+| `PUT /api/me/favourites?cityId=` | liige | `{productIds:[...]}` — asendab selle linna järjestatud nimekirja |
+| `GET /api/payments/details` | liige | `{recipient, iban, description}` pangaülekande jaoks (kodulinna andmed, kuni B53) |
+| `POST /api/payments` | liige | `{amountCents, reference?}` — teata maksest (kodulinnale, kuni B53) |
 | `GET /api/me/payments?status=PENDING` | liige | oma maksed staatuse järgi (`PENDING` / `CONFIRMED` / `REJECTED`) |
 | `GET /api/events` | liige | avaldatud üritused alates tänasest, varasemad avaldatud, kus liige osaleb, ja tema 10 viimast suletud üritust; oma tasu, `nextFee`, registreerimise olek, `signedUp`, `charged` |
 | `POST /api/events/{id}/signup` | liige (ainult parooliga sessioon) | registreeru; tasu tema taseme ja tänase hinnaperioodi järgi, saldole läheb see tasude võtmisel (tühistamise endpointi pole) |
-| `GET/POST/PUT /api/admin/products` | admin | toodete ja hindade haldus |
-| `POST /api/admin/stock/deliveries` | admin | tarne sisestamine (toode, kogus, ühiku hind) |
-| `POST /api/admin/stock/stocktake` | admin | loetud kogused → parandused |
-| `POST /api/admin/stock/write-offs` | admin | katki / aegunud |
+| `GET/POST /api/admin/products?cityId=`, `PUT /{id}` | admin | linna toodete ja hindade haldus |
+| `POST /api/admin/stock/deliveries?cityId=` | admin | tarne sisestamine (toode, kogus, ühiku hind) |
+| `POST /api/admin/stock/stocktake?cityId=` | admin | loetud kogused → parandused |
+| `POST /api/admin/stock/write-offs?cityId=` | admin | katki / aegunud |
 | `GET/PUT /api/admin/organisation?cityId=` | admin | `{name, iban, version}` — linna saaja nimi ja IBAN maksete ja arvete jaoks |
-| `GET /api/admin/payments?status=PENDING` | admin | kinnitamist ootavad maksed |
+| `GET /api/admin/payments?cityId=&status=PENDING` | admin | linna kinnitamist ootavad maksed |
 | `POST /api/admin/payments/{id}/confirm`, `/reject` | admin | otsusta makse üle |
-| `POST /api/admin/payments` | admin | `{memberId, amountCents, reference}` → makse kohe `CONFIRMED` |
+| `POST /api/admin/payments?cityId=` | admin | `{memberId, amountCents, reference}` → makse sellele linnale kohe `CONFIRMED` |
 | `GET/POST/PUT /api/admin/members` | admin | liikmed ja rollid |
 | `GET /api/admin/members/{id}/purchases` | admin | liikme ostud, uuemad ees (tagasivõtmine: `POST /api/purchases/{id}/undo`) |
 | `POST /api/admin/members/{id}/pin` | admin | määra või lähtesta liikme PIN |
@@ -323,14 +323,14 @@ AI abiline (valikuline)
 | `GET/POST/PUT/DELETE /api/admin/events/{id}/budget-lines` | admin | eelarveread; iga vastus on terve eelarve (kategooriad, `plannedResultCents`, `actualResultCents`, `missingActualCount`); tühistatud üritusel ainult lugemine |
 | `GET /api/admin/assistant/status` | admin | `{enabled}` |
 | `POST /api/admin/events/{id}/assistant` | admin | `{kind: BUDGET\|QUANTITIES\|RECIPE\|QUESTION, question}` → `{answer, suggestedLines, structured, remainingToday}`; 20 päringut admini kohta päevas |
-| `GET /api/admin/dashboard` | admin | ülevaate näitajad |
-| `GET /api/admin/reports/sales?from=&to=` | admin | müüdud tükid, tulu, ostuhind ja marginaal toote (ja kuu) kaupa kuupäevade vahemikus (Tallinna aeg, mõlemad kaasa arvatud; mõlemad valikulised) |
+| `GET /api/admin/dashboard?cityId=` | admin | ülevaate näitajad (kinnitamata maksed, ladu, enim müüdud ja viimased ostud linna kaupa) |
+| `GET /api/admin/reports/sales?cityId=&from=&to=` | admin | müüdud tükid, tulu, ostuhind ja marginaal toote (ja kuu) kaupa kuupäevade vahemikus (Tallinna aeg, mõlemad kaasa arvatud; mõlemad valikulised) |
 | `GET /api/admin/logs?from=&to=&actorId=&category=&search=&page=` | admin | tegevuste logi, uuemad ees, 50 lehel: aeg, tegija, sisselogimise viis, kategooria, tegevus, sihtmärk, üksikasjad (eesti keeles) |
-| `GET /api/valve` | liige valve tasemel või admin (ka PIN) | tooted oodatud laoseisuga, kassa jääk, 10 viimast valve kannet |
-| `POST /api/valve/reports` | sama | `{note?, stockLines?:[{productId, countedQty}], cashCountedCents?}` — loendused rakenduvad kohe (inventuur, kassa loendus) |
-| `POST /api/valve/session`, `DELETE` | sama / iga liige | PIN-sessioon 30 min valve lehel / tagasi 1 min |
-| `GET/PUT /api/admin/valve/levels` | admin | `{levelIds:[...]}` — tasemed, kelle liikmed valvavad |
-| `GET /api/admin/valve/reports?page=` | admin | valve kanded, uuemad ees, 30 lehel |
+| `GET /api/valve?cityId=` | liige selle linna valve tasemel või admin (ka PIN) | linna tooted oodatud laoseisuga, linna kassa jääk ja 10 viimast valve kannet |
+| `POST /api/valve/reports?cityId=` | sama | `{note?, stockLines?:[{productId, countedQty}], cashCountedCents?}` — loendused rakenduvad kohe (inventuur, kassa loendus) |
+| `POST /api/valve/session?cityId=`, `DELETE` | sama / iga liige | PIN-sessioon 30 min valve lehel / tagasi 1 min |
+| `GET/PUT /api/admin/valve/levels?cityId=` | admin | `{levelIds:[...]}` — tasemed, kelle liikmed selles linnas valvavad |
+| `GET /api/admin/valve/reports?cityId=&page=` | admin | linna valve kanded, uuemad ees, 30 lehel |
 | `GET /api/admin/image-library?search=&page=` | admin | pildikogu nime järgi, 48 lehel; otsing täpitähtedest ja suurtähtedest sõltumata |
 | `POST /api/admin/image-library` | admin | multipart `file` (+ valikuline `name`) → pilt kogusse (servad maha, 480 px, eelvaade 160 px) |
 | `PUT/DELETE /api/admin/image-library/{id}` | admin | `{name}` / kustuta (tooted jäävad oma koopiaga) |

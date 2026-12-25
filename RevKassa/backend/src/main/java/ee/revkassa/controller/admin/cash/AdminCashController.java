@@ -2,6 +2,7 @@ package ee.revkassa.controller.admin.cash;
 
 import ee.revkassa.controller.admin.cash.dto.CashMovementRequestDto;
 import ee.revkassa.controller.admin.cash.dto.CashPageDto;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.service.CashService;
@@ -33,7 +34,7 @@ public class AdminCashController {
     private final CashService cashService;
 
     @GetMapping
-    @Operation(summary = "The cash box: how much should be in it and its movements, newest first",
+    @Operation(summary = "The city's cash box: how much should be in it and its movements, newest first",
             description = "Cash purchases, their reversals, withdrawals, deposits and counts. "
                     + CashService.PAGE_SIZE + " per page. Admin password session only.")
     @ApiResponses(value = {
@@ -43,14 +44,18 @@ public class AdminCashController {
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public CashPageDto getCash(@RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
-        return cashService.getCash(page);
+    public CashPageDto getCash(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page) {
+        return cashService.getCash(cityId, page);
     }
 
     @PostMapping("/movements")
-    @Operation(summary = "Take money to the bank, put money in, or record a count of the box",
+    @Operation(summary = "Take money to the bank, put money in, or record a count of the city's box",
             description = "WITHDRAWAL / DEPOSIT: amountCents > 0 is the amount moved. COUNT: amountCents is what was "
                     + "counted; the difference to the expected balance is recorded as a correction. A note is "
                     + "required. Answers with the first page. Needs the X-XSRF-TOKEN header.")
@@ -61,10 +66,14 @@ public class AdminCashController {
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session or CSRF token missing (118)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public CashPageDto addMovement(@RequestBody @Valid CashMovementRequestDto request,
-                                   @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return cashService.addMovement(request, principal.memberId());
+    public CashPageDto addMovement(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid CashMovementRequestDto request,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return cashService.addMovement(cityId, request, principal.memberId());
     }
 }

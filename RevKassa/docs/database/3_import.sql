@@ -41,19 +41,19 @@ UPDATE organisation SET name = 'MTÜ Näidisklubi', iban = 'EE382200221020145685
 
 -- product: 12 müügil + Alexander peidetud (laoseis lõpuks: 22, 15, 18, 12, 5, 3, 9, 10, 0, 12, 18, 10, 8).
 -- Pildid tulevad pildikogust: docs/database/lae-pildikogu.mjs annab igale tootele pildi failist tootepildid.json
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'A. Le Coq Pilsner', 'Pilsner', 500, 250, 110, 6, 1, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'A. Le Coq Premium', 'Lager', 500, 250, 110, 6, 2, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Saaremaa Tuulik', 'Hele lager', 500, 280, 130, 6, 3, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Colorado IPA', 'IPA', 500, 450, 240, 6, 4, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Imperial Extra Double Stout', 'Stout', 330, 450, 250, 6, 5, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'A. Le Coq Porter', 'Porter', 500, 350, 180, 6, 6, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Fizz Original Dry', 'Siider', 330, 350, 170, 6, 7, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'A. Le Coq 0,0', 'Alkoholivaba', 500, 200, 90, 6, 8, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Alexander', 'Lager', 568, 300, null, 6, 13, false, 'CAN', '2026-08-01 10:00+03', '2026-09-30 18:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Double Bock', 'Bock', 500, 270, 160, 6, 9, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Saare Taar', 'Tume lager', 500, 300, 140, 6, 10, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Fizz Pear', 'Siider', 500, 380, 190, 6, 11, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
-INSERT INTO product (id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 'Hoggy''s Hard Cider', 'Siider', 500, 400, 200, 6, 12, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'A. Le Coq Pilsner', 'Pilsner', 500, 250, 110, 6, 1, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'A. Le Coq Premium', 'Lager', 500, 250, 110, 6, 2, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Saaremaa Tuulik', 'Hele lager', 500, 280, 130, 6, 3, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Colorado IPA', 'IPA', 500, 450, 240, 6, 4, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Imperial Extra Double Stout', 'Stout', 330, 450, 250, 6, 5, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'A. Le Coq Porter', 'Porter', 500, 350, 180, 6, 6, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Fizz Original Dry', 'Siider', 330, 350, 170, 6, 7, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'A. Le Coq 0,0', 'Alkoholivaba', 500, 200, 90, 6, 8, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Alexander', 'Lager', 568, 300, null, 6, 13, false, 'CAN', '2026-08-01 10:00+03', '2026-09-30 18:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Double Bock', 'Bock', 500, 270, 160, 6, 9, true, 'BOTTLE', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Saare Taar', 'Tume lager', 500, 300, 140, 6, 10, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Fizz Pear', 'Siider', 500, 380, 190, 6, 11, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
+INSERT INTO product (id, city_id, name, style, volume_ml, price_cents, cost_cents, low_stock_threshold, sort_order, active, shape, created_at, updated_at) VALUES (default, 1, 'Hoggy''s Hard Cider', 'Siider', 500, 400, 200, 6, 12, true, 'CAN', '2026-08-01 10:00+03', '2026-08-01 10:00+03');
 
 -- member_favourite (Mari: Colorado IPA, A. Le Coq Pilsner)
 INSERT INTO member_favourite (member_id, product_id, position, created_at) VALUES (1, 4, 0, '2026-08-02 19:00+03');
@@ -66,28 +66,28 @@ INSERT INTO member_favourite (member_id, product_id, position, created_at) VALUE
 
 -- purchase (id 5 on tagasi võetud)
 -- Mari (1)
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 900, 'COMPLETED', '2026-08-29 19:40+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 840, 'COMPLETED', '2026-09-26 20:15+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 650, 'COMPLETED', '2026-10-01 19:30+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 840, 'COMPLETED', '2026-10-04 20:15+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 450, 'REVERSED', '2026-10-12 21:05+03', '2026-10-12 21:07+03', 1);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 1050, 'COMPLETED', '2026-10-12 21:10+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 500, 'COMPLETED', '2026-10-28 18:42+02', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 1, 900, 'COMPLETED', '2026-08-29 19:40+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 1, 840, 'COMPLETED', '2026-09-26 20:15+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 1, 650, 'COMPLETED', '2026-10-01 19:30+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 1, 840, 'COMPLETED', '2026-10-04 20:15+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 1, 450, 'REVERSED', '2026-10-12 21:05+03', '2026-10-12 21:07+03', 1);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 1, 1050, 'COMPLETED', '2026-10-12 21:10+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 1, 1, 500, 'COMPLETED', '2026-10-28 18:42+02', null, null);
 -- Kaspar (2)
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 2, 1000, 'COMPLETED', '2026-09-12 21:30+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 2, 1250, 'COMPLETED', '2026-10-03 22:10+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 2, 550, 'COMPLETED', '2026-10-20 20:45+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 2, 1, 1000, 'COMPLETED', '2026-09-12 21:30+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 2, 1, 1250, 'COMPLETED', '2026-10-03 22:10+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 2, 1, 550, 'COMPLETED', '2026-10-20 20:45+03', null, null);
 -- Liis (3)
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 3, 800, 'COMPLETED', '2026-09-20 19:15+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 3, 750, 'COMPLETED', '2026-10-10 20:00+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 3, 1100, 'COMPLETED', '2026-10-24 21:20+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 3, 1, 800, 'COMPLETED', '2026-09-20 19:15+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 3, 1, 750, 'COMPLETED', '2026-10-10 20:00+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 3, 1, 1100, 'COMPLETED', '2026-10-24 21:20+03', null, null);
 -- Rasmus (4)
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 4, 400, 'COMPLETED', '2026-09-05 18:30+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 4, 530, 'COMPLETED', '2026-10-18 19:50+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 4, 1, 400, 'COMPLETED', '2026-09-05 18:30+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 4, 1, 530, 'COMPLETED', '2026-10-18 19:50+03', null, null);
 -- Jaan (5)
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 5, 900, 'COMPLETED', '2026-09-10 20:00+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 5, 1000, 'COMPLETED', '2026-10-02 21:00+03', null, null);
-INSERT INTO purchase (id, member_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 5, 650, 'COMPLETED', '2026-10-22 19:10+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 5, 1, 900, 'COMPLETED', '2026-09-10 20:00+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 5, 1, 1000, 'COMPLETED', '2026-10-02 21:00+03', null, null);
+INSERT INTO purchase (id, member_id, city_id, total_cents, status, created_at, reversed_at, reversed_by) VALUES (default, 5, 1, 650, 'COMPLETED', '2026-10-22 19:10+03', null, null);
 
 
 -- purchase_line (hind kopeeritud müügi hetkel)
@@ -119,14 +119,14 @@ INSERT INTO purchase_line (id, purchase_id, product_id, quantity, unit_price_cen
 
 
 -- payment (2 ootel adminile, 1 tagasi lükatud)
-INSERT INTO payment (id, member_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 5, 5000, 'BANK_TRANSFER', 'Ettemaks', 'CONFIRMED', '2026-09-01 12:00+03', 5, '2026-09-01 12:00+03', null);
-INSERT INTO payment (id, member_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 3, 970, 'BANK_TRANSFER', 'Liis Lepp september', 'CONFIRMED', '2026-09-24 21:00+03', 1, '2026-09-25 09:30+03', null);
-INSERT INTO payment (id, member_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 1, 2000, 'BANK_TRANSFER', 'Mari Tamm september', 'CONFIRMED', '2026-09-28 18:00+03', 5, '2026-09-29 10:00+03', null);
-INSERT INTO payment (id, member_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 2, 2560, 'BANK_TRANSFER', null, 'CONFIRMED', '2026-09-30 20:00+03', 5, '2026-09-30 22:00+03', null);
-INSERT INTO payment (id, member_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 1, 2000, 'BANK_TRANSFER', 'Mari Tamm oktoober', 'CONFIRMED', '2026-10-09 17:00+03', 5, '2026-10-10 11:00+03', null);
-INSERT INTO payment (id, member_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 3, 1500, 'BANK_TRANSFER', 'Arve 2026-0002', 'REJECTED', '2026-10-20 12:00+03', 1, '2026-10-22 09:00+03', 'Laekumist pangaväljavõttel ei leitud');
-INSERT INTO payment (id, member_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 2, 1000, 'BANK_TRANSFER', null, 'PENDING', '2026-10-27 20:30+02', null, null, null);
-INSERT INTO payment (id, member_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 4, 820, 'BANK_TRANSFER', 'Rasmus Pärn', 'PENDING', '2026-10-28 09:15+02', null, null, null);
+INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 5, 1, 5000, 'BANK_TRANSFER', 'Ettemaks', 'CONFIRMED', '2026-09-01 12:00+03', 5, '2026-09-01 12:00+03', null);
+INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 3, 1, 970, 'BANK_TRANSFER', 'Liis Lepp september', 'CONFIRMED', '2026-09-24 21:00+03', 1, '2026-09-25 09:30+03', null);
+INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 1, 1, 2000, 'BANK_TRANSFER', 'Mari Tamm september', 'CONFIRMED', '2026-09-28 18:00+03', 5, '2026-09-29 10:00+03', null);
+INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 2, 1, 2560, 'BANK_TRANSFER', null, 'CONFIRMED', '2026-09-30 20:00+03', 5, '2026-09-30 22:00+03', null);
+INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 1, 1, 2000, 'BANK_TRANSFER', 'Mari Tamm oktoober', 'CONFIRMED', '2026-10-09 17:00+03', 5, '2026-10-10 11:00+03', null);
+INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 3, 1, 1500, 'BANK_TRANSFER', 'Arve 2026-0002', 'REJECTED', '2026-10-20 12:00+03', 1, '2026-10-22 09:00+03', 'Laekumist pangaväljavõttel ei leitud');
+INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 2, 1, 1000, 'BANK_TRANSFER', null, 'PENDING', '2026-10-27 20:30+02', null, null, null);
+INSERT INTO payment (id, member_id, city_id, amount_cents, method, reference, status, reported_at, decided_by, decided_at, decision_note) VALUES (default, 4, 1, 820, 'BANK_TRANSFER', 'Rasmus Pärn', 'PENDING', '2026-10-28 09:15+02', null, null, null);
 
 
 -- membership_fee (taseme tasu alates septembrist; Auliige 0 €)

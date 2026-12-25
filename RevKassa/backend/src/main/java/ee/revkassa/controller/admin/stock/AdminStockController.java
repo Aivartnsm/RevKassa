@@ -5,6 +5,7 @@ import ee.revkassa.controller.admin.stock.dto.ProductStockDto;
 import ee.revkassa.controller.admin.stock.dto.StocktakeCreateRequestDto;
 import ee.revkassa.controller.admin.stock.dto.StocktakeResultDto;
 import ee.revkassa.controller.admin.stock.dto.WriteOffCreateRequestDto;
+import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.service.StockService;
@@ -21,6 +22,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -48,14 +50,16 @@ public class AdminStockController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "404", description = "A product does not exist; nothing was saved (101)",
+            @ApiResponse(responseCode = "404", description = "A product does not exist in this city, or no such city; nothing was saved (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<ProductStockDto> recordDelivery(@RequestBody @Valid DeliveryCreateRequestDto deliveryCreateRequest,
-                                                @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return stockService.recordDelivery(deliveryCreateRequest, principal.memberId());
+    public List<ProductStockDto> recordDelivery(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid DeliveryCreateRequestDto deliveryCreateRequest,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return stockService.recordDelivery(cityId, deliveryCreateRequest, principal.memberId());
     }
 
     @PostMapping("/stocktake")
@@ -75,14 +79,16 @@ public class AdminStockController {
             @ApiResponse(responseCode = "403", description = "A product is counted twice (125), not an admin password "
                     + "session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "404", description = "A product does not exist; nothing was saved (101)",
+            @ApiResponse(responseCode = "404", description = "A product does not exist in this city, or no such city; nothing was saved (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<StocktakeResultDto> recordStocktake(@RequestBody @Valid StocktakeCreateRequestDto stocktakeCreateRequest,
-                                                    @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return stockService.recordStocktake(stocktakeCreateRequest, principal.memberId());
+    public List<StocktakeResultDto> recordStocktake(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid StocktakeCreateRequestDto stocktakeCreateRequest,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return stockService.recordStocktake(cityId, stocktakeCreateRequest, principal.memberId());
     }
 
     @PostMapping("/write-offs")
@@ -98,13 +104,15 @@ public class AdminStockController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "404", description = "A product does not exist; nothing was saved (101)",
+            @ApiResponse(responseCode = "404", description = "A product does not exist in this city, or no such city; nothing was saved (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<ProductStockDto> recordWriteOff(@RequestBody @Valid WriteOffCreateRequestDto writeOffCreateRequest,
-                                                @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return stockService.recordWriteOff(writeOffCreateRequest, principal.memberId());
+    public List<ProductStockDto> recordWriteOff(
+            @Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestBody @Valid WriteOffCreateRequestDto writeOffCreateRequest,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return stockService.recordWriteOff(cityId, writeOffCreateRequest, principal.memberId());
     }
 }

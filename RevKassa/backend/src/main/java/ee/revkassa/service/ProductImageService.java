@@ -112,6 +112,7 @@ public class ProductImageService {
         Product product = getValidProductBy(productId);
         auditLogService.record(adminId, AuditEntry.of(action)
                 .target(AuditTargetTypeEnum.PRODUCT, product.getId(), product.getName())
-                .details(details));
+                .details(details)
+                .city(product.getCity()));
     }
 }

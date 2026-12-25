@@ -214,13 +214,13 @@ class PurchaseConcurrencyTest {
         request.setRequestId(requestId);
         request.setExpectedTotalCents(1050L);
         request.setLines(List.of(line(stout, 2), line(lager, 1)));
-        return purchaseService.createPurchase(member.getId(), request);
+        return purchaseService.createPurchase(member.getId(), null, null, request);
     }
 
     private Object countBothAtFifty() {
         StocktakeCreateRequestDto request = new StocktakeCreateRequestDto();
         request.setLines(List.of(count(stout, 50), count(lager, 50)));
-        return stockService.recordStocktake(request, admin.getId());
+        return stockService.recordStocktake(null, request, admin.getId());
     }
 
     private static PurchaseLineRequestDto line(Product product, int quantity) {

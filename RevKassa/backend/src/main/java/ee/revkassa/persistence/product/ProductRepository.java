@@ -1,6 +1,7 @@
 package ee.revkassa.persistence.product;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
@@ -10,16 +11,20 @@ import java.util.List;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    @Query("select p from Product p where p.active = true order by p.sortOrder, p.name, p.id")
-    List<Product> findActiveProducts();
+    @Query("select p from Product p where p.city.id = :cityId and p.active = true order by p.sortOrder, p.name, p.id")
+    List<Product> findActiveProducts(Long cityId);
 
     // Products for sale at or below their warning level, negative (count them!) first; hidden products are not sold
-    @Query("select p from Product p where p.active = true and p.stockQty <= p.lowStockThreshold "
+    @Query("select p from Product p where p.city.id = :cityId and p.active = true and p.stockQty <= p.lowStockThreshold "
             + "order by p.stockQty, lower(p.name), p.id")
-    List<Product> findStockToCheck();
+    List<Product> findStockToCheck(Long cityId);
 
-    @Query("select p from Product p order by p.sortOrder, p.name, p.id")
-    List<Product> findAllProducts();
+    @Query("select p from Product p where p.city.id = :cityId order by p.sortOrder, p.name, p.id")
+    List<Product> findAllProducts(Long cityId);
+
+    // Another city's product is left out, as if it did not exist
+    @Query("select p from Product p where p.id in :productIds and p.city.id = :cityId")
+    List<Product> findAllByIdsInCity(Collection<Long> productIds, Long cityId);
 
     // One statement, so parallel sales and deliveries cannot overwrite each other; does not change the version
     @Modifying(flushAutomatically = true)
@@ -28,11 +33,11 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     // Row locks in id order: a sale waits until the stocktake has compared and written; one order avoids deadlocks
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select p from Product p where p.id in :productIds order by p.id")
-    List<Product> findAllForUpdate(List<Long> productIds);
+    @Query("select p from Product p where p.id in :productIds and p.city.id = :cityId order by p.id")
+    List<Product> findAllForUpdate(List<Long> productIds, Long cityId);
 
-    @Query("select count(p) from Product p where p.id in :productIds")
-    long countByIds(List<Long> productIds);
+    @Query("select count(p) from Product p where p.id in :productIds and p.city.id = :cityId")
+    long countByIdsInCity(List<Long> productIds, Long cityId);
 
     // One statement each: a new picture must not change the product's version, so an open product form can still save
     @Modifying(flushAutomatically = true, clearAutomatically = true)

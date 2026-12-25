@@ -12,6 +12,7 @@ import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.security.LoginMethodEnum;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
@@ -49,6 +50,7 @@ import java.util.stream.Collectors;
 /**
  * A member buys for their own balance (guests too, on the member's balance). One transaction writes the purchase,
  * its lines with the prices of this moment, one SALE stock movement per line and one PURCHASE ledger row.
+ * It is made in one city (CityResolver) and only of that city's products; undo keeps the purchase's own city.
  * No balance limit, and stock may go negative: the fridge is the truth.
  * Undo never deletes anything: the purchase is marked REVERSED and PURCHASE_REVERSAL and SALE_REVERSAL rows are added.
  * Lock order (same in undo): the member's row first, then products in id order.
@@ -67,6 +69,7 @@ public class PurchaseService {
     private final PurchaseLineMapper purchaseLineMapper;
     private final ProductRepository productRepository;
     private final MemberRepository memberRepository;
+    private final CityResolver cityResolver;
     private final StockService stockService;
     private final AccountService accountService;
     private final CashService cashService;
@@ -80,23 +83,25 @@ public class PurchaseService {
     }
 
     @Transactional
-    public PurchaseResult createPurchase(Long memberId, PurchaseCreateRequestDto request) {
+    public PurchaseResult createPurchase(Long memberId, String deviceToken, Long cityId, PurchaseCreateRequestDto request) {
         Member member = getValidMemberForUpdateBy(memberId);
         Optional<Purchase> earlier = purchaseRepository.findByRequestId(request.getRequestId());
         if (earlier.isPresent()) {
             return new PurchaseResult(toRecordedPurchaseDto(validateOwnPurchase(earlier.get(), member)), false);
         }
+        City city = cityResolver.getMemberCity(member, deviceToken, cityId);
         SortedMap<Long, Integer> quantities = mergeLinesInProductIdOrder(request.getLines());
-        Map<Long, Product> products = getAvailableProductsBy(quantities);
+        Map<Long, Product> products = getAvailableProductsBy(quantities, city);
         long totalCents = calculateTotal(quantities, products);
         validateExpectedTotal(totalCents, request.getExpectedTotalCents());
         PaymentMethodEnum paymentMethod = request.getPaymentMethod() == null ? PaymentMethodEnum.BALANCE : request.getPaymentMethod();
-        Purchase purchase = purchaseRepository.save(createPurchase(member, totalCents, request.getRequestId(), paymentMethod));
+        Purchase purchase = purchaseRepository.save(
+                createPurchase(member, city, totalCents, request.getRequestId(), paymentMethod));
         List<PurchaseLine> lines = saveLinesAndMoveStock(purchase, quantities, products, member);
         long balanceCents = chargeFor(purchase, member);
         recordInAuditLog(AuditActionEnum.PURCHASE_MADE, purchase, lines, memberId);
-        log.info("Purchase recorded: purchaseId={}, memberId={}, lines={}, paymentMethod={}",
-                purchase.getId(), memberId, lines.size(), paymentMethod);
+        log.info("Purchase recorded: purchaseId={}, memberId={}, cityId={}, lines={}, paymentMethod={}",
+                purchase.getId(), memberId, city.getId(), lines.size(), paymentMethod);
         return new PurchaseResult(toPurchaseDto(purchase, lines, balanceCents), true);
     }
 
@@ -143,7 +148,8 @@ public class PurchaseService {
                 .addText(purchase.getPaymentMethod() == PaymentMethodEnum.CASH ? "sularahas" : null);
         auditLogService.record(actorId, AuditEntry.of(action)
                 .target(AuditTargetTypeEnum.PURCHASE, purchase.getId(), purchase.getMember().getDisplayName())
-                .details(details));
+                .details(details)
+                .city(purchase.getCity()));
     }
 
     private Long getValidOwnerIdBy(Long purchaseId) {
@@ -219,8 +225,8 @@ public class PurchaseService {
         return quantities;
     }
 
-    private Map<Long, Product> getAvailableProductsBy(SortedMap<Long, Integer> quantities) {
-        Map<Long, Product> products = productRepository.findAllById(quantities.keySet()).stream()
+    private Map<Long, Product> getAvailableProductsBy(SortedMap<Long, Integer> quantities, City city) {
+        Map<Long, Product> products = productRepository.findAllByIdsInCity(quantities.keySet(), city.getId()).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
         if (products.size() != quantities.size()) {
             throw new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND);
@@ -264,9 +270,10 @@ public class PurchaseService {
         return accountService.post(AccountPosting.purchaseReversal(owner, purchase, actor));
     }
 
-    private Purchase createPurchase(Member member, long totalCents, UUID requestId, PaymentMethodEnum paymentMethod) {
+    private Purchase createPurchase(Member member, City city, long totalCents, UUID requestId, PaymentMethodEnum paymentMethod) {
         Purchase purchase = new Purchase();
         purchase.setMember(member);
+        purchase.setCity(city);
         purchase.setTotalCents(totalCents);
         purchase.setStatus(PurchaseStatusEnum.COMPLETED);
         purchase.setCreatedAt(OffsetDateTime.now(clock));

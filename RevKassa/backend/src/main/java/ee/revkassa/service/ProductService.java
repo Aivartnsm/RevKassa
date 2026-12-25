@@ -8,6 +8,9 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
+import ee.revkassa.persistence.city.City;
+import ee.revkassa.persistence.member.Member;
+import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.product.ProductShapeEnum;
 import ee.revkassa.persistence.product.ProductMapper;
@@ -24,8 +27,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Products and their current prices. Products are never deleted (purchases refer to them): an admin hides one with
- * active = false. Stock is not edited here; it follows the stock ledger.
+ * Products and their current prices, each city its own. Products are never deleted (purchases refer to them): an
+ * admin hides one with active = false. Stock is not edited here; it follows the stock ledger.
  */
 @Slf4j
 @Service
@@ -36,22 +39,28 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
+    private final MemberRepository memberRepository;
+    private final CityResolver cityResolver;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public List<ProductDto> findActiveProducts() {
-        return productMapper.toProductDtos(productRepository.findActiveProducts());
+    public List<ProductDto> findActiveProducts(Long memberId, String deviceToken, Long cityId) {
+        City city = cityResolver.getMemberCity(getValidMemberBy(memberId), deviceToken, cityId);
+        return productMapper.toProductDtos(productRepository.findActiveProducts(city.getId()));
     }
 
     @Transactional(readOnly = true)
-    public List<AdminProductDto> findAllProducts() {
-        return productMapper.toAdminProductDtos(productRepository.findAllProducts());
+    public List<AdminProductDto> findAllProducts(Long cityId) {
+        City city = cityResolver.getAdminCity(cityId);
+        return productMapper.toAdminProductDtos(productRepository.findAllProducts(city.getId()));
     }
 
     @Transactional
-    public AdminProductDto createProduct(ProductCreateRequestDto request, Long adminId) {
+    public AdminProductDto createProduct(Long cityId, ProductCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
         Product product = productMapper.toProduct(request);
+        product.setCity(city);
         normalizeTexts(product);
         product.setShape(request.getShape() != null ? request.getShape() : shapeForVolume(request.getVolumeMl()));
         product.setLabelColor(normalizeColor(request.getLabelColor()));
@@ -65,8 +74,9 @@ public class ProductService {
                 .addEuro("hind", product.getPriceCents())
                 .addEuro("ostuhind", product.getCostCents())
                 .add("kuju", shapeText(product.getShape()))
-                .add("etiketi värv", product.getLabelColor())));
-        log.info("Product created: productId={}, priceCents={}, adminId={}", product.getId(), product.getPriceCents(), adminId);
+                .add("etiketi värv", product.getLabelColor())).city(city));
+        log.info("Product created: productId={}, cityId={}, priceCents={}, adminId={}",
+                product.getId(), city.getId(), product.getPriceCents(), adminId);
         return productMapper.toAdminProductDto(product);
     }
 
@@ -85,10 +95,16 @@ public class ProductService {
         product.setUpdatedAt(OffsetDateTime.now(clock));
         productRepository.flush();
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.PRODUCT_UPDATED).target(AuditTargetTypeEnum.PRODUCT,
-                product.getId(), product.getName()).details(before.describeChangesTo(ProductState.of(product))));
+                product.getId(), product.getName()).details(before.describeChangesTo(ProductState.of(product)))
+                .city(product.getCity()));
         log.info("Product updated: productId={}, priceCents={}->{}, active={}, adminId={}",
                 productId, oldPriceCents, product.getPriceCents(), product.getActive(), adminId);
         return productMapper.toAdminProductDto(product);
+    }
+
+    private Member getValidMemberBy(Long memberId) {
+        return memberRepository.findById(memberId)
+                .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
     }
 
     // The fields an admin edits, copied before the change, so the log can list what changed

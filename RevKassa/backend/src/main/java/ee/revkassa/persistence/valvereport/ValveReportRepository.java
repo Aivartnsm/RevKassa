@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface ValveReportRepository extends JpaRepository<ValveReport, Long> {
 
-    @Query("select r from ValveReport r join fetch r.member order by r.createdAt desc, r.id desc")
-    Slice<ValveReport> findNewestFirst(Pageable pageable);
+    @Query("select r from ValveReport r join fetch r.member where r.city.id = :cityId "
+            + "order by r.createdAt desc, r.id desc")
+    Slice<ValveReport> findNewestFirst(Long cityId, Pageable pageable);
 }

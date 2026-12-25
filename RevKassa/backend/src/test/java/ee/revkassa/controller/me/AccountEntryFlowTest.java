@@ -155,6 +155,7 @@ class AccountEntryFlowTest {
     void confirmedPayment_isDescribedWithItsMethod() throws Exception {
         Payment payment = new Payment();
         payment.setMember(member);
+        payment.setCity(member.getHomeCity());
         payment.setAmountCents(2000L);
         payment.setMethod(PaymentMethodEnum.BANK_TRANSFER);
         payment.setStatus(PaymentStatusEnum.CONFIRMED);
