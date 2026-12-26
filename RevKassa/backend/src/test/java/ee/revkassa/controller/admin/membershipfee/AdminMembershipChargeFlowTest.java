@@ -267,9 +267,10 @@ class AdminMembershipChargeFlowTest {
         waive(chargeId, "{\"note\":\"esimene\"}");
 
         assertThatThrownBy(() -> entityManager.createNativeQuery("""
-                        insert into account_entry (member_id, type, amount_cents, membership_charge_id, note, created_at)
-                        values (:memberId, 'MEMBERSHIP_FEE_WAIVER', 3540, :chargeId, 'teine', now())""")
+                        insert into account_entry (member_id, city_id, type, amount_cents, membership_charge_id, note, created_at)
+                        values (:memberId, :cityId, 'MEMBERSHIP_FEE_WAIVER', 3540, :chargeId, 'teine', now())""")
                 .setParameter("memberId", anna.getId())
+                .setParameter("cityId", anna.getHomeCity().getId())
                 .setParameter("chargeId", chargeId)
                 .executeUpdate())
                 .hasMessageContaining("ux_account_entry_membership_charge_id_type");
@@ -332,7 +333,7 @@ class AdminMembershipChargeFlowTest {
 
     private void assertBalance(Member member, long expectedCents) {
         forget();
-        long balance = entityManager.find(Member.class, member.getId()).getBalanceCents();
+        long balance = TestData.balanceOf(entityManager, member);
         long ledgerSum = entityManager.createQuery(
                         "select coalesce(sum(e.amountCents), 0) from AccountEntry e where e.member.id = :id", Long.class)
                 .setParameter("id", member.getId()).getSingleResult();

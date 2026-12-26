@@ -764,7 +764,7 @@ alati tahvli linn; mujal (telefon, parooliga) valib liige linna (`cityId`, puudu
 - [x] **B52c · Kassa, maksed ja valve linna kaupa** (M) — pärast B52a
   `cash_movement.city_id`, `payment.city_id`, `valve_report.city_id`, `valve_level` linna kaupa (PK `city_id`+`level_id`).
   Kassa saldo, maksete nimekiri ja kinnitamine, valve leht ja seaded linna kaupa; `valveAllowed` liikme linnas.
-  Liikme teatatud makse läheb kodulinnale, sest seni kuni B53 näidatakse ka makse juhises kodulinna IBAN-i (mõlemad
+  (B53 muutis järgmist: makse linn on nüüd liikme valitav.) Liikme teatatud makse läheb kodulinnale, sest seni kuni B53 näidatakse ka makse juhises kodulinna IBAN-i (mõlemad
   loevad linna ühest kohast, `PaymentService.getPaymentCity`; B53 muudab seal). Admini sisestatud makse läheb valitud
   linnale; kinnitamine ja tagasilükkamine linna ei muuda. Töölaua kinnitamata maksed on linna kaupa.
   `valveAllowed` on tahvlis tahvli linna, mujal kodulinna kohta. Uues linnas valvavad ainult adminid, kuni tasemed valitakse.
@@ -774,7 +774,8 @@ alati tahvli linn; mujal (telefon, parooliga) valib liige linna (`cityId`, puudu
   `membership_fee.city_id`, `club_fee.city_id`, `membership_charge.city_id`, `invoice.city_id`. Kuu tasu võetakse
   liikme kodulinna summadega; arved linna kaupa selle linna ühingu andmetega.
   Uues linnas on kõik tasud 0, kuni admin need määrab (senised linnad said muudatusskriptiga senised tasud). Võetud tasu
-  ja arve linn ei muutu, kui liige kolib. Igal linnal on oma arvete numeratsioon. Kuni B53 on kogu saldo kodulinna
+  ja arve linn ei muutu, kui liige kolib. Igal linnal on oma arvete numeratsioon. (B53 muutis järgmist: igal linnal on oma
+  saldo.) Kuni B53 on kogu saldo kodulinna
   võlg: arve saab saata ainult liikme kodulinnast (mujal `NOT_IN_DEBT`), nii et arve IBAN ja teatatud makse on samas
   linnas (`InvoiceService.findBalanceIn` ja `MemberRepository.findDebtors`; B53 muudab seal).
   Valmis, kui: testid katavad kahe linna erinevad tasud ja arve õige IBAN-iga.
@@ -784,30 +785,43 @@ alati tahvli linn; mujal (telefon, parooliga) valib liige linna (`cityId`, puudu
   linna nimega ja saab igale registreeruda.
   Ürituse linn määratakse loomisel ja ei muutu; muutmine käib ürituse id järgi. Kohustuslik tase (B44) kohustab ainult
   ürituse linna liikmeid (kodulinn): teise linna üritus ei lisa kedagi ega võta tasu ise. Teisest linnast saab ise
-  registreeruda või admin lisab. Kuni B53 läheb ürituse tasu liikme ühisele saldole.
+  registreeruda või admin lisab. Ürituse tasu läheb ürituse linna saldole (B53).
   Valmis, kui: testid katavad admini linna filtri ja liikme nimekirja linnadega.
 
-- [ ] **B53 · Saldo linna kaupa** (L) — pärast B52a–e
+- [x] **B53 · Saldo linna kaupa** (L) — pärast B52a–e
   `member.balance_cents` asemel tabel `member_balance` (`member_id`, `city_id`, `balance_cents`, unikaalne paar) ja
   `account_entry.city_id` (not null). Ost läheb seadme linna saldole, makse ja tasud oma linna saldole. Muudatusskript
   tõstab olemasolevad saldod esimesse linna. `/api/me` ja sisselogimise vastus: saldod linna kaupa + seadme linna saldo;
   liikme maksejuhis (B39) näitab selle linna IBAN-i. Admini liikmete nimekiri ja liikme vaade näitavad valitud linna saldot.
+  Liikmemaks läheb tasu linna, ürituse tasu ürituse linna ja saldo parandus admini valitud linna saldole; linnade saldod
+  ei tasaarveldu. Arve saab saata igast linnast, kellele liige võlgneb (ka pärast kolimist). Makse linn on vaikimisi
+  tahvli linn, mujal kodulinn; liige võib valida ka teise linna (ka tahvlis), mitteaktiivse ainult siis, kui tal on seal
+  saldo. Muudatusskript annab vanadele ridadele nende ostu/makse/tasu/ürituse linna, parandustele esimese linna.
   Valmis, kui: testid katavad ostu teises linnas (kodulinna saldo ei muutu) ja makse kinnitamise õige linna saldole.
 
-- [ ] **B54 · Rollid ja õigused** (M) — pärast B51
+- [x] **B54 · Rollid ja õigused** (M) — pärast B51
   Tabelid `role` (nimi unikaalne, `city_id` valikuline = kõik linnad), `role_permission` (`role_id`, `page`,
   `level` `VIEW` | `EDIT`, unikaalne `role_id`+`page`) ja `member_role` (liige ↔ roll, mitu). Lehtede nimekiri enum'ina
   (`PAYMENTS`, `CASH`, `INVOICES`, `FEES`, `REPORTS`, `PRODUCTS`, `DELIVERY`, `STOCKTAKE`, `VALVE`, `IMAGE_LIBRARY`,
   `EVENTS`, `MEMBERS`, `LOGS`, `DEVICES`, `DASHBOARD`). Ainult `ADMIN`: `GET/POST /api/admin/roles`, `PUT/DELETE /{id}`
   (kasutuses rolli kustutamine võtab selle liikmetelt ära, kinnitab frontend), `PUT /api/admin/members/{id}/roles`.
   Kõik muudatused logitakse (B46).
+  Rollil on vähemalt üks õigus ja iga leht ainult üks kord (166); nimi on unikaalne üle linnade (165). `PUT` asendab kogu
+  rolli ja vajab `version`-it, mis tõuseb ka ainult õiguste muutmisel. `PUT /members/{id}/roles` saab `{roleIds}` (tühi =
+  kõik ära); liikme vastustes on `roles: [{roleId, name}]`. Kustutamise logis on, kellel roll oli. Rollid veel midagi ei ava (B55).
   Valmis, kui: testid katavad rolli loomise õigustega, muutmise, kustutamise ja liikmele määramise.
 
-- [ ] **B55 · Õiguste kontroll** (L) — pärast B52a–e, B54
+- [x] **B55 · Õiguste kontroll** (L) — pärast B52a–e, B54
   Parooliga sisselogimisel arvutatakse liikme õigused rollidest: leht → tase ja linnad (`EDIT` sisaldab `VIEW`-d).
   `/api/admin/**` lubatud, kui on vähemalt üks õigus (või `ADMIN`); iga admini kontroller ütleb, mis lehte ja taset
   ta vajab (`GET` → `VIEW`, muutmine → `EDIT`) ning `cityId` peab olema õiguse linnades. Puuduv õigus: 403 koodiga
   `PERMISSION_DENIED`. `MemberSessionDto.permissions`: `[{ page, level, cityIds }]` (admin: kõik). PIN-sessioonil
   õigusi pole (nagu adminil praegu).
+  Õigused loetakse igal päringul andmebaasist (mitte ainult sisselogimisel), seega kehtib muudatus kohe. Kontrolleril on
+  `@RequiresPermission(leht)` või `@AdminOnly`; ilma märgiseta otspunkt on ainult `ADMIN`-ile. Id-ga päringul (makse, üritus,
+  toode, arve, kuutasu, seade) loeb kirje enda linn. Kood `PERMISSION_DENIED` on 167. `permissions` real on ka `allCities`,
+  muudetaval lehel on eraldi `VIEW` ja `EDIT` rida. Ainult `ADMIN`: rollid, linnade ja tasemete muutmine, IBAN-i muutmine,
+  `ADMIN` rolli andmine ning admini või rolliga liikme andmete, PIN-i ja kutse muutmine. Logi ja liikme ostud said `cityId`
+  filtri; ilma selleta (kõik linnad) on vaja kõigi linnade rolli. Lehtede ja otspunktide tabel: PLAN.md "Õigused".
   Valmis, kui: testid tõestavad, et `VIEW`-õigusega roll saab lugeda, aga mitte muuta, teise linna päring on 403 ja
   `ADMIN` pääseb kõikjale.

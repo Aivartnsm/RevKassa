@@ -6,6 +6,8 @@ import ee.revkassa.controller.admin.event.dto.ParticipantsAddRequestDto;
 import ee.revkassa.controller.admin.event.dto.ParticipantsAddResponseDto;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.EventParticipantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiresPermission(AdminPageEnum.EVENTS)
 @RequestMapping("/api/admin/events/{eventId}/participants")
 @RequiredArgsConstructor
 public class AdminEventParticipantController {

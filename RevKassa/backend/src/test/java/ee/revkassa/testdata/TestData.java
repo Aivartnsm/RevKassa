@@ -7,6 +7,7 @@ import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.trusteddevice.TrustedDevice;
 import jakarta.persistence.EntityManager;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.test.context.TestComponent;
 
@@ -28,13 +29,38 @@ public class TestData {
         member.setDisplayName("Test " + email);
         member.setPinHmac(pinHmac);
         member.setRole(MemberRoleEnum.MEMBER);
-        member.setBalanceCents(0L);
         member.setActive(true);
         member.setFeeExempt(false);
         member.setLevel(firstLevel());
         member.setHomeCity(firstCity());
         member.setCreatedAt(OffsetDateTime.now());
         return persist(member);
+    }
+
+    // The balance in the member's home city, read fresh from the database
+    public static long balanceOf(EntityManager entityManager, Member member) {
+        entityManager.flush();
+        return entityManager.createQuery("select coalesce(sum(b.balanceCents), 0) from MemberBalance b "
+                        + "where b.id.memberId = :id and b.id.cityId = (select m.homeCity.id from Member m where m.id = :id)", Long.class)
+                .setParameter("id", member.getId()).getSingleResult();
+    }
+
+    // Balances that are not the sum of the member's ledger rows in that city; must always be empty
+    public static List<?> findWrongBalances(EntityManager entityManager) {
+        entityManager.flush();
+        return entityManager.createNativeQuery("""
+                select member_id, city_id from member_balance b
+                full join (select member_id, city_id, sum(amount_cents) as total from account_entry group by member_id, city_id) e
+                using (member_id, city_id) where coalesce(b.balance_cents, 0) <> coalesce(e.total, 0)""").getResultList();
+    }
+
+    // Only the cached balance in the home city, without ledger rows: for tests that just show it
+    public static void setBalance(EntityManager entityManager, Member member, long balanceCents) {
+        entityManager.flush();
+        entityManager.createNativeQuery("insert into member_balance (member_id, city_id, balance_cents) values (:memberId, :cityId, :cents) "
+                        + "on conflict (member_id, city_id) do update set balance_cents = excluded.balance_cents")
+                .setParameter("memberId", member.getId()).setParameter("cityId", member.getHomeCity().getId())
+                .setParameter("cents", balanceCents).executeUpdate();
     }
 
     // In the first city, like the members made here

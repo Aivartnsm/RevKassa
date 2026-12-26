@@ -41,11 +41,11 @@ Spring Boot 4, Java 21, Gradle. Pakett `ee.revkassa`. Failide paigutus: [docs/ba
 - Aeg: `Clock` bean (`ClockConfig.APP_ZONE` = Europe/Tallinn, tiksub mikrosekundites nagu Postgres). API vastustes on
   iga `OffsetDateTime` ISO-8601 kujul Tallinna ajas (`+02:00` / suvel `+03:00`) — `OffsetDateTimeSerializer` teeb seda
   ise, ka andmebaasist (UTC) loetud aegadega. Ära vorminda aegu käsitsi.
-- Saldo muutub ainult `AccountService.post(...)` kaudu: kirjutab `account_entry` rea **ja** uuendab `member.balance_cents` samas transaktsioonis.
+- Saldo muutub ainult `AccountService.post(...)` kaudu: kirjutab `account_entry` rea **ja** uuendab `member_balance.balance_cents` (liige + linn) samas transaktsioonis. Linn tuleb ostult, makselt, tasult või ürituselt.
 - Laoseis muutub ainult `StockService.move(...)` kaudu: kirjutab `stock_movement` rea **ja** uuendab `product.stock_qty`.
 - Pearaamatu ridu (`account_entry`, `stock_movement`) ei muudeta ega kustutata; parandus on uus rida.
 - PIN-i ei salvestata ega logita kunagi lihtsalt — ainult `pin_hmac`.
-- PIN-iga sisselogimine ainult usaldatud seadmes (`trusted_device`); admini õigused ainult parooliga sessioonis. Seadme- ja parooli lingi tokeneid hoitakse ainult SHA-256 räsina ega logita kunagi.
+- PIN-iga sisselogimine ainult usaldatud seadmes (`trusted_device`); admini õigused ainult parooliga sessioonis: `ADMIN` või rolli õigus. Iga `/api/admin` kontroller või meetod kannab `@RequiresPermission(leht)` või `@AdminOnly` (vt PLAN.md "Õigused"). Seadme- ja parooli lingi tokeneid hoitakse ainult SHA-256 räsina ega logita kunagi.
 - AI abiline saab ainult ürituse andmed, mitte liikmete nimesid, e-posti ega saldosid.
 
 ## Swagger

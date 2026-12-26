@@ -28,4 +28,6 @@ public interface TrustedDeviceRepository extends JpaRepository<TrustedDevice, Lo
     @Query("select d from TrustedDevice d where d.id = :id")
     Optional<TrustedDevice> findForUpdate(Long id);
 
+    @Query("select d.city.id from TrustedDevice d where d.id = :id")
+    Optional<Long> findCityId(Long id);
 }

@@ -18,7 +18,10 @@ Mockupid: "RevKassa Mockups" disainilõuend — vt [mockupid/loudend.md](mockupi
 ## Ulatus (v1)
 
 Sees:
-- Kaks sisselogimise viisi; rollid `MEMBER` ja `ADMIN` (admin on ka liige):
+- Admin saab luua **rolle** (nt "Laekur Tartu"): mis admini lehti roll vaatab või muudab ja mis linnas (või kõigis). Liikmel
+  võib olla mitu rolli. Admini lehed avanevad parooliga sessioonis `ADMIN`-ile ja rolliga liikmele
+  tema lehtede ja linnade ulatuses (vt "Õigused").
+- Kaks sisselogimise viisi; sisseehitatud rollid `MEMBER` ja `ADMIN` (admin on ka liige, tohib kõike):
   - **PIN** (nime ega e-posti ei valita) — **ainult admini registreeritud seadmes** (baaritahvel).
   - **E-post + parool** — igal pool mujal (isiklik telefon, arvuti), ka tahvlis. Annab samad
     liikme õigused (k.a ostmine); admini lehed avanevad ainult parooliga sessioonis.
@@ -102,7 +105,10 @@ Sisselogimine
 Raha
 - Kõik summad on täisarvulised **eurosendid** (Javas `long`, SQL-is `bigint`). Mitte kunagi `double`.
 - Saldo muutub ainult `account_entry` rea kaudu, mis kirjutatakse samas transaktsioonis
-  vahemällu salvestatud `member.balance_cents` uuendusega.
+  vahemällu salvestatud `member_balance.balance_cents` uuendusega.
+- Saldo on **linna kaupa**: igas linnas eraldi, makstakse selle linna IBAN-ile ja linnade saldod ei tasaarveldu. Ost ja
+  selle tagasivõtmine lähevad ostu linna, makse selle linna saldole, kelle IBAN-ile maksti, kuutasu kodulinna (võtmise
+  hetkel) ja ürituse tasu ürituse linna saldole.
 - Ühiku hind kopeeritakse igale ostureale, et hilisemad hinnamuutused ajalugu ümber ei kirjutaks.
   Samamoodi kopeeritakse toote ostuhind (admin määrab toote vormis, liige seda ei näe), et müügiaruande
   marginaal ei muutuks tagantjärele; enne ostuhinna määramist tehtud müügid kasutavad toote praegust ostuhinda.
@@ -268,18 +274,18 @@ AI abiline (valikuline)
 | `POST /api/auth/password-reset` | kõik | `{email}` → saadab lähtestamise lingi; alati 204 |
 | `POST /api/auth/set-password` | kõik | `{token, password}` → määrab parooli, link kehtetuks |
 | `POST /api/auth/logout` | kõik | lõpeta sessioon |
-| `GET /api/me` | liige | profiil ja saldo; `homeCityId`, `deviceCityId` (tahvli linn, telefonis null) |
+| `GET /api/me` | liige | profiil; `balances` (saldod linna kaupa: `cityId`, `cityName`, `balanceCents`), `balanceCents` (tahvli linna saldo, mujal kodulinna); `homeCityId`, `deviceCityId` (tahvli linn, telefonis null) |
 | `GET /api/cities` | liige | aktiivsed linnad (linna vahetaja telefonis; tahvlis kehtib alati tahvli linn) |
 | `PUT /api/me/pin` | liige | `{currentPin, newPin}` — muuda oma PIN-i |
 | `PUT /api/me/password` | liige | `{currentPassword, newPassword}` — muuda oma parooli |
 | `GET /api/products?cityId=` | liige | linna aktiivsed tooted hinna ja laoseisuga (liikme `cityId`: puudub → kodulinn; tahvlis alati tahvli linn) |
 | `POST /api/purchases?cityId=` | liige | `{lines:[{productId, quantity}]}` → ost selles linnas (ainult selle linna tooted, muidu 404) |
 | `POST /api/purchases/{id}/undo` | liige (oma, ≤10 min) / admin | võta ost tagasi |
-| `GET /api/me/entries` | liige | saldo ajalugu |
+| `GET /api/me/entries?cityId=&page=` | liige | saldo ajalugu, iga rida linnaga (`cityId` puudub → kõik linnad) |
 | `GET /api/me/favourites?cityId=` | liige | lemmiktoodete id-d selles linnas järjekorras |
 | `PUT /api/me/favourites?cityId=` | liige | `{productIds:[...]}` — asendab selle linna järjestatud nimekirja |
-| `GET /api/payments/details` | liige | `{recipient, iban, description}` pangaülekande jaoks (kodulinna andmed, kuni B53) |
-| `POST /api/payments` | liige | `{amountCents, reference?}` — teata maksest (kodulinnale, kuni B53) |
+| `GET /api/payments/details?cityId=` | liige | `{recipient, iban, description, cityId, cityName}` pangaülekande jaoks (puudub → tahvlis tahvli linn, mujal kodulinn; ka tahvlis võib valida teise linna) |
+| `POST /api/payments?cityId=` | liige | `{amountCents, reference?}` — teata maksest samale linnale, mille makse andmeid näidati |
 | `GET /api/me/payments?status=PENDING` | liige | oma maksed staatuse järgi (`PENDING` / `CONFIRMED` / `REJECTED`) |
 | `GET /api/events` | liige | kõigi linnade avaldatud üritused alates tänasest koos linnaga (`cityId`, `cityName`), varasemad avaldatud, kus liige osaleb, ja tema 10 viimast suletud üritust; oma tasu, `nextFee`, registreerimise olek, `signedUp`, `charged` |
 | `POST /api/events/{id}/signup` | liige (ainult parooliga sessioon) | registreeru; tasu tema taseme ja tänase hinnaperioodi järgi, saldole läheb see tasude võtmisel (tühistamise endpointi pole) |
@@ -291,14 +297,14 @@ AI abiline (valikuline)
 | `GET /api/admin/payments?cityId=&status=PENDING` | admin | linna kinnitamist ootavad maksed |
 | `POST /api/admin/payments/{id}/confirm`, `/reject` | admin | otsusta makse üle |
 | `POST /api/admin/payments?cityId=` | admin | `{memberId, amountCents, reference}` → makse sellele linnale kohe `CONFIRMED` |
-| `GET/POST/PUT /api/admin/members` | admin | liikmed ja rollid |
-| `GET /api/admin/members/{id}/purchases` | admin | liikme ostud, uuemad ees (tagasivõtmine: `POST /api/purchases/{id}/undo`) |
+| `GET/POST/PUT /api/admin/members?cityId=` | admin | liikmed ja rollid; `balanceCents` valitud linnas |
+| `GET /api/admin/members/{id}/purchases?cityId=` | admin | liikme ostud, uuemad ees (tagasivõtmine: `POST /api/purchases/{id}/undo`) |
 | `POST /api/admin/members/{id}/pin` | admin | määra või lähtesta liikme PIN |
 | `POST /api/admin/members/{id}/invite` | admin | saada uus parooli määramise link (vanad tühistatakse) |
 | `GET /api/admin/devices?cityId=` | admin | linna usaldatud seadmed |
 | `POST /api/admin/devices?cityId=` | admin (parool) | `{name}` → registreeri **see** seade selle linna tahvliks, paneb küpsise `REVKASSA_DEVICE` |
 | `POST /api/admin/devices/{id}/revoke` | admin | tühista seade |
-| `POST /api/admin/members/{id}/adjustments` | admin | käsitsi saldo parandus märkusega |
+| `POST /api/admin/members/{id}/adjustments?cityId=` | admin | valitud linna saldo käsitsi parandus märkusega |
 | `GET /api/admin/fees?cityId=` | admin | linna praegune tasu taseme kaupa ja ajalugu |
 | `POST /api/admin/fees?cityId=` | admin | `{validFrom: "2026-11", fees:[{levelId, amountCents}]}` — uued tasud alates kuust |
 | `GET /api/admin/fees/charges?cityId=&month=2026-10` | admin | kellelt selles linnas kuu tasu võeti, tühistatud |
@@ -311,6 +317,9 @@ AI abiline (valikuline)
 | `GET/POST/PUT /api/admin/levels` | admin | liikmetasemed (nimi, järjekord, aktiivne) |
 | `DELETE /api/admin/levels/{id}` | admin | kustuta kasutamata tase (kasutusel olev → ainult kasutusest maha) |
 | `GET/POST/PUT /api/admin/cities` | admin | linnad (nimi, aktiivne; ei kustutata, vähemalt üks aktiivne); liikme vormis `homeCityId` (B51) |
+| `GET/POST /api/admin/roles` | admin | rollid: `{name, cityId?, permissions:[{page, level: VIEW\|EDIT}]}` (`cityId` puudub = kõik linnad), vastuses ka `memberCount` ja `version` (B54) |
+| `PUT/DELETE /api/admin/roles/{id}` | admin | asendab kogu rolli (`version` kaasa) / kustutab, ka kasutuses rolli: liikmed kaotavad selle |
+| `PUT /api/admin/members/{id}/roles?cityId=` | admin | `{roleIds:[...]}` — liikme kõik rollid; liikme vastustes `roles: [{roleId, name}]` |
 | `GET/POST /api/admin/events?cityId=` | admin | linna ürituste nimekiri / loomine selles linnas (üritus jääb sinna) |
 | `GET/PUT /api/admin/events/{id}` | admin | ürituse detail tasude, osalejate ja eelarve kokkuvõttega / muutmine (k.a `signupOpen`) |
 | `POST /api/admin/events/{id}/publish`, `/unpublish` | admin | avalda liikmetele / tagasi mustandiks (kui keegi ei osale) |
@@ -323,9 +332,9 @@ AI abiline (valikuline)
 | `GET/POST/PUT/DELETE /api/admin/events/{id}/budget-lines` | admin | eelarveread; iga vastus on terve eelarve (kategooriad, `plannedResultCents`, `actualResultCents`, `missingActualCount`); tühistatud üritusel ainult lugemine |
 | `GET /api/admin/assistant/status` | admin | `{enabled}` |
 | `POST /api/admin/events/{id}/assistant` | admin | `{kind: BUDGET\|QUANTITIES\|RECIPE\|QUESTION, question}` → `{answer, suggestedLines, structured, remainingToday}`; 20 päringut admini kohta päevas |
-| `GET /api/admin/dashboard?cityId=` | admin | ülevaate näitajad (kinnitamata maksed, ladu, enim müüdud, tulevad üritused ja viimased ostud linna kaupa) |
+| `GET /api/admin/dashboard?cityId=` | admin | linna ülevaate näitajad (võlad, kinnitamata maksed, ladu, enim müüdud, tulevad üritused ja viimased ostud) |
 | `GET /api/admin/reports/sales?cityId=&from=&to=` | admin | müüdud tükid, tulu, ostuhind ja marginaal toote (ja kuu) kaupa kuupäevade vahemikus (Tallinna aeg, mõlemad kaasa arvatud; mõlemad valikulised) |
-| `GET /api/admin/logs?from=&to=&actorId=&category=&search=&page=` | admin | tegevuste logi, uuemad ees, 50 lehel: aeg, tegija, sisselogimise viis, kategooria, tegevus, sihtmärk, üksikasjad (eesti keeles) |
+| `GET /api/admin/logs?from=&to=&cityId=&actorId=&category=&search=&page=` | admin | tegevuste logi, uuemad ees, 50 lehel: aeg, tegija, sisselogimise viis, kategooria, tegevus, sihtmärk, üksikasjad (eesti keeles) |
 | `GET /api/valve?cityId=` | liige selle linna valve tasemel või admin (ka PIN) | linna tooted oodatud laoseisuga, linna kassa jääk ja 10 viimast valve kannet |
 | `POST /api/valve/reports?cityId=` | sama | `{note?, stockLines?:[{productId, countedQty}], cashCountedCents?}` — loendused rakenduvad kohe (inventuur, kassa loendus) |
 | `POST /api/valve/session?cityId=`, `DELETE` | sama / iga liige | PIN-sessioon 30 min valve lehel / tagasi 1 min |
@@ -336,6 +345,26 @@ AI abiline (valikuline)
 | `PUT/DELETE /api/admin/image-library/{id}` | admin | `{name}` / kustuta (tooted jäävad oma koopiaga) |
 | `GET /api/admin/image-library/{id}/image`, `/thumbnail` | admin | pilt / eelvaade |
 | `PUT /api/admin/products/{id}/image/from-library/{libraryImageId}` | admin | kopeeri kogust pilt tootele |
+
+### Õigused (B55)
+Tabelis tähendab "admin" `ADMIN`-it või rolli, millel on lehe õigus päringu linnas: `GET` vajab `VIEW`-d, kõik muu `EDIT`-it.
+Puuduv õigus → 403 koodiga 167; ilma ühegi õiguseta (ka PIN-iga) → 403 koodiga 118. `cityId` puudub → esimene aktiivne linn.
+
+| Leht | Otspunktid (`/api/admin/...`) |
+|---|---|
+| `DASHBOARD` | `dashboard` |
+| `PAYMENTS` | `payments`, `GET organisation` |
+| `CASH` / `INVOICES` / `FEES` / `REPORTS` / `VALVE` / `DEVICES` | `cash` / `invoices` / `fees` / `reports` / `valve` / `devices` |
+| `PRODUCTS` | `products` (`GET` ka `DELIVERY` ja `STOCKTAKE`) |
+| `DELIVERY` / `STOCKTAKE` | `stock/deliveries` / `stock/stocktake`, `stock/write-offs` |
+| `IMAGE_LIBRARY` | `image-library`, ühine kõigile linnadele (`GET` ka `PRODUCTS`) |
+| `EVENTS` | `events` koos osalejate, eelarve ja abilisega |
+| `MEMBERS` | `members`, ühine kõigile linnadele (nimekirja `GET` ka `PAYMENTS`, `EVENTS`, `LOGS`: liikme valik) |
+| `LOGS` | `logs` (ilma `cityId`-ta ainult kõigi linnade rollile) |
+| iga leht | `GET cities`; `GET levels` lehtedele `MEMBERS`, `FEES`, `EVENTS`, `VALVE` |
+| ainult `ADMIN` | `roles`, `members/{id}/roles`, linnade ja tasemete muutmine, `PUT organisation` (IBAN), `ADMIN`-i või rolliga liikme andmete, PIN-i ja kutse muutmine, `ADMIN` rolli andmine |
+
+Uus admini otspunkt vajab `@RequiresPermission` või `@AdminOnly` märgist ja linnaga kirje id tee sees rida `AdminRecordCities`-is.
 
 ## Vaated
 

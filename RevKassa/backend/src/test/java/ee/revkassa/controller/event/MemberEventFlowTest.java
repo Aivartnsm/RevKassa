@@ -186,7 +186,7 @@ class MemberEventFlowTest {
         assertThat(row.getLevel().getId()).isEqualTo(full.getId());
         assertThat(row.isSelfSignup()).isTrue();
         assertThat(row.getChargedAt()).isNull();
-        assertThat(entityManager.find(Member.class, member.getId()).getBalanceCents()).isZero();
+        assertThat(TestData.balanceOf(entityManager, member)).isZero();
         assertThat(entryCount(member)).isZero();
     }
 

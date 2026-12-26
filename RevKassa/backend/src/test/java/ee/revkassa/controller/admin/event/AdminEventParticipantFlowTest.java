@@ -252,7 +252,7 @@ class AdminEventParticipantFlowTest {
         changeFee(member, 2000, "Lisaks õhtusöök").andExpect(status().isOk());
         removeParticipant(member).andExpect(status().isOk());
 
-        assertThat(accountEntryService.getMemberEntries(member.getId(), 0).getEntries())
+        assertThat(accountEntryService.getMemberEntries(member.getId(), null, 0).getEntries())
                 .extracting(entry -> entry.getDescription() + " " + entry.getAmountCents())
                 .containsExactly(
                         "Ürituse tasu tagastus · " + eventName() + " 2000",
@@ -603,7 +603,7 @@ class AdminEventParticipantFlowTest {
             long expected = participant.isActive() && participant.isCharged() ? -participant.getFeeCents() : 0;
             assertThat(sum).as("rows of participant %d", participant.getId()).isEqualTo(expected);
             Member member = entityManager.find(Member.class, participant.getMember().getId());
-            assertThat(member.getBalanceCents()).isEqualTo(entriesOf(member).stream().mapToLong(AccountEntry::getAmountCents).sum());
+            assertThat(TestData.balanceOf(entityManager, member)).isEqualTo(entriesOf(member).stream().mapToLong(AccountEntry::getAmountCents).sum());
             switch (participant.getEvent().getStatus()) {
                 case CANCELLED -> assertThat(participant.isActive()).isFalse();
                 case CLOSED -> assertThat(!participant.isActive() || participant.isCharged()).isTrue();
@@ -696,7 +696,7 @@ class AdminEventParticipantFlowTest {
 
     private long balanceOf(Member member) {
         forget();
-        return entityManager.find(Member.class, member.getId()).getBalanceCents();
+        return TestData.balanceOf(entityManager, member);
     }
 
     private List<AccountEntry> entriesOf(Member member) {

@@ -312,7 +312,7 @@ class PaymentFlowTest {
 
     private long balanceOf(Member someone) {
         forget();
-        return entityManager.find(Member.class, someone.getId()).getBalanceCents();
+        return TestData.balanceOf(entityManager, someone);
     }
 
     private long ledgerRowsOf(Member someone) {

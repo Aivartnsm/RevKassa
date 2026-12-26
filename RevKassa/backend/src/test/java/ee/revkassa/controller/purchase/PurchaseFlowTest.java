@@ -139,10 +139,7 @@ class PurchaseFlowTest {
 
         assertThat(stockOf(lager)).isEqualTo(7);
         assertThat(balanceOf(member)).isEqualTo(-1150);
-        assertThat(entityManager.createNativeQuery("""
-                select m.id from member m left join account_entry e on e.member_id = m.id
-                group by m.id, m.balance_cents having m.balance_cents <> coalesce(sum(e.amount_cents), 0)""")
-                .getResultList()).isEmpty();
+        assertThat(TestData.findWrongBalances(entityManager)).isEmpty();
         assertThat(entityManager.createNativeQuery("""
                 select p.id from product p left join stock_movement m on m.product_id = p.id
                 group by p.id, p.stock_qty having p.stock_qty <> coalesce(sum(m.quantity_delta), 0)""")
@@ -411,6 +408,6 @@ class PurchaseFlowTest {
     private long balanceOf(Member someone) {
         entityManager.flush();
         entityManager.clear();
-        return entityManager.find(Member.class, someone.getId()).getBalanceCents();
+        return TestData.balanceOf(entityManager, someone);
     }
 }

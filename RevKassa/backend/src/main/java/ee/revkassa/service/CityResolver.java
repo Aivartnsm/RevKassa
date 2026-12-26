@@ -67,7 +67,8 @@ public class CityResolver {
         return city;
     }
 
-    private City getValidCityBy(Long cityId) {
+    // Active or not
+    public City getValidCityBy(Long cityId) {
         return cityRepository.findById(cityId)
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
     }

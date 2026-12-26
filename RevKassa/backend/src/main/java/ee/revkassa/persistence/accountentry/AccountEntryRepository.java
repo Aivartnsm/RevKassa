@@ -10,25 +10,26 @@ import java.util.List;
 
 public interface AccountEntryRepository extends JpaRepository<AccountEntry, Long> {
 
-    @Query("select coalesce(sum(e.amountCents), 0) from AccountEntry e where e.member.id = :memberId")
-    long sumAmountCents(Long memberId);
+    @Query("select coalesce(sum(e.amountCents), 0) from AccountEntry e "
+            + "where e.member.id = :memberId and e.city.id = :cityId")
+    long sumAmountCents(Long memberId, Long cityId);
 
-    // A Slice reads one row more than the page instead of counting all rows; id breaks ties within the same moment.
+    // Every city's rows when cityId is null. A Slice reads one row more than the page instead of counting all rows; id breaks ties within the same moment.
     // The payment, the fee charge and the event come along in the same query: the payment method, the fee's month and
     // the event's name are part of the description.
     @Query("""
-            select e from AccountEntry e left join fetch e.payment left join fetch e.membershipCharge
+            select e from AccountEntry e join fetch e.city left join fetch e.payment left join fetch e.membershipCharge
             left join fetch e.eventParticipant ep left join fetch ep.event
-            where e.member.id = :memberId
+            where e.member.id = :memberId and (:cityId is null or e.city.id = :cityId)
             order by e.createdAt desc, e.id desc""")
-    Slice<AccountEntry> findMemberEntries(Long memberId, Pageable pageable);
+    Slice<AccountEntry> findMemberEntries(Long memberId, Long cityId, Pageable pageable);
 
     // Oldest first; after is exclusive and until inclusive, so back-to-back periods never share a row
     @Query("""
-            select e from AccountEntry e left join fetch e.payment left join fetch e.membershipCharge
+            select e from AccountEntry e join fetch e.city left join fetch e.payment left join fetch e.membershipCharge
             left join fetch e.eventParticipant ep left join fetch ep.event
-            where e.member.id = :memberId and e.createdAt > :after and e.createdAt <= :until
+            where e.member.id = :memberId and e.city.id = :cityId and e.createdAt > :after and e.createdAt <= :until
             order by e.createdAt, e.id""")
-    List<AccountEntry> findMemberEntriesBetween(Long memberId, OffsetDateTime after, OffsetDateTime until);
+    List<AccountEntry> findMemberEntriesBetween(Long memberId, Long cityId, OffsetDateTime after, OffsetDateTime until);
 
 }

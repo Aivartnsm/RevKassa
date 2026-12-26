@@ -1,6 +1,5 @@
 package ee.revkassa.service;
 
-import ee.revkassa.persistence.city.City;
 import ee.revkassa.controller.common.dto.MemberSessionDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
@@ -12,7 +11,6 @@ import ee.revkassa.infrastructure.security.PasswordService;
 import ee.revkassa.infrastructure.security.PinService;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.member.Member;
-import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
-import java.util.Optional;
 
 /**
  * The member always comes from the session, never from the request, so nobody can read or change another
@@ -33,23 +30,19 @@ import java.util.Optional;
 public class MeService {
 
     private final MemberRepository memberRepository;
-    private final MemberMapper memberMapper;
     private final PasswordService passwordService;
     private final LoginLockoutService loginLockoutService;
     private final PinService pinService;
     private final AuditLogService auditLogService;
-    private final ValveService valveService;
+    private final MemberSessionService memberSessionService;
     private final CityResolver cityResolver;
     private final Clock clock;
 
     @Transactional(readOnly = true)
     public MemberSessionDto getMe(MemberPrincipal principal, String deviceToken) {
         Member member = getValidMemberBy(principal.memberId());
-        MemberSessionDto dto = memberMapper.toMemberSessionDto(member, principal.loginMethod());
-        Optional<City> deviceCity = cityResolver.findDeviceCity(deviceToken);
-        dto.setValveAllowed(valveService.isAllowed(member, deviceCity.orElseGet(member::getHomeCity)));
-        dto.setDeviceCityId(deviceCity.map(City::getId).orElse(null));
-        return dto;
+        return memberSessionService.toMemberSessionDto(member, principal.loginMethod(),
+                cityResolver.findDeviceCity(deviceToken));
     }
 
     /**

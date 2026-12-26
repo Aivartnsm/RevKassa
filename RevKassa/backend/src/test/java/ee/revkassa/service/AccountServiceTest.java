@@ -51,7 +51,7 @@ class AccountServiceTest {
 
     @Test
     void post_writesEntryAndReturnsNewBalance() {
-        long balance = accountService.post(AccountPosting.adjustment(member, -1250, " sularaha puudu ", admin));
+        long balance = accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1250, " sularaha puudu ", admin));
 
         assertThat(balance).isEqualTo(-1250);
         AccountEntry entry = entriesOf(member).getFirst();
@@ -65,22 +65,20 @@ class AccountServiceTest {
 
     @Test
     void severalPostings_balanceEqualsLedgerSum() {
-        accountService.post(AccountPosting.adjustment(member, -1250, "a", admin));
-        accountService.post(AccountPosting.adjustment(member, 5000, "b", admin));
-        long balance = accountService.post(AccountPosting.adjustment(member, -280, "c", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1250, "a", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), 5000, "b", admin));
+        long balance = accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -280, "c", admin));
 
-        assertThat(balance).isEqualTo(3470).isEqualTo(accountEntryRepository.sumAmountCents(member.getId()));
+        assertThat(balance).isEqualTo(3470).isEqualTo(accountEntryRepository.sumAmountCents(member.getId(), member.getHomeCity().getId()));
         assertThat(freshBalanceOf(member)).isEqualTo(3470);
     }
 
     @Test
     void invariant_holdsForEveryMemberAfterPostings() {
-        accountService.post(AccountPosting.adjustment(member, -1250, "a", admin));
-        accountService.post(AccountPosting.adjustment(admin, 700, "b", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1250, "a", admin));
+        accountService.post(AccountPosting.adjustment(admin, admin.getHomeCity(), 700, "b", admin));
 
-        List<?> mismatches = entityManager.createNativeQuery("""
-                select m.id from member m left join account_entry e on e.member_id = m.id
-                group by m.id, m.balance_cents having m.balance_cents <> coalesce(sum(e.amount_cents), 0)""").getResultList();
+        List<?> mismatches = TestData.findWrongBalances(entityManager);
         assertThat(mismatches).isEmpty();
     }
 
@@ -89,7 +87,7 @@ class AccountServiceTest {
         entityManager.flush();
         long versionBefore = member.getVersion();
 
-        accountService.post(AccountPosting.adjustment(member, -1250, "a", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1250, "a", admin));
 
         entityManager.clear();
         assertThat(memberRepository.findById(member.getId()).orElseThrow().getVersion()).isEqualTo(versionBefore);
@@ -97,7 +95,7 @@ class AccountServiceTest {
 
     @Test
     void post_otherMembersAreNotTouched() {
-        accountService.post(AccountPosting.adjustment(member, -1250, "a", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1250, "a", admin));
 
         assertThat(freshBalanceOf(admin)).isZero();
     }
@@ -106,7 +104,7 @@ class AccountServiceTest {
     void savingAMemberLoadedBeforeAPosting_keepsThePostedBalance() {
         entityManager.flush();
         // the member form changes the name of the entity that still holds the old balance in memory
-        accountService.post(AccountPosting.adjustment(member, -1250, "a", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1250, "a", admin));
         member.setDisplayName("Uus Nimi");
         entityManager.flush();
 
@@ -117,7 +115,7 @@ class AccountServiceTest {
     void invalidPosting_writesNothing() {
         long entriesBefore = accountEntryRepository.count();
 
-        assertThatThrownBy(() -> accountService.post(AccountPosting.adjustment(member, 0, "a", admin)))
+        assertThatThrownBy(() -> accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), 0, "a", admin)))
                 .isInstanceOf(IllegalArgumentException.class);
 
         assertThat(accountEntryRepository.count()).isEqualTo(entriesBefore);
@@ -127,7 +125,7 @@ class AccountServiceTest {
     private long freshBalanceOf(Member someone) {
         entityManager.flush();
         entityManager.clear();
-        return memberRepository.findById(someone.getId()).orElseThrow().getBalanceCents();
+        return TestData.balanceOf(entityManager, someone);
     }
 
     private List<AccountEntry> entriesOf(Member someone) {

@@ -31,7 +31,6 @@ CREATE TABLE member (
     pin_hmac       text        NOT NULL,
     password_hash  text,
     role           text        NOT NULL,
-    balance_cents  bigint      NOT NULL DEFAULT 0,
     active         boolean     NOT NULL DEFAULT true,
     fee_exempt     boolean     NOT NULL DEFAULT false,
     flat_fee_club  boolean     NOT NULL DEFAULT false,
@@ -42,6 +41,14 @@ CREATE TABLE member (
     version        bigint      NOT NULL DEFAULT 0,
     CONSTRAINT member_pk PRIMARY KEY (id),
     CONSTRAINT ck_member_role CHECK (role IN ('MEMBER', 'ADMIN'))
+);
+
+-- Table: member_balance (liikme saldo linna kaupa; vahemälu account_entry ridade summast, rea puudumine = 0)
+CREATE TABLE member_balance (
+    member_id     bigint NOT NULL,
+    city_id       bigint NOT NULL,
+    balance_cents bigint NOT NULL,
+    CONSTRAINT member_balance_pk PRIMARY KEY (member_id, city_id)
 );
 
 -- Table: product
@@ -333,6 +340,7 @@ CREATE TABLE event_budget_line (
 CREATE TABLE account_entry (
     id                   bigint      GENERATED ALWAYS AS IDENTITY,
     member_id            bigint      NOT NULL,
+    city_id              bigint      NOT NULL,
     type                 text        NOT NULL,
     amount_cents         bigint      NOT NULL,
     purchase_id          bigint,
@@ -366,9 +374,38 @@ CREATE TABLE audit_log (
     city_id      bigint,
     CONSTRAINT audit_log_pk PRIMARY KEY (id),
     CONSTRAINT ck_audit_log_category CHECK (category IN ('AUTH', 'ORGANISATION', 'MEMBER', 'BALANCE', 'PAYMENT', 'FEE',
-        'INVOICE', 'PRODUCT', 'STOCK', 'CASH', 'EVENT', 'LEVEL', 'DEVICE', 'VALVE', 'PURCHASE', 'CITY')),
+        'INVOICE', 'PRODUCT', 'STOCK', 'CASH', 'EVENT', 'LEVEL', 'DEVICE', 'VALVE', 'PURCHASE', 'CITY', 'ROLE')),
     CONSTRAINT ck_audit_log_login_method CHECK (login_method IN ('PIN', 'PASSWORD')),
     CONSTRAINT ck_audit_log_actor_name CHECK (actor_id IS NULL OR actor_name IS NOT NULL)
+);
+
+-- Table: role — admin rights an admin puts together and gives to members (B54); member.role stays the built-in one
+CREATE TABLE role (
+    id         bigint      GENERATED ALWAYS AS IDENTITY,
+    name       text        NOT NULL,
+    -- null = every city
+    city_id    bigint,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    version    bigint      NOT NULL DEFAULT 0,
+    CONSTRAINT role_pk PRIMARY KEY (id)
+);
+
+-- Table: role_permission — the admin pages a role opens; EDIT includes VIEW, a missing page is closed
+CREATE TABLE role_permission (
+    role_id bigint NOT NULL,
+    page    text   NOT NULL,
+    level   text   NOT NULL,
+    CONSTRAINT role_permission_pk PRIMARY KEY (role_id, page),
+    CONSTRAINT ck_role_permission_page CHECK (page IN ('DASHBOARD', 'PAYMENTS', 'CASH', 'INVOICES', 'FEES', 'REPORTS',
+        'PRODUCTS', 'DELIVERY', 'STOCKTAKE', 'VALVE', 'IMAGE_LIBRARY', 'EVENTS', 'MEMBERS', 'LOGS', 'DEVICES')),
+    CONSTRAINT ck_role_permission_level CHECK (level IN ('VIEW', 'EDIT'))
+);
+
+-- Table: member_role — a member may have several roles, their rights add up
+CREATE TABLE member_role (
+    member_id bigint NOT NULL,
+    role_id   bigint NOT NULL,
+    CONSTRAINT member_role_pk PRIMARY KEY (member_id, role_id)
 );
 
 -- Table: valve_level — the levels whose members may keep watch (valve) in a city; admins always may
@@ -511,7 +548,12 @@ ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_added_by FOREI
 ALTER TABLE event_budget_line ADD CONSTRAINT fk_event_budget_line_event_id FOREIGN KEY (event_id) REFERENCES event (id) ON DELETE CASCADE;
 ALTER TABLE event_budget_line ADD CONSTRAINT fk_event_budget_line_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
+-- Vahemälu läheb liikmega kaasa; pearaamatu read (ilma CASCADE'ita) ei lase kontoajalooga liiget kustutada
+ALTER TABLE member_balance ADD CONSTRAINT fk_member_balance_member_id FOREIGN KEY (member_id) REFERENCES member (id) ON DELETE CASCADE;
+ALTER TABLE member_balance ADD CONSTRAINT fk_member_balance_city_id FOREIGN KEY (city_id) REFERENCES city (id);
+
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_payment_id FOREIGN KEY (payment_id) REFERENCES payment (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_membership_charge_id FOREIGN KEY (membership_charge_id) REFERENCES membership_charge (id);
@@ -527,6 +569,10 @@ ALTER TABLE stock_movement ADD CONSTRAINT fk_stock_movement_created_by FOREIGN K
 ALTER TABLE audit_log ADD CONSTRAINT fk_audit_log_actor_id FOREIGN KEY (actor_id) REFERENCES member (id);
 ALTER TABLE valve_level ADD CONSTRAINT fk_valve_level_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE valve_level ADD CONSTRAINT fk_valve_level_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id) ON DELETE CASCADE;
+ALTER TABLE role ADD CONSTRAINT fk_role_city_id FOREIGN KEY (city_id) REFERENCES city (id);
+ALTER TABLE role_permission ADD CONSTRAINT fk_role_permission_role_id FOREIGN KEY (role_id) REFERENCES role (id) ON DELETE CASCADE;
+ALTER TABLE member_role ADD CONSTRAINT fk_member_role_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE member_role ADD CONSTRAINT fk_member_role_role_id FOREIGN KEY (role_id) REFERENCES role (id) ON DELETE CASCADE;
 ALTER TABLE valve_report ADD CONSTRAINT fk_valve_report_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE valve_report ADD CONSTRAINT fk_valve_report_member_id FOREIGN KEY (member_id) REFERENCES member (id);
 ALTER TABLE image_library ADD CONSTRAINT fk_image_library_created_by FOREIGN KEY (created_by) REFERENCES member (id);
@@ -545,6 +591,7 @@ CREATE INDEX ix_payment_member_id_status_reported_at ON payment (member_id, stat
 CREATE UNIQUE INDEX ux_account_entry_payment_id ON account_entry (payment_id);
 -- liikmemaksul kõige rohkem üks MEMBERSHIP_FEE ja üks MEMBERSHIP_FEE_WAIVER rida
 CREATE UNIQUE INDEX ux_account_entry_membership_charge_id_type ON account_entry (membership_charge_id, type);
+CREATE INDEX ix_member_balance_city_id ON member_balance (city_id);
 CREATE INDEX ix_account_entry_member_id_created_at ON account_entry (member_id, created_at DESC);
 CREATE INDEX ix_cash_movement_city_id_created_at ON cash_movement (city_id, created_at DESC, id DESC);
 CREATE UNIQUE INDEX ux_cash_movement_purchase_id_type ON cash_movement (purchase_id, type) WHERE purchase_id IS NOT NULL;
@@ -574,6 +621,9 @@ CREATE INDEX ix_event_budget_line_event_id_category ON event_budget_line (event_
 CREATE INDEX ix_audit_log_created_at ON audit_log (created_at DESC, id DESC);
 CREATE INDEX ix_audit_log_actor_id_created_at ON audit_log (actor_id, created_at DESC);
 CREATE INDEX ix_audit_log_category_created_at ON audit_log (category, created_at DESC);
+CREATE UNIQUE INDEX ux_role_name ON role (lower(name));
+CREATE INDEX ix_role_city_id ON role (city_id);
+CREATE INDEX ix_member_role_role_id ON member_role (role_id);
 CREATE INDEX ix_valve_report_city_id_created_at ON valve_report (city_id, created_at DESC, id DESC);
 CREATE INDEX ix_image_library_search_name ON image_library (search_name);
 

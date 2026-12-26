@@ -141,7 +141,7 @@ class AccountEntryFlowTest {
 
     @Test
     void adjustment_showsTheAdminsNoteWithoutPurchase() throws Exception {
-        accountService.post(AccountPosting.adjustment(member, 500, "Sularaha baaris", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), 500, "Sularaha baaris", admin));
         forget();
 
         entries(memberSession, 0)
@@ -162,7 +162,7 @@ class AccountEntryFlowTest {
         payment.setReportedAt(OffsetDateTime.now(clock));
         entityManager.persist(payment);
         // As B16 will post it on confirming
-        accountService.post(new AccountPosting(member, AccountEntryTypeEnum.PAYMENT, 2000, null, payment, null, null,
+        accountService.post(new AccountPosting(member, payment.getCity(), AccountEntryTypeEnum.PAYMENT, 2000, null, payment, null, null,
                 null, admin));
         forget();
 
@@ -179,7 +179,7 @@ class AccountEntryFlowTest {
     void pages_comeNewestFirstWithHasMoreUntilTheLastPage() throws Exception {
         int rows = AccountEntryService.PAGE_SIZE + 3;
         for (int n = 1; n <= rows; n++) {
-            accountService.post(AccountPosting.adjustment(member, n, "rida " + n, admin));
+            accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), n, "rida " + n, admin));
             clock.advance(Duration.ofSeconds(1));
         }
         forget();
@@ -204,7 +204,7 @@ class AccountEntryFlowTest {
     @Test
     void exactlyOneFullPage_hasNoMore() throws Exception {
         for (int n = 1; n <= AccountEntryService.PAGE_SIZE; n++) {
-            accountService.post(AccountPosting.adjustment(member, n, "rida " + n, admin));
+            accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), n, "rida " + n, admin));
         }
         forget();
 
@@ -215,8 +215,8 @@ class AccountEntryFlowTest {
 
     @Test
     void sameMoment_isOrderedByNewestRowFirst() throws Exception {
-        accountService.post(AccountPosting.adjustment(member, 1, "esimene", admin));
-        accountService.post(AccountPosting.adjustment(member, 2, "teine", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), 1, "esimene", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), 2, "teine", admin));
         forget();
 
         entries(memberSession, 0)
@@ -255,7 +255,7 @@ class AccountEntryFlowTest {
     void anotherMembersRows_areNotShown() throws Exception {
         buy(250, line(lager, 1));
         Member other = testSessions.createMember(MemberRoleEnum.MEMBER);
-        accountService.post(AccountPosting.adjustment(other, 100, "teise liikme rida", admin));
+        accountService.post(AccountPosting.adjustment(other, other.getHomeCity(), 100, "teise liikme rida", admin));
         forget();
 
         entries(memberSession, 0)

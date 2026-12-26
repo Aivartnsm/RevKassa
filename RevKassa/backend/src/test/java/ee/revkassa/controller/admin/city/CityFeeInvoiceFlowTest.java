@@ -257,15 +257,15 @@ class CityFeeInvoiceFlowTest {
     }
 
     @Test
-    void resend_afterTheMemberMoved_isRefused() throws Exception {
+    void resend_afterTheMemberMoved_stillAsksForTheOldCitysDebt() throws Exception {
         long invoiceId = failedInvoiceOfOtherMember();
         moveTo(home, otherMember);
 
         send(post("/api/admin/invoices/" + invoiceId + "/resend"))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.errorCode").value(146));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SENT"));
 
-        assertThat(fakeMailer.sent()).isEmpty();
+        assertThat(withoutSpaces(fakeMailer.last().body())).contains(OTHER_IBAN);
     }
 
     // ---- unknown city ----
@@ -347,7 +347,8 @@ class CityFeeInvoiceFlowTest {
     }
 
     private void owe(Member member, long debtCents) {
-        accountService.post(AccountPosting.adjustment(entityManager.find(Member.class, member.getId()), -debtCents,
+        Member debtor = entityManager.find(Member.class, member.getId());
+        accountService.post(AccountPosting.adjustment(debtor, debtor.getHomeCity(), -debtCents,
                 "võlg", entityManager.find(Member.class, admin.getId())));
         forget();
     }

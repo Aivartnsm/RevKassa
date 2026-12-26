@@ -3,6 +3,8 @@ package ee.revkassa.controller.admin.report;
 import ee.revkassa.controller.admin.report.dto.SalesReportDto;
 import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.SalesReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 
 @RestController
+@RequiresPermission(AdminPageEnum.REPORTS)
 @RequestMapping("/api/admin/reports")
 @RequiredArgsConstructor
 public class AdminReportController {

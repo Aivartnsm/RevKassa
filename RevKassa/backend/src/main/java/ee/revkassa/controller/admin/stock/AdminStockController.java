@@ -8,6 +8,8 @@ import ee.revkassa.controller.admin.stock.dto.WriteOffCreateRequestDto;
 import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.StockService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+@RequiresPermission(AdminPageEnum.STOCKTAKE)
 @RequestMapping("/api/admin/stock")
 @RequiredArgsConstructor
 public class AdminStockController {
@@ -36,6 +39,7 @@ public class AdminStockController {
     private final StockService stockService;
 
     @PostMapping("/deliveries")
+    @RequiresPermission(AdminPageEnum.DELIVERY)
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Record a delivery: one stock movement per line, stock goes up",
             description = "Lines: productId, quantity > 0, optional unit cost in cents. All lines are saved or none "

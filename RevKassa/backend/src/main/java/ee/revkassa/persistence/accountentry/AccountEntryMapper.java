@@ -12,6 +12,8 @@ public interface AccountEntryMapper {
     @Mapping(source = "amountCents", target = "amountCents")
     @Mapping(source = "createdAt", target = "createdAt")
     @Mapping(source = "purchase.id", target = "purchaseId")
+    @Mapping(source = "city.id", target = "cityId")
+    @Mapping(source = "city.name", target = "cityName")
     @Mapping(target = "description", ignore = true)
     AccountEntryDto toAccountEntryDto(AccountEntry entry);
 }

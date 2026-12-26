@@ -78,7 +78,6 @@ class AdminBootstrapServiceTest {
         assertThat(admin.getRole()).isEqualTo(MemberRoleEnum.ADMIN);
         assertThat(admin.getActive()).isTrue();
         assertThat(admin.getDisplayName()).isEqualTo("Esimene Admin");
-        assertThat(admin.getBalanceCents()).isZero();
         assertThat(admin.getLevel().getId()).isEqualTo(membershipLevelRepository.findAllActive().getFirst().getId());
         assertThat(admin.getHomeCity().getId()).isEqualTo(cityRepository.findAllActive().getFirst().getId());
         assertThat(admin.getPasswordHash()).isNotEqualTo(PASSWORD);

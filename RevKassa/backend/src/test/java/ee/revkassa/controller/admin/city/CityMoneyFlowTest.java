@@ -149,16 +149,16 @@ class CityMoneyFlowTest {
     }
 
     @Test
-    void reportedPayment_goesToTheCityWhoseIbanTheMemberSees_alsoOnAnotherCitysTablet() throws Exception {
+    void reportedPayment_goesToTheCityWhoseIbanTheMemberSees_onATabletTheTabletsCity() throws Exception {
         setIban(home, "EE471000001020145685");
         setIban(other, "EE382200221020145685");
         Cookie tablet = tabletIn(other);
 
         send(get("/api/payments/details").cookie(tablet), memberSession)
-                .andExpect(jsonPath("$.iban").value("EE471000001020145685"));
+                .andExpect(jsonPath("$.iban").value("EE382200221020145685"));
         long paymentId = reportPayment(post("/api/payments").cookie(tablet));
 
-        assertThat(paymentIdsIn(home, "PENDING")).contains(paymentId);
+        assertThat(paymentIdsIn(other, "PENDING")).containsExactly(paymentId);
     }
 
     @Test

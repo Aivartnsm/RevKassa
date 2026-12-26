@@ -4,7 +4,7 @@ import ee.revkassa.controller.admin.membershipfee.dto.ChargeWaiveRequestDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.persistence.member.Member;
-import ee.revkassa.persistence.member.MemberRepository;
+import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
 import ee.revkassa.persistence.membershipfee.MembershipFee;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.testdata.TestData;
@@ -47,7 +47,7 @@ class MembershipChargeConcurrencyTest {
     @Autowired
     private MembershipChargeService membershipChargeService;
     @Autowired
-    private MemberRepository memberRepository;
+    private MemberBalanceRepository memberBalanceRepository;
     @Autowired
     private TestData testData;
     @Autowired
@@ -102,7 +102,7 @@ class MembershipChargeConcurrencyTest {
         assertThat(results).containsOnlyOnce(true);
         assertThat(count("select count(c) from MembershipCharge c where c.member.id = :id")).isOne();
         assertThat(count("select count(e) from AccountEntry e where e.member.id = :id")).isOne();
-        assertThat(memberRepository.findBalanceCents(memberId)).isEqualTo(-FEE_CENTS);
+        assertThat(memberBalanceRepository.findMemberBalances(memberId).getFirst().balanceCents()).isEqualTo(-FEE_CENTS);
     }
 
     @Test
@@ -126,7 +126,7 @@ class MembershipChargeConcurrencyTest {
 
         assertThat(results).containsOnlyOnce(true);
         assertThat(count("select count(e) from AccountEntry e where e.member.id = :id")).isEqualTo(2);
-        assertThat(memberRepository.findBalanceCents(memberId)).isZero();
+        assertThat(memberBalanceRepository.findMemberBalances(memberId).getFirst().balanceCents()).isZero();
     }
 
     private static List<Boolean> runAtOnce(Callable<Boolean> task) throws Exception {

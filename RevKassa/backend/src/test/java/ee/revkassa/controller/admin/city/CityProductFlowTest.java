@@ -189,7 +189,7 @@ class CityProductFlowTest {
 
         assertThat(purchasesOfMember()).isEmpty();
         assertThat(stockOf(otherBeer)).isEqualTo(START_STOCK);
-        assertThat(entityManager.find(Member.class, member.getId()).getBalanceCents()).isZero();
+        assertThat(TestData.balanceOf(entityManager, member)).isZero();
     }
 
     @Test

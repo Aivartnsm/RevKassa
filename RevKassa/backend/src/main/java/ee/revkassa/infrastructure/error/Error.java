@@ -66,6 +66,9 @@ public enum Error {
     CITY_NAME_TAKEN("A city with this name already exists.", 162),
     LAST_ACTIVE_CITY("At least one city must stay active.", 163),
     CITY_NOT_ACTIVE("This city is not active.", 164),
+    ROLE_NAME_TAKEN("A role with this name already exists.", 165),
+    ROLE_PAGE_REPEATED("A page can be in a role only once.", 166),
+    PERMISSION_DENIED("Your roles do not allow this.", 167),
     UNEXPECTED_ERROR("Something went wrong, try again", 500);
 
     private final String message;

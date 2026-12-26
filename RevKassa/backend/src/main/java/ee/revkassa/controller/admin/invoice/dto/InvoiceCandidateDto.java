@@ -13,7 +13,7 @@ public class InvoiceCandidateDto implements Serializable {
     private String email;
     // A deactivated member's debt is still owed
     private Boolean active;
-    // Negative = the debt
+    // In the city; negative = the debt
     private Long balanceCents;
     // The newest invoice, whatever its status; null if never invoiced
     private OffsetDateTime lastInvoiceAt;

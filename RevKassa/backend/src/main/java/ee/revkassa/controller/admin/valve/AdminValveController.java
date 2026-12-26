@@ -6,6 +6,8 @@ import ee.revkassa.controller.admin.valve.dto.ValveReportPageDto;
 import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.ValveService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,6 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+@RequiresPermission(AdminPageEnum.VALVE)
 @RequestMapping("/api/admin/valve")
 @RequiredArgsConstructor
 public class AdminValveController {

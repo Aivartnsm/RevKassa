@@ -28,11 +28,14 @@ import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
+import ee.revkassa.persistence.memberbalance.Debtor;
+import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
 import ee.revkassa.persistence.organisation.Organisation;
 import ee.revkassa.persistence.organisation.OrganisationRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -71,6 +74,7 @@ public class InvoiceService {
     private final InvoiceRepository invoiceRepository;
     private final InvoiceMapper invoiceMapper;
     private final MemberRepository memberRepository;
+    private final MemberBalanceRepository memberBalanceRepository;
     private final OrganisationRepository organisationRepository;
     private final CityResolver cityResolver;
     private final AccountEntryService accountEntryService;
@@ -87,17 +91,17 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public List<InvoiceCandidateDto> getCandidates(Long cityId) {
         City city = cityResolver.getAdminCity(cityId);
-        List<Member> debtors = memberRepository.findDebtors(city.getId());
+        List<Debtor> debtors = memberBalanceRepository.findDebtors(city.getId(), Pageable.unpaged());
         if (debtors.isEmpty()) {
             return List.of();
         }
-        List<Long> memberIds = debtors.stream().map(Member::getId).toList();
+        List<Long> memberIds = debtors.stream().map(debtor -> debtor.member().getId()).toList();
         Map<Long, Invoice> latestInvoices = invoiceRepository.findLatestOfMembers(city.getId(), memberIds).stream()
                 .collect(Collectors.toMap(invoice -> invoice.getMember().getId(), Function.identity()));
         Set<Long> recentlyInvoiced = new HashSet<>(
                 invoiceRepository.findMemberIdsSentSince(city.getId(), memberIds, now().minus(RECENTLY_INVOICED)));
         return debtors.stream()
-                .map(member -> toCandidateDto(member, latestInvoices.get(member.getId()), recentlyInvoiced))
+                .map(debtor -> toCandidateDto(debtor, latestInvoices.get(debtor.member().getId()), recentlyInvoiced))
                 .toList();
     }
 
@@ -163,13 +167,14 @@ public class InvoiceService {
 
     // ---- candidates ----
 
-    private static InvoiceCandidateDto toCandidateDto(Member member, Invoice latestInvoice, Set<Long> recentlyInvoiced) {
+    private static InvoiceCandidateDto toCandidateDto(Debtor debtor, Invoice latestInvoice, Set<Long> recentlyInvoiced) {
+        Member member = debtor.member();
         InvoiceCandidateDto dto = new InvoiceCandidateDto();
         dto.setMemberId(member.getId());
         dto.setDisplayName(member.getDisplayName());
         dto.setEmail(member.getEmail());
         dto.setActive(member.getActive());
-        dto.setBalanceCents(member.getBalanceCents());
+        dto.setBalanceCents(debtor.balanceCents());
         if (latestInvoice != null) {
             dto.setLastInvoiceAt(latestInvoice.getCreatedAt());
             dto.setLastInvoiceStatus(latestInvoice.getStatus());
@@ -256,14 +261,15 @@ public class InvoiceService {
     }
 
     /**
-     * Lines from the city's last invoice that reached the member before this one (at most 60 days back) up to the moment this
+     * The member's ledger rows in the city, from the city's last invoice that reached the member before this
+     * one (at most 60 days back) up to the moment this
      * one was made. The closing balance is the debt; the opening balance is what the lines started from.
      */
     private InvoiceEmail composeEmail(Invoice invoice, Organisation organisation) {
         Long memberId = invoice.getMember().getId();
         OffsetDateTime periodEnd = invoice.getCreatedAt();
         OffsetDateTime periodStart = periodStartFor(invoice.getCity(), memberId, periodEnd);
-        List<AccountEntryDto> entries = accountEntryService.getMemberEntriesBetween(memberId, periodStart, periodEnd);
+        List<AccountEntryDto> entries = accountEntryService.getMemberEntriesBetween(memberId, invoice.getCity().getId(), periodStart, periodEnd);
         long entriesTotal = entries.stream().mapToLong(AccountEntryDto::getAmountCents).sum();
         long openingBalanceCents = -invoice.getAmountCents() - entriesTotal;
         return new InvoiceEmail(invoice.getEmailTo(), invoice.getMember().getDisplayName(), invoice.getNumber(),
@@ -316,7 +322,7 @@ public class InvoiceService {
         }
     }
 
-    // A member who has paid meanwhile, or whose debt is now another city's, must not get an old payment request
+    // A member who has paid the city meanwhile must not get an old payment request
     private void validateStillInDebt(Invoice invoice) {
         if (findBalanceIn(invoice.getCity(), invoice.getMember()) >= 0) {
             throw new ForbiddenException(Error.MEMBER_NOT_IN_DEBT);
@@ -325,10 +331,8 @@ public class InvoiceService {
 
     // ---- shared ----
 
-    // Until balances are per city (B53), the whole balance is the home city's: reported payments go there too.
-    // Read with a query: a Member already loaded in this persistence context may hold an old balance
     private long findBalanceIn(City city, Member member) {
-        return member.getHomeCity().getId().equals(city.getId()) ? memberRepository.findBalanceCents(member.getId()) : 0;
+        return memberBalanceRepository.findBalanceCents(member.getId(), city.getId());
     }
 
     private Organisation getConfiguredOrganisation(City city) {

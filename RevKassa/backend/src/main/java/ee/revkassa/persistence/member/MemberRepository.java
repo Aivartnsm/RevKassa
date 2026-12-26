@@ -1,10 +1,8 @@
 package ee.revkassa.persistence.member;
 
 import jakarta.persistence.LockModeType;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
@@ -62,25 +60,4 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select m from Member m where m.id = :memberId")
     Optional<Member> findForUpdate(Long memberId);
-
-    // One statement, so parallel purchases and payments cannot overwrite each other; does not change the version
-    @Modifying(flushAutomatically = true)
-    @Query("update Member m set m.balanceCents = m.balanceCents + :amountCents where m.id = :memberId")
-    void addToBalance(Long memberId, long amountCents);
-
-    // Also inactive members: a former member's debt is still owed
-    @Query("select new ee.revkassa.persistence.member.DebtTotal(count(m), -sum(m.balanceCents)) "
-            + "from Member m where m.balanceCents < 0")
-    DebtTotal findDebtTotal();
-
-    @Query("select m from Member m where m.balanceCents < 0 order by m.balanceCents, m.id")
-    List<Member> findLargestDebtors(Pageable pageable);
-
-    // Until balances are per city (B53), a debt is owed to the home city
-    @Query("select m from Member m where m.balanceCents < 0 and m.homeCity.id = :cityId order by m.balanceCents, m.id")
-    List<Member> findDebtors(Long cityId);
-
-    @Query("select m.balanceCents from Member m where m.id = :memberId")
-    long findBalanceCents(Long memberId);
-
 }

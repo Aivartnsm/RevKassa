@@ -28,6 +28,8 @@ erDiagram
     member ||--o{ payment : reports
     member |o--o| organisation : "last updated"
     member ||--o{ account_entry : "balance history"
+    member ||--o{ member_balance : "balance per city"
+    city ||--o{ member_balance : "owed to"
     member ||--o{ member_favourite : stars
     product ||--o{ member_favourite : "starred as"
     purchase ||--|{ purchase_line : contains
@@ -41,6 +43,10 @@ erDiagram
     member ||--o{ invoice : "emailed"
     membership_level ||--o{ member : "level of"
     city ||--o{ member : "home city of"
+    city |o--o{ role : "rights in"
+    role ||--|{ role_permission : opens
+    member ||--o{ member_role : has
+    role ||--o{ member_role : "given to"
     event ||--|{ event_level_fee : "fee per level"
     membership_level ||--o{ event_level_fee : priced
     event ||--o{ event_participant : has
@@ -62,8 +68,7 @@ erDiagram
 | display_name | text not null | näidatakse pärast sisselogimist |
 | pin_hmac | text not null | unikaalne; HMAC-SHA256(serveri võti, 6-kohaline PIN), hex |
 | password_hash | text | bcrypt; null = liige pole parooli veel lingi kaudu määranud (sisse saab ainult PIN-iga tahvlis) |
-| role | text not null | `MEMBER` \| `ADMIN` |
-| balance_cents | bigint not null default 0 | vahemälu `sum(account_entry.amount_cents)`; negatiivne = võlg |
+| role | text not null | sisseehitatud roll: `MEMBER` \| `ADMIN` (admin tohib kõike); admini loodud rollid on tabelis `role` |
 | active | boolean not null default true | mitteaktiivne liige ei saa sisse logida |
 | fee_exempt | boolean not null default false | igakuist tasu ei võeta |
 | flat_fee_club | boolean not null default false | "35€ klubi": kuutasu on taseme tasu asemel `club_fee`, ürituste osalustasu alati 0 € |
@@ -199,11 +204,21 @@ järele (B52b). Mitteaktiivsed tooted
 jäävad alles, aga neid ei näidata. `ON DELETE CASCADE` liikmelt on siin lubatud — see on
 eelistus, mitte pearaamat.
 
+### member_balance (B53)
+| veerg | tüüp | märkused |
+|---|---|---|
+| member_id | bigint not null FK member | PK osa 1, `ON DELETE CASCADE` (vahemälu) |
+| city_id | bigint not null FK city | PK osa 2 |
+| balance_cents | bigint not null | vahemälu: liikme `account_entry` ridade summa selles linnas; negatiivne = võlg sellele linnale |
+
+Rea puudumine tähendab saldot 0. Linnade saldod ei tasaarveldu: võlga ühes linnas ei kata ettemaks teises.
+
 ### account_entry (rahapearaamat)
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
 | member_id | bigint not null FK member | |
+| city_id | bigint not null FK city | linn, mille saldot rida muudab: ostu, makse, tasu või ürituse linn; parandusel admini valitud linn (B53) |
 | type | text not null | `PURCHASE` \| `PURCHASE_REVERSAL` \| `PAYMENT` \| `ADJUSTMENT` \| `MEMBERSHIP_FEE` \| `MEMBERSHIP_FEE_WAIVER` \| `EVENT_FEE` \| `EVENT_FEE_REVERSAL` |
 | amount_cents | bigint not null | märgiga, ≠ 0: ost ja tasu negatiivsed, makse ja tühistus positiivsed |
 | purchase_id | bigint FK purchase | `PURCHASE*` jaoks |
@@ -296,7 +311,7 @@ Kui tasu on 0, rida ei kirjutata.
 | number | text not null | `YYYY-NNNN` linna ja aasta kaupa, unikaalne `(city_id, number)`; ka makse selgitus |
 | member_id | bigint not null FK member | |
 | email_to | text not null | kasutatud aadress, kopeeritud liikmelt |
-| amount_cents | bigint not null | > 0, võlg saatmise hetkel (`-balance_cents`) |
+| amount_cents | bigint not null | > 0, võlg selles linnas saatmise hetkel (`-balance_cents`) |
 | due_date | date not null | |
 | status | text not null | `SENT` \| `FAILED` |
 | error | text | SMTP viga, kui `FAILED` |
@@ -412,9 +427,9 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 | actor_id | bigint FK member | kes tegi; null = süsteem (nt kuutasude töö) või tundmatu (ebaõnnestunud sisselogimine) |
 | actor_name | text | tegija nimi tol hetkel; täidetud, kui `actor_id` on |
 | login_method | text | `PIN` \| `PASSWORD`; null süsteemil ja väljaspool päringut |
-| category | text not null | `AUTH` \| `ORGANISATION` \| `MEMBER` \| `BALANCE` \| `PAYMENT` \| `FEE` \| `INVOICE` \| `PRODUCT` \| `STOCK` \| `CASH` \| `EVENT` \| `LEVEL` \| `DEVICE` \| `VALVE` \| `PURCHASE` \| `CITY` (CHECK) |
+| category | text not null | `AUTH` \| `ORGANISATION` \| `MEMBER` \| `BALANCE` \| `PAYMENT` \| `FEE` \| `INVOICE` \| `PRODUCT` \| `STOCK` \| `CASH` \| `EVENT` \| `LEVEL` \| `DEVICE` \| `VALVE` \| `PURCHASE` \| `CITY` \| `ROLE` (CHECK) |
 | action | text not null | `AuditActionEnum` (nt `PRODUCT_UPDATED`); CHECK-i pole, uus tegevus ei vaja skeemimuudatust |
-| target_type | text | millega: `MEMBER`, `PRODUCT`, `EVENT`, `PAYMENT`, `INVOICE`, `DEVICE`, `PURCHASE`, `MEMBERSHIP_LEVEL`, `ORGANISATION`, `VALVE_REPORT` |
+| target_type | text | millega: `MEMBER`, `PRODUCT`, `EVENT`, `PAYMENT`, `INVOICE`, `DEVICE`, `PURCHASE`, `MEMBERSHIP_LEVEL`, `ORGANISATION`, `VALVE_REPORT`, `ROLE` |
 | target_id | bigint | sihtmärgi id (FK-ta: nt kustutatud tase) |
 | target_name | text | sihtmärgi nimi tol hetkel (makse, ost, arve: liikme nimi) |
 | details | text | eesti keeles, ainult muutunud väljad, nt `hind 2,50 € → 2,80 €`; kunagi PIN-i, parooli ega tokenit |
@@ -423,6 +438,32 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 Ainult lisatav. Rida kirjutatakse samas transaktsioonis kui muudatus (ebaõnnestunud muudatus rida ei jäta);
 ebaõnnestunud sisselogimine eraldi transaktsioonis (tegijat pole). Sisestatud tundmatut e-posti ei salvestata.
 Logi algab B46 paigaldamisest.
+
+### role (B54)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| name | text not null | unikaalne `lower(name)` järgi, nt "Laekur Tartu" |
+| city_id | bigint FK city | linn, kus õigused kehtivad; null = kõik linnad |
+| created_at | timestamptz not null | |
+| version | bigint not null default 0 | optimistlik lukk; tõuseb ka siis, kui muutuvad ainult õigused |
+
+### role_permission (B54)
+| veerg | tüüp | märkused |
+|---|---|---|
+| role_id | bigint not null FK role | PK osa 1, `ON DELETE CASCADE` |
+| page | text not null | PK osa 2; `AdminPageEnum` (CHECK): `DASHBOARD`, `PAYMENTS`, `CASH`, `INVOICES`, `FEES`, `REPORTS`, `PRODUCTS`, `DELIVERY`, `STOCKTAKE`, `VALVE`, `IMAGE_LIBRARY`, `EVENTS`, `MEMBERS`, `LOGS`, `DEVICES` |
+| level | text not null | `VIEW` \| `EDIT` (CHECK); `EDIT` sisaldab `VIEW`-d |
+
+Puuduv leht on rollile suletud. Uus leht vajab nii enum'i väärtust kui ka CHECK-i muudatust.
+
+### member_role (B54)
+| veerg | tüüp | märkused |
+|---|---|---|
+| member_id | bigint not null FK member | PK osa 1 |
+| role_id | bigint not null FK role | PK osa 2, `ON DELETE CASCADE`: rolli kustutamine võtab selle liikmetelt ära |
+
+Liikmel võib olla mitu rolli, õigused liituvad.
 
 ### valve_level
 | veerg | tüüp | märkused |
@@ -469,6 +510,7 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `product (city_id)`
 - `purchase (city_id, created_at desc)` — linna viimased ostud ja müügiaruanne; `purchase (member_id, created_at desc)`
 - `payment (city_id, status, reported_at)` — admini "ootel" nimekiri; `payment (member_id, status, reported_at desc)` — liikme maksed
+- `member_balance (member_id, city_id)` unikaalne (PK); `member_balance (city_id)` — linna võlglased
 - `account_entry (member_id, created_at desc)` — liikme ajalugu
 - `stock_movement (product_id, created_at desc)`
 - `cash_movement (city_id, created_at desc, id desc)`; `cash_movement (purchase_id, type)` unikaalne, kui `purchase_id` pole null
@@ -484,13 +526,15 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `event_budget_line (event_id, category)`
 - `audit_log (created_at desc, id desc)`; `audit_log (actor_id, created_at desc)`; `audit_log (category, created_at desc)`
 - `valve_report (city_id, created_at desc, id desc)`
+- `role (lower(name))` unikaalne; `role (city_id)`; `member_role (role_id)`
 - `image_library (search_name)`
 
 ## Piirangud
 - `balance_cents` piirangut pole: positiivne = ettemaks, negatiivne = võlg.
 
 ## Invariandid (kontrollitakse testides)
-- `member.balance_cents = sum(account_entry.amount_cents)` liikme kohta.
+- `member_balance.balance_cents = sum(account_entry.amount_cents)` liikme ja linna kohta.
+- `account_entry.city_id` on seotud ostu, makse, tasu või ürituse linn.
 - `product.stock_qty = sum(stock_movement.quantity_delta)` toote kohta.
 - Ostu iga rea toode on ostu linnast (`product.city_id = purchase.city_id`).
 - Ostuga seotud `cash_movement` on ostu linnas (`cash_movement.city_id = purchase.city_id`).
@@ -507,5 +551,5 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 ## Mida üks ost kirjutab (üks transaktsioon)
 Liige ostab 2 × Saku (2,50 €) + 1 × A. Le Coq (3,00 €):
 1. `purchase` (summa 800, `COMPLETED`) ja kaks `purchase_line` rida.
-2. `account_entry` `PURCHASE` −800; `member.balance_cents -= 800`.
+2. `account_entry` `PURCHASE` −800; `member_balance.balance_cents -= 800` ostu linnas.
 3. `stock_movement` `SALE` −2 ja −1; `product.stock_qty` uuendatakse.

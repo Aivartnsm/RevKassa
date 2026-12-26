@@ -4,7 +4,11 @@ import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelCreateReq
 import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelDto;
 import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelUpdateRequestDto;
 import ee.revkassa.infrastructure.error.ApiError;
+import ee.revkassa.infrastructure.security.AdminOnly;
+import ee.revkassa.infrastructure.security.CityScopeEnum;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.MembershipLevelService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,13 +33,16 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+@AdminOnly
 @RequestMapping("/api/admin/levels")
 @RequiredArgsConstructor
 public class AdminMembershipLevelController {
 
     private final MembershipLevelService membershipLevelService;
 
+    // These pages show the levels; only an admin changes them, they are shared by all cities
     @GetMapping
+    @RequiresPermission(value = {AdminPageEnum.MEMBERS, AdminPageEnum.FEES, AdminPageEnum.EVENTS, AdminPageEnum.VALVE}, city = CityScopeEnum.SHARED)
     @Operation(summary = "All membership levels, active and inactive, in display order",
             description = "memberCount = active members on the level. deletable = nothing refers to the level; "
                     + "otherwise it can only be deactivated. Admin password session only.")

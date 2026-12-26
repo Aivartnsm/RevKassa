@@ -6,6 +6,7 @@ import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.trusteddevice.TrustedDevice;
 import ee.revkassa.testdata.TestData;
+import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,6 +60,9 @@ class LoginFlowTest {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    @Autowired
+    private EntityManager entityManager;
+
     // Lockouts live in memory for the whole test run, so every test logs in from its own IP
     private static final AtomicInteger IP_COUNTER = new AtomicInteger();
 
@@ -71,7 +75,7 @@ class LoginFlowTest {
     void createMembersAndTablet() {
         member = testData.member("flow-member@example.org", pinService.hash("700001"));
         member.setPasswordHash(passwordEncoder.encode(PASSWORD));
-        member.setBalanceCents(-2740L);
+        TestData.setBalance(entityManager, member, -2740);
         admin = testData.member("flow-admin@example.org", pinService.hash("700002"));
         admin.setPasswordHash(passwordEncoder.encode(PASSWORD));
         admin.setRole(MemberRoleEnum.ADMIN);
@@ -397,7 +401,7 @@ class LoginFlowTest {
     @Test
     void me_readsFreshBalanceFromDatabase() throws Exception {
         MockHttpSession session = sessionOf(loginWithPin("700001", "flow-tablet-token").andReturn());
-        member.setBalanceCents(450L);
+        TestData.setBalance(entityManager, member, 450);
 
         mockMvc.perform(get("/api/me").session(session))
                 .andExpect(status().isOk())

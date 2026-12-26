@@ -13,5 +13,6 @@ public enum AuditTargetTypeEnum {
     PURCHASE,
     VALVE_REPORT,
     LIBRARY_IMAGE,
-    CITY
+    CITY,
+    ROLE
 }

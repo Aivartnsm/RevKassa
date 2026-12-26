@@ -5,6 +5,8 @@ import ee.revkassa.controller.admin.cash.dto.CashPageDto;
 import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.CashService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiresPermission(AdminPageEnum.CASH)
 @RequestMapping("/api/admin/cash")
 @RequiredArgsConstructor
 public class AdminCashController {

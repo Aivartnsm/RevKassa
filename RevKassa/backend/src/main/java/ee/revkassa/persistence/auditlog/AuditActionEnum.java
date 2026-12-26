@@ -84,7 +84,12 @@ public enum AuditActionEnum {
     PURCHASE_UNDONE(AuditCategoryEnum.PURCHASE),
 
     CITY_CREATED(AuditCategoryEnum.CITY),
-    CITY_UPDATED(AuditCategoryEnum.CITY);
+    CITY_UPDATED(AuditCategoryEnum.CITY),
+
+    ROLE_CREATED(AuditCategoryEnum.ROLE),
+    ROLE_UPDATED(AuditCategoryEnum.ROLE),
+    ROLE_DELETED(AuditCategoryEnum.ROLE),
+    MEMBER_ROLES_SAVED(AuditCategoryEnum.ROLE);
 
     private final AuditCategoryEnum category;
 }

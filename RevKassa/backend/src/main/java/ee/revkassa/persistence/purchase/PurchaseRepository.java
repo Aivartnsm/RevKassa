@@ -21,7 +21,9 @@ public interface PurchaseRepository extends JpaRepository<Purchase, Long> {
     @Query("select p from Purchase p join fetch p.member where p.city.id = :cityId order by p.createdAt desc, p.id desc")
     List<Purchase> findRecent(Long cityId, Pageable pageable);
 
-    @Query("select p from Purchase p left join fetch p.reversedBy where p.member.id = :memberId order by p.createdAt desc, p.id desc")
-    Slice<Purchase> findMemberPurchases(Long memberId, Pageable pageable);
+    // Every city's when cityId is null
+    @Query("select p from Purchase p left join fetch p.reversedBy where p.member.id = :memberId "
+            + "and (:cityId is null or p.city.id = :cityId) order by p.createdAt desc, p.id desc")
+    Slice<Purchase> findMemberPurchases(Long memberId, Long cityId, Pageable pageable);
 
 }

@@ -19,4 +19,7 @@ public class PaymentDto implements Serializable {
     private OffsetDateTime decidedAt;
     // The admin's note, e.g. why it was rejected
     private String decisionNote;
+    // The city it was paid to
+    private Long cityId;
+    private String cityName;
 }

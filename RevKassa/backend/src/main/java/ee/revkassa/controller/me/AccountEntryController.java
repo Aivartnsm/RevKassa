@@ -31,7 +31,8 @@ public class AccountEntryController {
     @GetMapping
     @Operation(summary = "Your balance history, newest first, 20 rows per page",
             description = "Any logged-in member (PIN or password), only their own rows. Each row has the signed amount "
-                    + "and a description to show as is (e.g. \"2 × Saku Originaal\"). hasMore = true: ask for page + 1.")
+                    + "and a description to show as is (e.g. \"2 × Saku Originaal\"). hasMore = true: ask for page + 1. "
+                    + "cityId: only that city's rows; left out: every city's, each with cityId and cityName.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK, entries of this page (empty past the last page)"),
             @ApiResponse(responseCode = "400", description = "page is not a number (104) or not 0-10000 (103)",
@@ -40,11 +41,14 @@ public class AccountEntryController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Member deactivated (112)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public AccountEntryPageDto getMyEntries(@RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
+    public AccountEntryPageDto getMyEntries(@RequestParam(required = false) Long cityId,
+                                            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
                                             @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return accountEntryService.getMemberEntries(principal.memberId(), page);
+        return accountEntryService.getMemberEntries(principal.memberId(), cityId, page);
     }
 }

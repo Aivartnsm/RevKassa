@@ -2,6 +2,7 @@ package ee.revkassa.service;
 
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum.AccountEntryLinkEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
@@ -17,14 +18,16 @@ import java.util.Objects;
  * a programming error (IllegalArgumentException), not a user error: callers validate user input first.
  * Create it with the method for the type; each task adds its own (fee waiver in B24, event fees in B29, ...).
  *
+ * @param city      whose balance changes: the city of the purchase, payment, fee or event it comes from
  * @param createdBy the member or admin who caused it; null only when the app itself posts (monthly fee job)
  */
-public record AccountPosting(Member member, AccountEntryTypeEnum type, long amountCents, Purchase purchase,
+public record AccountPosting(Member member, City city, AccountEntryTypeEnum type, long amountCents, Purchase purchase,
                              Payment payment, MembershipCharge membershipCharge, EventParticipant eventParticipant, String note,
                              Member createdBy) {
 
     public AccountPosting {
         Objects.requireNonNull(member, "member");
+        Objects.requireNonNull(city, "city");
         Objects.requireNonNull(type, "type");
         if (!type.getSign().allows(amountCents)) {
             throw new IllegalArgumentException(type + " needs a " + type.getSign() + " amount, got " + amountCents);
@@ -44,14 +47,14 @@ public record AccountPosting(Member member, AccountEntryTypeEnum type, long amou
      * The member's own purchase: the balance goes down by the total.
      */
     public static AccountPosting purchase(Member member, long totalCents, Purchase purchase) {
-        return new AccountPosting(member, AccountEntryTypeEnum.PURCHASE, -totalCents, purchase, null, null, null, null, member);
+        return new AccountPosting(member, purchase.getCity(), AccountEntryTypeEnum.PURCHASE, -totalCents, purchase, null, null, null, null, member);
     }
 
     /**
      * Undoing a purchase: the whole total back to the member who bought. createdBy is the member themselves or an admin.
      */
     public static AccountPosting purchaseReversal(Member member, Purchase purchase, Member reversedBy) {
-        return new AccountPosting(member, AccountEntryTypeEnum.PURCHASE_REVERSAL, purchase.getTotalCents(), purchase,
+        return new AccountPosting(member, purchase.getCity(), AccountEntryTypeEnum.PURCHASE_REVERSAL, purchase.getTotalCents(), purchase,
                 null, null, null, null, reversedBy);
     }
 
@@ -59,22 +62,22 @@ public record AccountPosting(Member member, AccountEntryTypeEnum type, long amou
      * A payment an admin confirmed (or entered as confirmed): its whole amount to the payer's balance.
      */
     public static AccountPosting payment(Payment payment, Member admin) {
-        return new AccountPosting(payment.getMember(), AccountEntryTypeEnum.PAYMENT, payment.getAmountCents(), null,
+        return new AccountPosting(payment.getMember(), payment.getCity(), AccountEntryTypeEnum.PAYMENT, payment.getAmountCents(), null,
                 payment, null, null, null, admin);
     }
 
     /**
-     * An admin's manual correction, either direction (B17). The note says why.
+     * An admin's manual correction of the balance in one city, either direction (B17). The note says why.
      */
-    public static AccountPosting adjustment(Member member, long amountCents, String note, Member admin) {
-        return new AccountPosting(member, AccountEntryTypeEnum.ADJUSTMENT, amountCents, null, null, null, null, note, admin);
+    public static AccountPosting adjustment(Member member, City city, long amountCents, String note, Member admin) {
+        return new AccountPosting(member, city, AccountEntryTypeEnum.ADJUSTMENT, amountCents, null, null, null, null, note, admin);
     }
 
     /**
      * This month's fee, charged by the app itself (no createdBy): the balance goes down by the charged amount.
      */
     public static AccountPosting membershipFee(MembershipCharge charge) {
-        return new AccountPosting(charge.getMember(), AccountEntryTypeEnum.MEMBERSHIP_FEE, -charge.getAmountCents(),
+        return new AccountPosting(charge.getMember(), charge.getCity(), AccountEntryTypeEnum.MEMBERSHIP_FEE, -charge.getAmountCents(),
                 null, null, charge, null, null, null);
     }
 
@@ -82,7 +85,7 @@ public record AccountPosting(Member member, AccountEntryTypeEnum type, long amou
      * An admin cancels a charged fee: the whole charged amount back. The note says why and is shown to the member.
      */
     public static AccountPosting membershipFeeWaiver(MembershipCharge charge, String note, Member admin) {
-        return new AccountPosting(charge.getMember(), AccountEntryTypeEnum.MEMBERSHIP_FEE_WAIVER, charge.getAmountCents(),
+        return new AccountPosting(charge.getMember(), charge.getCity(), AccountEntryTypeEnum.MEMBERSHIP_FEE_WAIVER, charge.getAmountCents(),
                 null, null, charge, null, note, admin);
     }
 
@@ -90,7 +93,7 @@ public record AccountPosting(Member member, AccountEntryTypeEnum type, long amou
      * An admin charges a participant's event fee, or the rise of a fee already charged: the balance goes down.
      */
     public static AccountPosting eventFee(EventParticipant participant, long amountCents, String note, Member admin) {
-        return new AccountPosting(participant.getMember(), AccountEntryTypeEnum.EVENT_FEE, -amountCents, null, null,
+        return new AccountPosting(participant.getMember(), participant.getEvent().getCity(), AccountEntryTypeEnum.EVENT_FEE, -amountCents, null, null,
                 null, participant, note, admin);
     }
 
@@ -98,7 +101,7 @@ public record AccountPosting(Member member, AccountEntryTypeEnum type, long amou
      * A charged event fee back to the participant, wholly (removed, event cancelled) or in part (fee lowered).
      */
     public static AccountPosting eventFeeReversal(EventParticipant participant, long amountCents, String note, Member admin) {
-        return new AccountPosting(participant.getMember(), AccountEntryTypeEnum.EVENT_FEE_REVERSAL, amountCents, null,
+        return new AccountPosting(participant.getMember(), participant.getEvent().getCity(), AccountEntryTypeEnum.EVENT_FEE_REVERSAL, amountCents, null,
                 null, null, participant, note, admin);
     }
 

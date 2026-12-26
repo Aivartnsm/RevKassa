@@ -286,7 +286,7 @@ class AdminDashboardFlowTest {
         member.setDisplayName(name);
         member.setActive(active);
         if (balanceCents != 0) {
-            accountService.post(AccountPosting.adjustment(member, balanceCents, "testi saldo", admin));
+            accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), balanceCents, "testi saldo", admin));
         }
         entityManager.flush();
         return member;

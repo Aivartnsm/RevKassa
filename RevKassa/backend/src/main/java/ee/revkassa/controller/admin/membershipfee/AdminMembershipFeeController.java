@@ -10,6 +10,8 @@ import ee.revkassa.controller.admin.membershipfee.dto.MonthChargesDto;
 import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.ClubFeeService;
 import ee.revkassa.service.MembershipChargeService;
 import ee.revkassa.service.MembershipFeeService;
@@ -35,6 +37,7 @@ import java.time.YearMonth;
 import java.util.List;
 
 @RestController
+@RequiresPermission(AdminPageEnum.FEES)
 @RequestMapping("/api/admin/fees")
 @RequiredArgsConstructor
 public class AdminMembershipFeeController {

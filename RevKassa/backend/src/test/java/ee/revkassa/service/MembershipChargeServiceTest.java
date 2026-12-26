@@ -192,7 +192,7 @@ class MembershipChargeServiceTest {
         membershipChargeService.chargeMonth(OCTOBER);
         entityManager.clear();
 
-        assertThat(accountEntryService.getMemberEntries(member.getId(), 0).getEntries())
+        assertThat(accountEntryService.getMemberEntries(member.getId(), null, 0).getEntries())
                 .singleElement()
                 .satisfies(entry -> assertThat(entry.getDescription()).isEqualTo("Liikmemaks · oktoober 2099"));
     }
@@ -275,11 +275,11 @@ class MembershipChargeServiceTest {
                 .setParameter("id", member.getId()).getResultList();
     }
 
-    // balance_cents is changed with one SQL update: read it fresh, and check it against the ledger
+    // Read fresh, and checked against the ledger
     private void assertBalance(Member member, long expectedCents) {
         entityManager.flush();
         entityManager.clear();
-        long balance = entityManager.find(Member.class, member.getId()).getBalanceCents();
+        long balance = TestData.balanceOf(entityManager, member);
         long ledgerSum = entityManager.createQuery(
                         "select coalesce(sum(e.amountCents), 0) from AccountEntry e where e.member.id = :id", Long.class)
                 .setParameter("id", member.getId()).getSingleResult();

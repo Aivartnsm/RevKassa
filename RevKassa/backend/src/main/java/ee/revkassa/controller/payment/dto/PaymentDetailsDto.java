@@ -16,4 +16,7 @@ public class PaymentDetailsDto implements Serializable {
     private String iban;
     // Suggested transfer description, so the admin recognises the transfer on the bank statement
     private String description;
+    // The city whose account this is: report the payment with the same cityId
+    private Long cityId;
+    private String cityName;
 }

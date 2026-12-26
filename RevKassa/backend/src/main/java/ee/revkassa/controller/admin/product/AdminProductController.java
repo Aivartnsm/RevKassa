@@ -6,6 +6,8 @@ import ee.revkassa.controller.admin.product.dto.ProductUpdateRequestDto;
 import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.ProductImageService;
 import ee.revkassa.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,6 +38,7 @@ import java.io.IOException;
 import java.util.List;
 
 @RestController
+@RequiresPermission(AdminPageEnum.PRODUCTS)
 @RequestMapping("/api/admin/products")
 @RequiredArgsConstructor
 public class AdminProductController {
@@ -43,7 +46,9 @@ public class AdminProductController {
     private final ProductService productService;
     private final ProductImageService productImageService;
 
+    // Deliveries and stocktakes list the products too
     @GetMapping
+    @RequiresPermission({AdminPageEnum.PRODUCTS, AdminPageEnum.DELIVERY, AdminPageEnum.STOCKTAKE})
     @Operation(summary = "The city's products including hidden ones, in sort order",
             description = "Admin password session only.")
     @ApiResponses(value = {

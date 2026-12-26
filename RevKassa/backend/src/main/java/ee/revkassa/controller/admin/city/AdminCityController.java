@@ -4,7 +4,10 @@ import ee.revkassa.controller.admin.city.dto.CityCreateRequestDto;
 import ee.revkassa.controller.admin.city.dto.CityDto;
 import ee.revkassa.controller.admin.city.dto.CityUpdateRequestDto;
 import ee.revkassa.infrastructure.error.ApiError;
+import ee.revkassa.infrastructure.security.AdminOnly;
+import ee.revkassa.infrastructure.security.CityScopeEnum;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
 import ee.revkassa.service.CityService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -28,13 +31,16 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
+@AdminOnly
 @RequestMapping("/api/admin/cities")
 @RequiredArgsConstructor
 public class AdminCityController {
 
     private final CityService cityService;
 
+    // Every admin page needs the names, inactive cities too
     @GetMapping
+    @RequiresPermission(value = {}, city = CityScopeEnum.SHARED)
     @Operation(summary = "All cities, active and inactive, by name",
             description = "memberCount = active members whose home city it is. Admin password session only.")
     @ApiResponses(value = {

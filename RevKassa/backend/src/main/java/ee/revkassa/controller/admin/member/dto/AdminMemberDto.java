@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.io.Serializable;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 /**
  * A member as the admin sees and edits it. No PIN or password hash: passwordSet only says whether the member has set
@@ -24,7 +25,10 @@ public class AdminMemberDto implements Serializable {
     private String levelName;
     private Long homeCityId;
     private String homeCityName;
+    // In the city the admin works in
     private Long balanceCents;
+    // The roles an admin gave them (B54), by name; not the built-in role above
+    private List<MemberRoleDto> roles;
     private Boolean passwordSet;
     private OffsetDateTime createdAt;
     private Long version;

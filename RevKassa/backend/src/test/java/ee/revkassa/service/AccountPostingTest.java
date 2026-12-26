@@ -1,6 +1,8 @@
 package ee.revkassa.service;
 
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
+import ee.revkassa.persistence.city.City;
+import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
@@ -17,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AccountPostingTest {
 
+    private final City city = new City();
     private final Member member = new Member();
     private final Member admin = new Member();
 
@@ -48,10 +51,12 @@ class AccountPostingTest {
     void purchaseReversal_givesTheWholeTotalBackAndRecordsWhoUndid() {
         Purchase purchase = new Purchase();
         purchase.setTotalCents(900L);
+        purchase.setCity(city);
 
         AccountPosting posting = AccountPosting.purchaseReversal(member, purchase, admin);
 
         assertThat(posting.type()).isEqualTo(AccountEntryTypeEnum.PURCHASE_REVERSAL);
+        assertThat(posting.city()).isSameAs(city);
         assertThat(posting.amountCents()).isEqualTo(900);
         assertThat(posting.purchase()).isSameAs(purchase);
         assertThat(posting.createdBy()).isSameAs(admin);
@@ -61,11 +66,13 @@ class AccountPostingTest {
     void payment_creditsThePayerTheWholeAmountAndRecordsTheAdmin() {
         Payment payment = new Payment();
         payment.setMember(member);
+        payment.setCity(city);
         payment.setAmountCents(2500L);
 
         AccountPosting posting = AccountPosting.payment(payment, admin);
 
         assertThat(posting.type()).isEqualTo(AccountEntryTypeEnum.PAYMENT);
+        assertThat(posting.city()).isSameAs(city);
         assertThat(posting.member()).isSameAs(member);
         assertThat(posting.amountCents()).isEqualTo(2500);
         assertThat(posting.payment()).isSameAs(payment);
@@ -74,7 +81,7 @@ class AccountPostingTest {
 
     @Test
     void purchaseWithoutPurchaseLink_isRefused() {
-        assertThatThrownBy(() -> new AccountPosting(member, AccountEntryTypeEnum.PURCHASE, -250,
+        assertThatThrownBy(() -> new AccountPosting(member, city, AccountEntryTypeEnum.PURCHASE, -250,
                 null, null, null, null, null, member))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("needs a PURCHASE link");
@@ -82,7 +89,7 @@ class AccountPostingTest {
 
     @Test
     void paymentWithAnExtraPurchaseLink_isRefused() {
-        assertThatThrownBy(() -> new AccountPosting(member, AccountEntryTypeEnum.PAYMENT, 5000,
+        assertThatThrownBy(() -> new AccountPosting(member, city, AccountEntryTypeEnum.PAYMENT, 5000,
                 new Purchase(), new Payment(), null, null, null, admin))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("must not have a PURCHASE link");
@@ -90,7 +97,7 @@ class AccountPostingTest {
 
     @Test
     void adjustmentWithBlankNote_isRefused() {
-        assertThatThrownBy(() -> AccountPosting.adjustment(member, 100, "  ", admin))
+        assertThatThrownBy(() -> AccountPosting.adjustment(member, city, 100, "  ", admin))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("needs a note");
     }
@@ -99,12 +106,14 @@ class AccountPostingTest {
     void membershipFee_lowersTheBalanceByTheChargedAmountWithoutCreatedBy() {
         MembershipCharge charge = new MembershipCharge();
         charge.setMember(member);
+        charge.setCity(city);
         charge.setAmountCents(3540L);
 
         AccountPosting posting = AccountPosting.membershipFee(charge);
 
         assertThat(posting.member()).isSameAs(member);
         assertThat(posting.type()).isEqualTo(AccountEntryTypeEnum.MEMBERSHIP_FEE);
+        assertThat(posting.city()).isSameAs(city);
         assertThat(posting.amountCents()).isEqualTo(-3540);
         assertThat(posting.membershipCharge()).isSameAs(charge);
         assertThat(posting.createdBy()).isNull();
@@ -114,11 +123,13 @@ class AccountPostingTest {
     void membershipFeeWaiver_givesTheWholeChargedAmountBackWithNoteAndAdmin() {
         MembershipCharge charge = new MembershipCharge();
         charge.setMember(member);
+        charge.setCity(city);
         charge.setAmountCents(3540L);
 
         AccountPosting posting = AccountPosting.membershipFeeWaiver(charge, "Juhatuse otsus", admin);
 
         assertThat(posting.type()).isEqualTo(AccountEntryTypeEnum.MEMBERSHIP_FEE_WAIVER);
+        assertThat(posting.city()).isSameAs(city);
         assertThat(posting.amountCents()).isEqualTo(3540);
         assertThat(posting.membershipCharge()).isSameAs(charge);
         assertThat(posting.note()).isEqualTo("Juhatuse otsus");
@@ -127,29 +138,46 @@ class AccountPostingTest {
 
     @Test
     void waiverWithoutNote_isRefused() {
-        assertThatThrownBy(() -> new AccountPosting(member, AccountEntryTypeEnum.MEMBERSHIP_FEE_WAIVER, 500,
+        assertThatThrownBy(() -> new AccountPosting(member, city, AccountEntryTypeEnum.MEMBERSHIP_FEE_WAIVER, 500,
                 null, null, new MembershipCharge(), null, null, admin))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void adjustment_stripsNote() {
-        assertThat(AccountPosting.adjustment(member, -100, "  sularaha vahe  ", admin).note()).isEqualTo("sularaha vahe");
+        assertThat(AccountPosting.adjustment(member, city, -100, "  sularaha vahe  ", admin).note()).isEqualTo("sularaha vahe");
     }
 
     @Test
     void missingMember_isRefused() {
-        assertThatThrownBy(() -> AccountPosting.adjustment(null, 100, "x", admin)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> AccountPosting.adjustment(null, city, 100, "x", admin)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void missingCity_isRefused() {
+        assertThatThrownBy(() -> AccountPosting.adjustment(member, null, 100, "x", admin)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void eventFee_goesToTheEventsCity_notTheMembersHomeCity() {
+        Event event = new Event();
+        event.setCity(city);
+        EventParticipant participant = new EventParticipant();
+        participant.setEvent(event);
+        participant.setMember(member);
+
+        assertThat(AccountPosting.eventFee(participant, 1500, null, admin).city()).isSameAs(city);
+        assertThat(AccountPosting.eventFeeReversal(participant, 1500, null, admin).city()).isSameAs(city);
     }
 
     // A posting with the link the type needs and a note
     private AccountPosting valid(AccountEntryTypeEnum type, long amountCents) {
         return switch (type.getLink()) {
-            case NONE -> new AccountPosting(member, type, amountCents, null, null, null, null, "märkus", admin);
-            case PURCHASE -> new AccountPosting(member, type, amountCents, new Purchase(), null, null, null, "märkus", member);
-            case PAYMENT -> new AccountPosting(member, type, amountCents, null, new Payment(), null, null, "märkus", admin);
-            case MEMBERSHIP_CHARGE -> new AccountPosting(member, type, amountCents, null, null, new MembershipCharge(), null, "märkus", null);
-            case EVENT_PARTICIPANT -> new AccountPosting(member, type, amountCents, null, null, null, new EventParticipant(), "märkus", admin);
+            case NONE -> new AccountPosting(member, city, type, amountCents, null, null, null, null, "märkus", admin);
+            case PURCHASE -> new AccountPosting(member, city, type, amountCents, new Purchase(), null, null, null, "märkus", member);
+            case PAYMENT -> new AccountPosting(member, city, type, amountCents, null, new Payment(), null, null, "märkus", admin);
+            case MEMBERSHIP_CHARGE -> new AccountPosting(member, city, type, amountCents, null, null, new MembershipCharge(), null, "märkus", null);
+            case EVENT_PARTICIPANT -> new AccountPosting(member, city, type, amountCents, null, null, null, new EventParticipant(), "märkus", admin);
         };
     }
 }

@@ -6,6 +6,7 @@ import ee.revkassa.controller.admin.member.dto.MemberCreateRequestDto;
 import ee.revkassa.controller.admin.member.dto.MemberUpdateRequestDto;
 import ee.revkassa.controller.common.dto.MemberSessionDto;
 import ee.revkassa.infrastructure.security.LoginMethodEnum;
+import ee.revkassa.persistence.memberbalance.Debtor;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
@@ -18,9 +19,11 @@ public interface MemberMapper {
     @Mapping(source = "member.id", target = "memberId")
     @Mapping(source = "member.displayName", target = "displayName")
     @Mapping(source = "member.role", target = "role")
-    @Mapping(source = "member.balanceCents", target = "balanceCents")
+    @Mapping(target = "balanceCents", ignore = true)
+    @Mapping(target = "balances", ignore = true)
     @Mapping(source = "loginMethod", target = "loginMethod")
     @Mapping(target = "valveAllowed", ignore = true)
+    @Mapping(target = "permissions", ignore = true)
     @Mapping(source = "member.homeCity.id", target = "homeCityId")
     @Mapping(target = "deviceCityId", ignore = true)
     MemberSessionDto toMemberSessionDto(Member member, LoginMethodEnum loginMethod);
@@ -36,21 +39,20 @@ public interface MemberMapper {
     @Mapping(source = "level.name", target = "levelName")
     @Mapping(source = "homeCity.id", target = "homeCityId")
     @Mapping(source = "homeCity.name", target = "homeCityName")
-    @Mapping(source = "balanceCents", target = "balanceCents")
+    @Mapping(target = "balanceCents", ignore = true)
+    @Mapping(target = "roles", ignore = true)
     @Mapping(target = "passwordSet", expression = "java(member.getPasswordHash() != null)")
     @Mapping(source = "createdAt", target = "createdAt")
     @Mapping(source = "version", target = "version")
     AdminMemberDto toAdminMemberDto(Member member);
 
-    List<AdminMemberDto> toAdminMemberDtos(List<Member> members);
+    @Mapping(source = "member.id", target = "memberId")
+    @Mapping(source = "member.displayName", target = "name")
+    @Mapping(target = "owedCents", expression = "java(-debtor.balanceCents())")
+    @Mapping(source = "member.active", target = "active")
+    DebtorDto toDebtorDto(Debtor debtor);
 
-    @Mapping(source = "id", target = "memberId")
-    @Mapping(source = "displayName", target = "name")
-    @Mapping(target = "owedCents", expression = "java(-member.getBalanceCents())")
-    @Mapping(source = "active", target = "active")
-    DebtorDto toDebtorDto(Member member);
-
-    List<DebtorDto> toDebtorDtos(List<Member> members);
+    List<DebtorDto> toDebtorDtos(List<Debtor> debtors);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(source = "email", target = "email")
@@ -58,7 +60,6 @@ public interface MemberMapper {
     @Mapping(target = "pinHmac", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
     @Mapping(source = "role", target = "role")
-    @Mapping(target = "balanceCents", ignore = true)
     @Mapping(target = "active", ignore = true)
     @Mapping(source = "feeExempt", target = "feeExempt")
     @Mapping(target = "pinChangedAt", ignore = true)
@@ -75,7 +76,6 @@ public interface MemberMapper {
     @Mapping(target = "pinHmac", ignore = true)
     @Mapping(target = "passwordHash", ignore = true)
     @Mapping(source = "role", target = "role")
-    @Mapping(target = "balanceCents", ignore = true)
     @Mapping(source = "active", target = "active")
     @Mapping(source = "feeExempt", target = "feeExempt")
     @Mapping(target = "pinChangedAt", ignore = true)

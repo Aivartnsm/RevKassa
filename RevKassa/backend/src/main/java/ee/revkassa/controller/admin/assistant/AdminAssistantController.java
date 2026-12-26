@@ -4,7 +4,10 @@ import ee.revkassa.controller.admin.assistant.dto.AssistantAnswerDto;
 import ee.revkassa.controller.admin.assistant.dto.AssistantQuestionRequestDto;
 import ee.revkassa.controller.admin.assistant.dto.AssistantStatusDto;
 import ee.revkassa.infrastructure.error.ApiError;
+import ee.revkassa.infrastructure.security.CityScopeEnum;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.EventAssistantService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiresPermission(AdminPageEnum.EVENTS)
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
 public class AdminAssistantController {
@@ -30,6 +34,7 @@ public class AdminAssistantController {
     private final EventAssistantService eventAssistantService;
 
     @GetMapping("/assistant/status")
+    @RequiresPermission(value = AdminPageEnum.EVENTS, city = CityScopeEnum.SHARED)
     @Operation(summary = "Whether the AI event assistant is on",
             description = "On only when the server has a Gemini API key (GOOGLE_API_KEY). It says nothing about funds "
                     + "or quota: a failed question answers 503 (157). Admin password session only.")

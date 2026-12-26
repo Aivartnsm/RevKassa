@@ -9,8 +9,8 @@ import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.security.LoginMethodEnum;
 import ee.revkassa.persistence.accountentry.AccountEntryRepository;
 import ee.revkassa.persistence.member.Member;
-import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
+import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.product.ProductRepository;
 import ee.revkassa.persistence.stockmovement.StockMovementRepository;
@@ -51,7 +51,7 @@ class PurchaseConcurrencyTest {
     @Autowired
     private StockService stockService;
     @Autowired
-    private MemberRepository memberRepository;
+    private MemberBalanceRepository memberBalanceRepository;
     @Autowired
     private ProductRepository productRepository;
     @Autowired
@@ -259,7 +259,7 @@ class PurchaseConcurrencyTest {
 
     private void assertInvariants() {
         for (Member member : List.of(anna, ben)) {
-            assertThat(balanceOf(member)).isEqualTo(accountEntryRepository.sumAmountCents(member.getId()));
+            assertThat(balanceOf(member)).isEqualTo(accountEntryRepository.sumAmountCents(member.getId(), member.getHomeCity().getId()));
         }
         for (Product product : List.of(lager, stout)) {
             assertThat((long) stockOf(product)).isEqualTo(stockMovementRepository.sumQuantityDelta(product.getId()));
@@ -271,7 +271,7 @@ class PurchaseConcurrencyTest {
     }
 
     private long balanceOf(Member member) {
-        return memberRepository.findBalanceCents(member.getId());
+        return memberBalanceRepository.findBalanceCents(member.getId(), member.getHomeCity().getId());
     }
 
     private long purchaseCountOf(Member member) {

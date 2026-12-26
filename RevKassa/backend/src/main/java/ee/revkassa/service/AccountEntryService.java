@@ -49,20 +49,27 @@ public class AccountEntryService {
     private final AccountEntryRepository accountEntryRepository;
     private final AccountEntryMapper accountEntryMapper;
     private final PurchaseLineRepository purchaseLineRepository;
+    private final CityResolver cityResolver;
 
+    /**
+     * @param cityId only that city's rows (also an inactive city's: the history stays readable); null = every city's
+     */
     @Transactional(readOnly = true)
-    public AccountEntryPageDto getMemberEntries(Long memberId, int page) {
-        Slice<AccountEntry> entries = accountEntryRepository.findMemberEntries(memberId, PageRequest.of(page, PAGE_SIZE));
+    public AccountEntryPageDto getMemberEntries(Long memberId, Long cityId, int page) {
+        if (cityId != null) {
+            cityResolver.getValidCityBy(cityId);
+        }
+        Slice<AccountEntry> entries = accountEntryRepository.findMemberEntries(memberId, cityId, PageRequest.of(page, PAGE_SIZE));
         return new AccountEntryPageDto(toAccountEntryDtos(entries.getContent()), page, entries.hasNext());
     }
 
     /**
-     * The member's rows after one moment up to and including another, oldest first, described as in the app.
+     * The member's rows in one city after one moment up to and including another, oldest first, described as in the app.
      * Used for the balance lines of an invoice.
      */
     @Transactional(readOnly = true)
-    public List<AccountEntryDto> getMemberEntriesBetween(Long memberId, OffsetDateTime after, OffsetDateTime until) {
-        return toAccountEntryDtos(accountEntryRepository.findMemberEntriesBetween(memberId, after, until));
+    public List<AccountEntryDto> getMemberEntriesBetween(Long memberId, Long cityId, OffsetDateTime after, OffsetDateTime until) {
+        return toAccountEntryDtos(accountEntryRepository.findMemberEntriesBetween(memberId, cityId, after, until));
     }
 
     private List<AccountEntryDto> toAccountEntryDtos(List<AccountEntry> entries) {

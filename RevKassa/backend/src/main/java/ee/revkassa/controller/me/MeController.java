@@ -34,7 +34,8 @@ public class MeController {
 
     @GetMapping
     @Operation(summary = "Logged-in member's name, role, current balance and login method",
-            description = "Reads the member from the database on every call, so the balance is always fresh.")
+            description = "Reads the member from the database on every call, so the balance is always fresh. "
+                    + "balances: one per city; balanceCents: the city the member is in (a bar tablet's, elsewhere the home city).")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",

@@ -16,7 +16,8 @@ export const CATEGORY_LABELS = {
   DEVICE: 'Seadmed',
   VALVE: 'Valve',
   PURCHASE: 'Ostud',
-  CITY: 'Linnad'
+  CITY: 'Linnad',
+  ROLE: 'Rollid'
 }
 
 const ACTION_LABELS = {
@@ -79,7 +80,11 @@ const ACTION_LABELS = {
   PURCHASE_MADE: 'Ostis',
   PURCHASE_UNDONE: 'Võttis ostu tagasi',
   CITY_CREATED: 'Lisas linna',
-  CITY_UPDATED: 'Muutis linna'
+  CITY_UPDATED: 'Muutis linna',
+  ROLE_CREATED: 'Lisas rolli',
+  ROLE_UPDATED: 'Muutis rolli',
+  ROLE_DELETED: 'Kustutas rolli',
+  MEMBER_ROLES_SAVED: 'Muutis liikme rolle'
 }
 
 const LOGIN_METHOD_LABELS = { PIN: 'PIN', PASSWORD: 'parool' }

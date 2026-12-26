@@ -1,11 +1,14 @@
 package ee.revkassa.infrastructure.security;
 
 import ee.revkassa.persistence.member.MemberRepository;
+import ee.revkassa.service.CityResolver;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -14,6 +17,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
+import org.springframework.web.servlet.handler.MappedInterceptor;
 
 /**
  * Session cookie login for the Vue SPA. Login and logout are our own endpoints in AuthController
@@ -29,7 +33,8 @@ public class SecurityConfig {
                                                    CsrfTokenRepository csrfTokenRepository,
                                                    SecurityErrorHandler securityErrorHandler,
                                                    MemberRepository memberRepository,
-                                                   LoginSessionService loginSessionService) {
+                                                   LoginSessionService loginSessionService,
+                                                   AdminRightsService adminRightsService) {
         // Created here, not as a bean: a Filter bean would also be registered as a servlet filter outside security
         ActiveMemberFilter activeMemberFilter =
                 new ActiveMemberFilter(memberRepository, loginSessionService, securityErrorHandler);
@@ -38,7 +43,9 @@ public class SecurityConfig {
                 .securityContext(context -> context.securityContextRepository(securityContextRepository))
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/api/auth/**").permitAll()
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // Any admin right opens the door; AdminPermissionInterceptor checks the page and the city
+                        .requestMatchers("/api/admin/**").access((authentication, context) ->
+                                new AuthorizationDecision(hasAdminRights(authentication.get(), adminRightsService)))
                         .requestMatchers("/api/**").authenticated()
                         // Swagger UI, actuator health and (later) the built frontend
                         .anyRequest().permitAll())
@@ -51,6 +58,19 @@ public class SecurityConfig {
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable);
         return http.build();
+    }
+
+    // Not a component of its own: web slice tests would create it without its repositories
+    @Bean
+    public MappedInterceptor adminPermissionInterceptor(AdminRightsService adminRightsService,
+                                                        AdminRecordCities adminRecordCities, CityResolver cityResolver) {
+        return new MappedInterceptor(new String[]{"/api/admin/**"},
+                new AdminPermissionInterceptor(adminRightsService, adminRecordCities, cityResolver));
+    }
+
+    private static boolean hasAdminRights(Authentication authentication, AdminRightsService adminRightsService) {
+        return authentication != null && authentication.getPrincipal() instanceof MemberPrincipal principal
+                && !adminRightsService.rightsOf(principal).isEmpty();
     }
 
     @Bean

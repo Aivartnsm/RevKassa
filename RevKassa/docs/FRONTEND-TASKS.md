@@ -503,4 +503,5 @@ Reeglid vt BACKEND-TASKS.md Verstapost 13. Admini menüü on vasakul külgribal,
 - [ ] **F59 · Menüü ja lehed õiguste järgi** (M) — vajab B55, F56
   Admini lehtede kaitse loeb `session.permissions`, mitte ainult `ADMIN` rolli: menüüs ainult lubatud lehed (tühjad
   rühmad peidetud), keelatud lehele minek → esimene lubatud leht. Ainult `VIEW`-õigusega lehel on muutmise nupud
-  peidetud. Liikme menüü "Admin" nupp näidatakse kõigile, kel on mõni õigus.
+  peidetud. Liikme menüü "Admin" nupp näidatakse kõigile, kel on mõni õigus. Logid ja liikme ostud: ilma `cityId`-ta
+  (kõik linnad, k.a linnata read nagu sisselogimised) ainult siis, kui lehe `allCities` on tõene.

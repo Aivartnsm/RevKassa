@@ -5,7 +5,10 @@ import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.controller.admin.organisation.dto.OrganisationDto;
 import ee.revkassa.controller.admin.organisation.dto.OrganisationUpdateRequestDto;
 import ee.revkassa.infrastructure.error.ApiError;
+import ee.revkassa.infrastructure.security.AdminOnly;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.OrganisationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiresPermission(AdminPageEnum.PAYMENTS)
 @RequestMapping("/api/admin/organisation")
 @RequiredArgsConstructor
 public class AdminOrganisationController {
@@ -46,7 +50,9 @@ public class AdminOrganisationController {
         return organisationService.getOrganisation(cityId);
     }
 
+    // Whoever sets the IBAN decides where all payments go
     @PutMapping
+    @AdminOnly
     @Operation(summary = "Change the payee name and IBAN",
             description = "Send back the version you loaded; if someone saved in between, 409 and nothing changes. The "
                     + "IBAN may contain spaces and lower case; it is saved without spaces, in capitals. When the IBAN "

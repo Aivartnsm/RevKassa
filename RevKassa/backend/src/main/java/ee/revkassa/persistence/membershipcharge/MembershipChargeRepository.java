@@ -32,4 +32,6 @@ public interface MembershipChargeRepository extends JpaRepository<MembershipChar
     @Query("select (count(c) > 0) from MembershipCharge c where c.member.id = :memberId and c.month = :month")
     boolean isCharged(Long memberId, LocalDate month);
 
+    @Query("select c.city.id from MembershipCharge c where c.id = :id")
+    Optional<Long> findCityId(Long id);
 }

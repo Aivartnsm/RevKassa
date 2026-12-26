@@ -18,6 +18,8 @@ public interface PaymentMapper {
     @Mapping(source = "reportedAt", target = "reportedAt")
     @Mapping(source = "decidedAt", target = "decidedAt")
     @Mapping(source = "decisionNote", target = "decisionNote")
+    @Mapping(source = "city.id", target = "cityId")
+    @Mapping(source = "city.name", target = "cityName")
     PaymentDto toPaymentDto(Payment payment);
 
     List<PaymentDto> toPaymentDtos(List<Payment> payments);

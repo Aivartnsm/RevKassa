@@ -4,8 +4,11 @@ import ee.revkassa.controller.admin.imagelibrary.dto.LibraryImageDto;
 import ee.revkassa.controller.admin.imagelibrary.dto.LibraryImagePageDto;
 import ee.revkassa.controller.admin.imagelibrary.dto.LibraryImageUpdateRequestDto;
 import ee.revkassa.infrastructure.error.ApiError;
+import ee.revkassa.infrastructure.security.CityScopeEnum;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.infrastructure.security.RequiresPermission;
 import ee.revkassa.persistence.libraryimage.LibraryImage;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.ImageLibraryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -40,6 +43,7 @@ import java.io.IOException;
 import java.time.Duration;
 
 @RestController
+@RequiresPermission(value = AdminPageEnum.IMAGE_LIBRARY, city = CityScopeEnum.SHARED)
 @RequestMapping("/api/admin/image-library")
 @RequiredArgsConstructor
 public class AdminImageLibraryController {
@@ -50,7 +54,9 @@ public class AdminImageLibraryController {
 
     private final ImageLibraryService imageLibraryService;
 
+    // The product page chooses a picture from the library
     @GetMapping
+    @RequiresPermission(value = {AdminPageEnum.IMAGE_LIBRARY, AdminPageEnum.PRODUCTS}, city = CityScopeEnum.SHARED)
     @Operation(summary = "Pictures in the image library by name, " + ImageLibraryService.PAGE_SIZE + " per page",
             description = "search: words of the name in order, any case, accents and punctuation ignored (\"joulu\" finds "
                     + "\"Jõuluporter\", \"coq porter\" finds \"A. Le Coq Porter\"). Admin password session only.")
@@ -128,6 +134,7 @@ public class AdminImageLibraryController {
     }
 
     @GetMapping("/{imageId}/image")
+    @RequiresPermission(value = {AdminPageEnum.IMAGE_LIBRARY, AdminPageEnum.PRODUCTS}, city = CityScopeEnum.SHARED)
     @Operation(summary = "A library picture (at most 480x480)", description = "Admin password session only.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "The picture"),
@@ -140,6 +147,7 @@ public class AdminImageLibraryController {
     }
 
     @GetMapping("/{imageId}/thumbnail")
+    @RequiresPermission(value = {AdminPageEnum.IMAGE_LIBRARY, AdminPageEnum.PRODUCTS}, city = CityScopeEnum.SHARED)
     @Operation(summary = "A library picture's thumbnail (at most 160x160), for the list",
             description = "Admin password session only.")
     @ApiResponses(value = {

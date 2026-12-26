@@ -15,6 +15,7 @@ import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
+import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
 import ee.revkassa.persistence.organisation.Organisation;
 import ee.revkassa.persistence.organisation.OrganisationRepository;
 import ee.revkassa.persistence.payment.Payment;
@@ -38,7 +39,7 @@ import java.util.List;
  * Confirming writes exactly one PAYMENT ledger row; an admin may also enter a payment as confirmed at once.
  * Deciding locks the payer's member row first (the same lock order as purchases), so two decisions on one payment
  * run one after the other and the second sees the first.
- * A payment belongs to the city whose IBAN it was paid to; deciding never changes the city.
+ * A payment belongs to the city whose IBAN it was paid to and changes the balance there; deciding never changes the city.
  */
 @Slf4j
 @Service
@@ -55,6 +56,7 @@ public class PaymentService {
     private final PaymentMapper paymentMapper;
     private final OrganisationRepository organisationRepository;
     private final MemberRepository memberRepository;
+    private final MemberBalanceRepository memberBalanceRepository;
     private final AccountService accountService;
     private final AuditLogService auditLogService;
     private final CityResolver cityResolver;
@@ -63,18 +65,19 @@ public class PaymentService {
     // ---- member ----
 
     @Transactional(readOnly = true)
-    public PaymentDetailsDto getPaymentDetails(Long memberId) {
+    public PaymentDetailsDto getPaymentDetails(Long memberId, String deviceToken, Long cityId) {
         Member member = getValidMemberBy(memberId);
-        Organisation organisation = getConfiguredOrganisation(getPaymentCity(member));
+        City city = getPaymentCity(member, deviceToken, cityId);
+        Organisation organisation = getConfiguredOrganisation(city);
         return new PaymentDetailsDto(organisation.getName(), organisation.getIban(),
-                DESCRIPTION_PREFIX + member.getDisplayName());
+                DESCRIPTION_PREFIX + member.getDisplayName(), city.getId(), city.getName());
     }
 
     @Transactional
-    public PaymentDto reportPayment(Long memberId, PaymentCreateRequestDto request) {
+    public PaymentDto reportPayment(Long memberId, String deviceToken, Long cityId, PaymentCreateRequestDto request) {
         Member member = getValidMemberBy(memberId);
         Payment payment = paymentRepository.save(
-                createPayment(member, getPaymentCity(member), request.getAmountCents(), request.getReference(),
+                createPayment(member, getPaymentCity(member, deviceToken, cityId), request.getAmountCents(), request.getReference(),
                         PaymentStatusEnum.PENDING));
         recordInAuditLog(memberId, AuditActionEnum.PAYMENT_REPORTED, payment);
         log.info("Payment reported: paymentId={}, memberId={}, cityId={}", payment.getId(), memberId,
@@ -154,10 +157,17 @@ public class PaymentService {
                 .city(payment.getCity()));
     }
 
-    // The IBAN shown and the reported payment must be of the same city. Until balances are per city (B53) that is the
-    // home city, also on another city's tablet
-    private static City getPaymentCity(Member member) {
-        return member.getHomeCity();
+    // Used for both the IBAN shown and the reported payment, so they are always of the same city. Unlike buying, a
+    // member may name any city on a tablet too: they pay each of their debts to its own city. A debt to a city that was
+    // deactivated can still be settled
+    private City getPaymentCity(Member member, String deviceToken, Long cityId) {
+        if (cityId == null) {
+            return cityResolver.getMemberCity(member, deviceToken, null);
+        }
+        if (memberBalanceRepository.findBalanceCents(member.getId(), cityId) != 0) {
+            return cityResolver.getValidCityBy(cityId);
+        }
+        return cityResolver.getValidActiveCityBy(cityId);
     }
 
     // Until an admin has entered both, there is nowhere to pay to

@@ -11,7 +11,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     // id breaks ties within the same moment (a payment reported twice at once)
     @Query("""
-            select p from Payment p
+            select p from Payment p join fetch p.city
             where p.member.id = :memberId and p.status = :status
             order by p.reportedAt desc, p.id desc""")
     List<Payment> findMemberPayments(Long memberId, PaymentStatusEnum status, Pageable pageable);
@@ -39,4 +39,6 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
     @Query("select p.member.id from Payment p where p.id = :paymentId")
     Optional<Long> findMemberId(Long paymentId);
 
+    @Query("select p.city.id from Payment p where p.id = :id")
+    Optional<Long> findCityId(Long id);
 }

@@ -146,8 +146,7 @@ class AdminInvoiceFlowTest {
 
         send(debtor.getId()).andExpect(status().isOk());
 
-        Member saved = memberRepository.findById(debtor.getId()).orElseThrow();
-        assertThat(saved.getBalanceCents()).isEqualTo(-1250);
+        assertThat(TestData.balanceOf(entityManager, debtor)).isEqualTo(-1250);
         assertThat(ledgerSum(debtor)).isEqualTo(-1250);
     }
 
@@ -548,7 +547,7 @@ class AdminInvoiceFlowTest {
     }
 
     private void adjust(Member member, long amountCents, String note) {
-        accountService.post(AccountPosting.adjustment(member, amountCents, note, admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), amountCents, note, admin));
         forget();
     }
 

@@ -5,6 +5,8 @@ import ee.revkassa.controller.admin.member.dto.AdminMemberDto;
 import ee.revkassa.controller.admin.member.dto.MemberCreateRequestDto;
 import ee.revkassa.controller.admin.member.dto.MemberCreatedDto;
 import ee.revkassa.controller.admin.member.dto.MemberPinDto;
+import ee.revkassa.controller.admin.member.dto.MemberRoleDto;
+import ee.revkassa.controller.admin.member.dto.MemberRolesUpdateRequestDto;
 import ee.revkassa.controller.admin.member.dto.MemberUpdateRequestDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
@@ -16,9 +18,17 @@ import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
+import ee.revkassa.persistence.memberbalance.MemberAmount;
+import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
+import ee.revkassa.persistence.memberrole.AssignedRole;
+import ee.revkassa.persistence.memberrole.MemberRole;
+import ee.revkassa.persistence.memberrole.MemberRoleId;
+import ee.revkassa.persistence.memberrole.MemberRoleRepository;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.persistence.membershiplevel.MembershipLevelRepository;
 import ee.revkassa.persistence.passwordtoken.PasswordTokenPurposeEnum;
+import ee.revkassa.persistence.role.Role;
+import ee.revkassa.persistence.role.RoleRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -27,12 +37,17 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Admin actions on members. Members are never deleted (the ledger refers to them): an admin deactivates one instead.
+ * Admin actions on members, also by members whose role opens the "Liikmed" page. Members are never deleted (the ledger refers to them): an admin deactivates one instead.
  * The admin never sees or sets a password: a new member gets an invite link by email. A PIN is shown to the admin
- * once, when it is made, and never logged. The balance changes only through the ledger (adjustments here).
+ * once, when it is made, and never logged. The balance shown is the one in the city the admin
+ * works in; it changes only through the ledger (adjustments here).
  */
 @Slf4j
 @Service
@@ -40,8 +55,11 @@ import java.util.List;
 public class MemberService {
 
     private final MemberRepository memberRepository;
+    private final MemberBalanceRepository memberBalanceRepository;
     private final MemberMapper memberMapper;
     private final MembershipLevelRepository membershipLevelRepository;
+    private final MemberRoleRepository memberRoleRepository;
+    private final RoleRepository roleRepository;
     private final CityResolver cityResolver;
     private final PinService pinService;
     private final PasswordLinkService passwordLinkService;
@@ -50,8 +68,16 @@ public class MemberService {
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public List<AdminMemberDto> getMembers() {
-        return memberMapper.toAdminMemberDtos(memberRepository.findAllMembers());
+    public List<AdminMemberDto> getMembers(Long cityId) {
+        City city = cityResolver.getAdminCity(cityId);
+        Map<Long, Long> balances = memberBalanceRepository.findCityBalances(city.getId()).stream()
+                .collect(Collectors.toMap(MemberAmount::memberId, MemberAmount::balanceCents));
+        Map<Long, List<AssignedRole>> roles = memberRoleRepository.findAllAssigned().stream()
+                .collect(Collectors.groupingBy(AssignedRole::memberId));
+        return memberRepository.findAllMembers().stream()
+                .map(member -> toAdminMemberDto(member, balances.getOrDefault(member.getId(), 0L),
+                        roles.getOrDefault(member.getId(), List.of())))
+                .toList();
     }
 
     /**
@@ -61,6 +87,7 @@ public class MemberService {
     @Transactional
     public MemberCreatedDto createMember(MemberCreateRequestDto request, Long adminId) {
         Member admin = getValidMemberBy(adminId);
+        validateMayGiveRole(request.getRole(), adminId);
         validateEmailFree(request.getEmail(), null);
         String pin = pinService.generateUniquePin();
         MembershipLevel level = request.getLevelId() == null ? getFirstActiveLevel() : getValidActiveLevelBy(request.getLevelId());
@@ -76,12 +103,15 @@ public class MemberService {
                 .add("35€ klubi", member.getFlatFeeClub())));
         passwordLinkService.send(member, PasswordTokenPurposeEnum.INVITE, admin);
         log.info("Member created: memberId={}, role={}, adminId={}", member.getId(), member.getRole(), adminId);
-        return new MemberCreatedDto(memberMapper.toAdminMemberDto(member), pin);
+        return new MemberCreatedDto(toAdminMemberDto(member, 0, List.of()), pin);
     }
 
     @Transactional
-    public AdminMemberDto updateMember(Long memberId, MemberUpdateRequestDto request, Long adminId) {
+    public AdminMemberDto updateMember(Long memberId, Long cityId, MemberUpdateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
         Member member = getValidMemberBy(memberId);
+        validateMayManage(member, adminId);
+        validateMayGiveRole(request.getRole(), adminId);
         validateVersion(member, request.getVersion());
         validateEmailFree(request.getEmail(), memberId);
         validateAnActiveAdminRemains(member, request);
@@ -104,12 +134,34 @@ public class MemberService {
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_UPDATED).member(member).details(changes));
         log.info("Member updated: memberId={}, role={}, active={}, feeExempt={}, levelId={}, emailChanged={}, adminId={}",
                 memberId, member.getRole(), member.getActive(), member.getFeeExempt(), level.getId(), emailChanged, adminId);
-        return memberMapper.toAdminMemberDto(member);
+        return toAdminMemberDto(member, memberBalanceRepository.findBalanceCents(memberId, city.getId()),
+                memberRoleRepository.findAssigned(memberId));
+    }
+
+    /**
+     * The member has exactly these roles afterwards. The built-in member/admin role is not touched, and an admin may
+     * have roles too: they only matter once the admin rights are taken away.
+     */
+    @Transactional
+    public AdminMemberDto updateRoles(Long memberId, Long cityId, MemberRolesUpdateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
+        // One change of a member's roles at a time
+        Member member = getValidMemberForUpdateBy(memberId);
+        Set<Long> roleIds = new HashSet<>(request.getRoleIds());
+        validateRolesExist(roleIds);
+        List<AssignedRole> before = memberRoleRepository.findAssigned(memberId);
+        replaceRoles(memberId, before, roleIds);
+        List<AssignedRole> after = memberRoleRepository.findAssigned(memberId);
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_ROLES_SAVED).member(member)
+                .details(new AuditDetails().change("rollid", roleNames(before), roleNames(after))));
+        log.info("Member roles saved: memberId={}, roleIds={}, adminId={}", memberId, roleIds, adminId);
+        return toAdminMemberDto(member, memberBalanceRepository.findBalanceCents(memberId, city.getId()), after);
     }
 
     @Transactional
     public void sendInvite(Long memberId, Long adminId) {
         Member member = getValidMemberBy(memberId);
+        validateMayManage(member, adminId);
         validateActive(member);
         passwordLinkService.send(member, PasswordTokenPurposeEnum.INVITE, getValidMemberBy(adminId));
     }
@@ -120,6 +172,7 @@ public class MemberService {
     @Transactional
     public MemberPinDto resetPin(Long memberId, Long adminId) {
         Member member = getValidMemberBy(memberId);
+        validateMayManage(member, adminId);
         String pin = pinService.generateUniquePin();
         member.setPinHmac(pinService.hash(pin));
         member.setPinChangedAt(OffsetDateTime.now(clock));
@@ -131,25 +184,47 @@ public class MemberService {
 
     // Also for a deactivated member: a former member's debt may still need correcting
     @Transactional
-    public AdminMemberDto addAdjustment(Long memberId, AdjustmentCreateRequestDto request, Long adminId) {
+    public AdminMemberDto addAdjustment(Long memberId, Long cityId, AdjustmentCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
         Member member = getValidMemberForUpdateBy(memberId);
         Member admin = getValidMemberBy(adminId);
         long balanceCents = accountService.post(
-                AccountPosting.adjustment(member, request.getAmountCents(), request.getNote(), admin));
+                AccountPosting.adjustment(member, city, request.getAmountCents(), request.getNote(), admin));
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.BALANCE_ADJUSTED).member(member).details(new AuditDetails()
                 .addEuro("summa", request.getAmountCents())
-                .add("märkus", request.getNote())));
-        log.info("Balance adjusted: memberId={}, adminId={}", memberId, adminId);
-        AdminMemberDto dto = memberMapper.toAdminMemberDto(member);
-        dto.setBalanceCents(balanceCents);
-        return dto;
+                .add("märkus", request.getNote()))
+                .city(city));
+        log.info("Balance adjusted: memberId={}, cityId={}, adminId={}", memberId, city.getId(), adminId);
+        return toAdminMemberDto(member, balanceCents, memberRoleRepository.findAssigned(memberId));
     }
 
     // ---- helpers ----
 
+    private AdminMemberDto toAdminMemberDto(Member member, long balanceCents, List<AssignedRole> roles) {
+        AdminMemberDto dto = memberMapper.toAdminMemberDto(member);
+        dto.setBalanceCents(balanceCents);
+        dto.setRoles(roles.stream().map(role -> new MemberRoleDto(role.roleId(), role.roleName())).toList());
+        return dto;
+    }
+
     private Member getValidMemberBy(Long memberId) {
         return memberRepository.findById(memberId)
                 .orElseThrow(() -> new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND));
+    }
+
+    // Someone who manages members through a role must not get more rights that way, e.g. by changing the email of an
+    // admin or a treasurer and asking for a new password: accounts with any admin rights are for ADMIN to change
+    private void validateMayManage(Member member, Long actorId) {
+        boolean hasAdminRights = member.getRole() == MemberRoleEnum.ADMIN || memberRoleRepository.hasAnyRole(member.getId());
+        if (hasAdminRights && !memberRepository.isActiveAdmin(actorId)) {
+            throw new ForbiddenException(Error.PERMISSION_DENIED);
+        }
+    }
+
+    private void validateMayGiveRole(MemberRoleEnum role, Long actorId) {
+        if (role == MemberRoleEnum.ADMIN && !memberRepository.isActiveAdmin(actorId)) {
+            throw new ForbiddenException(Error.PERMISSION_DENIED);
+        }
     }
 
     // Read before the change is applied; only the fields that change are listed
@@ -184,7 +259,6 @@ public class MemberService {
         Member member = memberMapper.toMember(request);
         member.setDisplayName(request.getDisplayName().strip());
         member.setPinHmac(pinService.hash(pin));
-        member.setBalanceCents(0L);
         member.setActive(true);
         member.setLevel(level);
         member.setHomeCity(homeCity);
@@ -252,6 +326,31 @@ public class MemberService {
 
     private static boolean isActiveAdmin(Member member) {
         return member.getRole() == MemberRoleEnum.ADMIN && member.getActive();
+    }
+
+    // Locks them until the change is saved, so none is deleted meanwhile
+    private void validateRolesExist(Set<Long> roleIds) {
+        List<Role> roles = roleRepository.findForUpdate(roleIds);
+        if (roles.size() != roleIds.size()) {
+            throw new PrimaryKeyNotFoundException(Error.ENTRY_NOT_FOUND);
+        }
+    }
+
+    private void replaceRoles(Long memberId, List<AssignedRole> before, Set<Long> roleIds) {
+        Set<Long> oldRoleIds = before.stream().map(AssignedRole::roleId).collect(Collectors.toSet());
+        memberRoleRepository.deleteAllById(oldRoleIds.stream()
+                .filter(roleId -> !roleIds.contains(roleId))
+                .map(roleId -> new MemberRoleId(memberId, roleId))
+                .toList());
+        memberRoleRepository.saveAll(roleIds.stream()
+                .filter(roleId -> !oldRoleIds.contains(roleId))
+                .map(roleId -> new MemberRole(memberId, roleId))
+                .toList());
+        memberRoleRepository.flush();
+    }
+
+    private static String roleNames(List<AssignedRole> roles) {
+        return roles.stream().map(AssignedRole::roleName).collect(Collectors.joining(", "));
     }
 
     // An inactive member could not use the link anyway

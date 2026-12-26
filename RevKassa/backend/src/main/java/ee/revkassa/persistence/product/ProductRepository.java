@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
@@ -51,4 +52,6 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("select p.stockQty from Product p where p.id = :productId")
     int findStockQty(Long productId);
 
+    @Query("select p.city.id from Product p where p.id = :id")
+    Optional<Long> findCityId(Long id);
 }

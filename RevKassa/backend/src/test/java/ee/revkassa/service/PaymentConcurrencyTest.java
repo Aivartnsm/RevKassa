@@ -5,8 +5,8 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.persistence.accountentry.AccountEntryRepository;
 import ee.revkassa.persistence.member.Member;
-import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
+import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
 import ee.revkassa.persistence.payment.PaymentRepository;
 import ee.revkassa.persistence.payment.PaymentStatusEnum;
 import ee.revkassa.testdata.TestData;
@@ -45,7 +45,7 @@ class PaymentConcurrencyTest {
     @Autowired
     private PaymentRepository paymentRepository;
     @Autowired
-    private MemberRepository memberRepository;
+    private MemberBalanceRepository memberBalanceRepository;
     @Autowired
     private AccountEntryRepository accountEntryRepository;
     @Autowired
@@ -89,7 +89,7 @@ class PaymentConcurrencyTest {
         List<Object> results = runAtOnce(tasks);
 
         assertThat(results).filteredOn(result -> result == Error.PAYMENT_ALREADY_DECIDED).hasSize(5);
-        assertThat(balanceOf(payer)).isEqualTo(AMOUNT_CENTS).isEqualTo(accountEntryRepository.sumAmountCents(payer.getId()));
+        assertThat(balanceOf(payer)).isEqualTo(AMOUNT_CENTS).isEqualTo(accountEntryRepository.sumAmountCents(payer.getId(), payer.getHomeCity().getId()));
         assertThat(ledgerRowCountOf(paymentId)).isOne();
     }
 
@@ -108,13 +108,13 @@ class PaymentConcurrencyTest {
         boolean confirmed = statusOf(paymentId) == PaymentStatusEnum.CONFIRMED;
         assertThat(ledgerRowCountOf(paymentId)).isEqualTo(confirmed ? 1 : 0);
         assertThat(balanceOf(payer)).isEqualTo(confirmed ? AMOUNT_CENTS : 0)
-                .isEqualTo(accountEntryRepository.sumAmountCents(payer.getId()));
+                .isEqualTo(accountEntryRepository.sumAmountCents(payer.getId(), payer.getHomeCity().getId()));
     }
 
     private Long report() {
         PaymentCreateRequestDto request = new PaymentCreateRequestDto();
         request.setAmountCents(AMOUNT_CENTS);
-        return paymentService.reportPayment(payer.getId(), request).getPaymentId();
+        return paymentService.reportPayment(payer.getId(), null, null, request).getPaymentId();
     }
 
     private static Object decideOrError(Callable<?> decision) throws Exception {
@@ -145,7 +145,7 @@ class PaymentConcurrencyTest {
     }
 
     private long balanceOf(Member member) {
-        return memberRepository.findBalanceCents(member.getId());
+        return memberBalanceRepository.findBalanceCents(member.getId(), member.getHomeCity().getId());
     }
 
     private PaymentStatusEnum statusOf(Long paymentId) {

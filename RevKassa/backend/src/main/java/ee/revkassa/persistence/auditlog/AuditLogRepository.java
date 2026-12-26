@@ -17,6 +17,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
     @Query("""
             select a from AuditLog a
             where a.createdAt >= :from and a.createdAt < :until
+              and (:byCity = false or a.city.id = :cityId)
               and (:byActor = false or a.actor.id = :actorId)
               and (:byCategory = false or a.category = :category)
               and (:bySearch = false
@@ -26,6 +27,7 @@ public interface AuditLogRepository extends JpaRepository<AuditLog, Long> {
             order by a.createdAt desc, a.id desc
             """)
     Slice<AuditLog> findNewestFirst(OffsetDateTime from, OffsetDateTime until,
+                                    boolean byCity, Long cityId,
                                     boolean byActor, Long actorId,
                                     boolean byCategory, AuditCategoryEnum category,
                                     boolean bySearch, String pattern, Pageable pageable);

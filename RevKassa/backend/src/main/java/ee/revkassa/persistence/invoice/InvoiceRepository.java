@@ -53,4 +53,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Invoice i join fetch i.member where i.id = :id")
     Optional<Invoice> findForUpdate(Long id);
+
+    @Query("select i.city.id from Invoice i where i.id = :id")
+    Optional<Long> findCityId(Long id);
 }

@@ -17,4 +17,7 @@ public class AccountEntryDto implements Serializable {
     private OffsetDateTime createdAt;
     // Only for PURCHASE and PURCHASE_REVERSAL rows
     private Long purchaseId;
+    // The city whose balance it changed
+    private Long cityId;
+    private String cityName;
 }

@@ -16,6 +16,7 @@ import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
+import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.product.ProductRepository;
 import ee.revkassa.persistence.purchase.PaymentMethodEnum;
@@ -50,7 +51,8 @@ import java.util.stream.Collectors;
 /**
  * A member buys for their own balance (guests too, on the member's balance). One transaction writes the purchase,
  * its lines with the prices of this moment, one SALE stock movement per line and one PURCHASE ledger row.
- * It is made in one city (CityResolver) and only of that city's products; undo keeps the purchase's own city.
+ * It is made in one city (CityResolver) and only of that city's products, on the member's balance there; undo
+ * keeps the purchase's own city.
  * No balance limit, and stock may go negative: the fridge is the truth.
  * Undo never deletes anything: the purchase is marked REVERSED and PURCHASE_REVERSAL and SALE_REVERSAL rows are added.
  * Lock order (same in undo): the member's row first, then products in id order.
@@ -69,6 +71,7 @@ public class PurchaseService {
     private final PurchaseLineMapper purchaseLineMapper;
     private final ProductRepository productRepository;
     private final MemberRepository memberRepository;
+    private final MemberBalanceRepository memberBalanceRepository;
     private final CityResolver cityResolver;
     private final StockService stockService;
     private final AccountService accountService;
@@ -129,9 +132,12 @@ public class PurchaseService {
      * For the admin: one member's purchases newest first, undone ones included, with their lines.
      */
     @Transactional(readOnly = true)
-    public MemberPurchasePageDto getMemberPurchases(Long memberId, int page) {
+    public MemberPurchasePageDto getMemberPurchases(Long memberId, Long cityId, int page) {
         validateMemberExists(memberId);
-        Slice<Purchase> purchases = purchaseRepository.findMemberPurchases(memberId,
+        if (cityId != null) {
+            cityResolver.getValidCityBy(cityId);
+        }
+        Slice<Purchase> purchases = purchaseRepository.findMemberPurchases(memberId, cityId,
                 PageRequest.of(page, MEMBER_PURCHASES_PAGE_SIZE));
         Map<Long, List<PurchaseLine>> linesByPurchaseId = getLinesOf(purchases.getContent());
         List<MemberPurchaseDto> dtos = purchases.getContent().stream()
@@ -215,7 +221,7 @@ public class PurchaseService {
 
     private PurchaseDto toRecordedPurchaseDto(Purchase purchase) {
         List<PurchaseLine> lines = purchaseLineRepository.findAllByPurchaseId(purchase.getId());
-        return toPurchaseDto(purchase, lines, memberRepository.findBalanceCents(purchase.getMember().getId()));
+        return toPurchaseDto(purchase, lines, findBalanceIn(purchase.getCity(), purchase.getMember()));
     }
 
     // The same product twice becomes one line; id order is the lock order for the stock rows
@@ -256,7 +262,7 @@ public class PurchaseService {
     private long chargeFor(Purchase purchase, Member member) {
         if (purchase.getPaymentMethod() == PaymentMethodEnum.CASH) {
             cashService.recordSale(purchase, member);
-            return memberRepository.findBalanceCents(member.getId());
+            return findBalanceIn(purchase.getCity(), member);
         }
         return accountService.post(AccountPosting.purchase(member, purchase.getTotalCents(), purchase));
     }
@@ -265,9 +271,13 @@ public class PurchaseService {
     private long refundFor(Purchase purchase, Member owner, Member actor) {
         if (purchase.getPaymentMethod() == PaymentMethodEnum.CASH) {
             cashService.recordSaleReversal(purchase, actor);
-            return memberRepository.findBalanceCents(owner.getId());
+            return findBalanceIn(purchase.getCity(), owner);
         }
         return accountService.post(AccountPosting.purchaseReversal(owner, purchase, actor));
+    }
+
+    private long findBalanceIn(City city, Member member) {
+        return memberBalanceRepository.findBalanceCents(member.getId(), city.getId());
     }
 
     private Purchase createPurchase(Member member, City city, long totalCents, UUID requestId, PaymentMethodEnum paymentMethod) {

@@ -99,7 +99,6 @@ public class AdminBootstrapService {
         admin.setPinHmac(pinService.hash(pin));
         admin.setPasswordHash(passwordEncoder.encode(adminPassword));
         admin.setRole(MemberRoleEnum.ADMIN);
-        admin.setBalanceCents(0L);
         admin.setActive(true);
         admin.setFeeExempt(false);
         admin.setLevel(getFirstActiveLevel());

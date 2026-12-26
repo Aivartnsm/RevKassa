@@ -3,6 +3,7 @@ package ee.revkassa.service;
 import ee.revkassa.persistence.accountentry.AccountEntryRepository;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
+import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
 import ee.revkassa.testdata.TestData;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
@@ -39,6 +40,8 @@ class AccountServiceConcurrencyTest {
     @Autowired
     private MemberRepository memberRepository;
     @Autowired
+    private MemberBalanceRepository memberBalanceRepository;
+    @Autowired
     private TestData testData;
     @Autowired
     private EntityManager entityManager;
@@ -69,7 +72,7 @@ class AccountServiceConcurrencyTest {
         for (int i = 0; i < THREADS; i++) {
             results.add(executor.submit(() -> {
                 start.await();
-                return accountService.post(AccountPosting.adjustment(member, -250, "paralleelne", member));
+                return accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -250, "paralleelne", member));
             }));
         }
 
@@ -79,8 +82,8 @@ class AccountServiceConcurrencyTest {
         }
         executor.shutdown();
 
-        long balance = memberRepository.findBalanceCents(member.getId());
-        assertThat(balance).isEqualTo(-250L * THREADS).isEqualTo(accountEntryRepository.sumAmountCents(member.getId()));
+        long balance = balanceOfMember();
+        assertThat(balance).isEqualTo(-250L * THREADS).isEqualTo(accountEntryRepository.sumAmountCents(member.getId(), member.getHomeCity().getId()));
     }
 
     @Test
@@ -96,14 +99,18 @@ class AccountServiceConcurrencyTest {
         }));
 
         loaded.await(30, TimeUnit.SECONDS);
-        accountService.post(AccountPosting.adjustment(member, -1250, "ost vormi ajal", member));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1250, "ost vormi ajal", member));
         posted.countDown();
         form.get(30, TimeUnit.SECONDS);
         executor.shutdown();
 
         Member saved = transactionTemplate.execute(status -> memberRepository.findById(member.getId()).orElseThrow());
         assertThat(saved.getDisplayName()).isEqualTo("Muudetud Nimi");
-        assertThat(saved.getBalanceCents()).isEqualTo(-1250);
+        assertThat(balanceOfMember()).isEqualTo(-1250);
+    }
+
+    private long balanceOfMember() {
+        return memberBalanceRepository.findBalanceCents(member.getId(), member.getHomeCity().getId());
     }
 
     private static void await(CountDownLatch latch) {

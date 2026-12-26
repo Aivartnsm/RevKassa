@@ -358,7 +358,7 @@ class AdminEventAssistantFlowTest {
         Member member = testSessions.createMember(MemberRoleEnum.MEMBER);
         member.setDisplayName(name);
         member.setLevel(level);
-        member.setBalanceCents(balanceCents);
+        TestData.setBalance(entityManager, member, balanceCents);
         return member;
     }
 

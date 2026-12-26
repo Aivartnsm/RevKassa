@@ -1,6 +1,5 @@
 package ee.revkassa.service;
 
-import ee.revkassa.persistence.city.City;
 import ee.revkassa.controller.auth.dto.DeviceStatusDto;
 import ee.revkassa.controller.auth.dto.LoginRequestDto;
 import ee.revkassa.controller.common.dto.MemberSessionDto;
@@ -19,7 +18,6 @@ import ee.revkassa.infrastructure.security.PinService;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.member.Member;
-import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.passwordtoken.PasswordTokenPurposeEnum;
 import ee.revkassa.persistence.trusteddevice.TrustedDevice;
@@ -58,9 +56,8 @@ public class AuthService {
     private final PasswordResetLimiter passwordResetLimiter;
     private final PasswordLinkService passwordLinkService;
     private final MemberRepository memberRepository;
-    private final MemberMapper memberMapper;
     private final AuditLogService auditLogService;
-    private final ValveService valveService;
+    private final MemberSessionService memberSessionService;
     private final CityResolver cityResolver;
     private final Clock clock;
 
@@ -84,7 +81,7 @@ public class AuthService {
         auditLogService.record(member.getId(), LoginMethodEnum.PIN, AuditEntry.of(AuditActionEnum.LOGIN)
                 .target(AuditTargetTypeEnum.DEVICE, device.getId(), device.getName()));
         log.info("PIN login: memberId={}, deviceId={}, ip={}", member.getId(), device.getId(), request.getRemoteAddr());
-        return toMemberSessionDto(member, LoginMethodEnum.PIN, Optional.of(device.getCity()));
+        return memberSessionService.toMemberSessionDto(member, LoginMethodEnum.PIN, Optional.of(device.getCity()));
     }
 
     @Transactional
@@ -98,7 +95,7 @@ public class AuthService {
         loginSessionService.start(member, LoginMethodEnum.PASSWORD, request, response);
         auditLogService.record(member.getId(), LoginMethodEnum.PASSWORD, AuditEntry.of(AuditActionEnum.LOGIN));
         log.info("Password login: memberId={}, ip={}", member.getId(), request.getRemoteAddr());
-        return toMemberSessionDto(member, LoginMethodEnum.PASSWORD, cityResolver.findDeviceCity(deviceToken));
+        return memberSessionService.toMemberSessionDto(member, LoginMethodEnum.PASSWORD, cityResolver.findDeviceCity(deviceToken));
     }
 
     @Transactional
@@ -132,13 +129,6 @@ public class AuthService {
 
     public void setPassword(String token, String newPassword) {
         passwordLinkService.setPassword(token, newPassword);
-    }
-
-    private MemberSessionDto toMemberSessionDto(Member member, LoginMethodEnum loginMethod, Optional<City> deviceCity) {
-        MemberSessionDto dto = memberMapper.toMemberSessionDto(member, loginMethod);
-        dto.setValveAllowed(valveService.isAllowed(member, deviceCity.orElseGet(member::getHomeCity)));
-        dto.setDeviceCityId(deviceCity.map(City::getId).orElse(null));
-        return dto;
     }
 
     // Checked before the PIN: from an untrusted device PINs cannot be tried at all

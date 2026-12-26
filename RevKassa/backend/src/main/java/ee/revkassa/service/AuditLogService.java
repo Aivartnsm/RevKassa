@@ -45,6 +45,7 @@ public class AuditLogService {
     private final AuditLogRepository auditLogRepository;
     private final AuditLogMapper auditLogMapper;
     private final MemberRepository memberRepository;
+    private final CityResolver cityResolver;
     private final Clock clock;
 
     /**
@@ -73,16 +74,20 @@ public class AuditLogService {
     /**
      * @param from  first day included, club time; null = from the start
      * @param to    last day included; null = until now
+     * @param cityId only what was done in that city; null = everything, also what belongs to no city
      * @param search part of a name or the details, any case; null or blank = no search
      */
     @Transactional(readOnly = true)
-    public AuditLogPageDto getLogs(LocalDate from, LocalDate to, Long actorId, AuditCategoryEnum category,
+    public AuditLogPageDto getLogs(LocalDate from, LocalDate to, Long cityId, Long actorId, AuditCategoryEnum category,
                                    String search, int page) {
         validateDateRange(from, to);
+        if (cityId != null) {
+            cityResolver.getValidCityBy(cityId);
+        }
         String pattern = toLikePattern(search);
         Slice<AuditLog> logs = auditLogRepository.findNewestFirst(
                 from == null ? EARLIEST : startOf(from), to == null ? LATEST : startOf(to.plusDays(1)),
-                actorId != null, actorId, category != null, category, pattern != null, pattern,
+                cityId != null, cityId, actorId != null, actorId, category != null, category, pattern != null, pattern,
                 PageRequest.of(page, PAGE_SIZE));
         return new AuditLogPageDto(auditLogMapper.toAuditLogDtos(logs.getContent()), page, logs.hasNext());
     }

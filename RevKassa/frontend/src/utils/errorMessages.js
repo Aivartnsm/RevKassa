@@ -63,6 +63,9 @@ const MESSAGES_BY_ERROR_CODE = {
   162: 'Selle nimega linn on juba olemas.',
   163: 'Vähemalt üks linn peab jääma aktiivseks.',
   164: 'See linn pole aktiivne.',
+  165: 'Selle nimega roll on juba olemas.',
+  166: 'Iga leht saab rollis olla ainult üks kord.',
+  167: 'Sinu rollid ei luba seda.',
   500: GENERIC_ERROR_MESSAGE
 }
 

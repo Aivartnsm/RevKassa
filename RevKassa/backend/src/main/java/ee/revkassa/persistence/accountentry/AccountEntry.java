@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.accountentry;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
@@ -30,6 +31,12 @@ public class AccountEntry {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "member_id", nullable = false)
     private Member member;
+
+    // Whose balance it changed: the city of the purchase, payment, fee or event; an adjustment's is chosen by the admin
+    @NotNull
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "city_id", nullable = false)
+    private City city;
 
     @NotNull
     @Enumerated(EnumType.STRING)

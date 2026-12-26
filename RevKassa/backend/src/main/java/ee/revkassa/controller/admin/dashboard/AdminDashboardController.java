@@ -3,6 +3,8 @@ package ee.revkassa.controller.admin.dashboard;
 import ee.revkassa.controller.admin.dashboard.dto.DashboardDto;
 import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
+import ee.revkassa.infrastructure.security.RequiresPermission;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequiresPermission(AdminPageEnum.DASHBOARD)
 @RequestMapping("/api/admin/dashboard")
 @RequiredArgsConstructor
 public class AdminDashboardController {
@@ -30,8 +33,7 @@ public class AdminDashboardController {
                     + "figures count products for sale only: LOW = 0 up to the warning level, NEGATIVE = below 0. "
                     + "largestDebts and topProducts hold at most 5 rows; undone purchases are not counted. "
                     + "upcomingEvents: at most 3 draft or published events from now on, soonest first, with status and active "
-                    + "participants. Pending payments, stock, topProducts, upcomingEvents and recentPurchases "
-                    + "are the given city's. "
+                    + "participants. Every figure is the given city's. "
                     + "Admin password session only.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
