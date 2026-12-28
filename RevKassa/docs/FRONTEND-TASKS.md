@@ -519,3 +519,57 @@ Reeglid vt BACKEND-TASKS.md Verstapost 13. Admini menüü on vasakul külgribal,
   `meta.page` või `meta.adminOnly`. Uus admini leht vajab ühte neist. Linna vahetus lehel, mida seal vaadata ei tohi, viib
   esimesele lubatud lehele. `components/common/AdminLink.vue` näitab keelatud lehe lingi asemel teksti. Ainult adminile
   jäävad linnad, rollid, liikmetasemed, ühingu andmete muutmine, ostu tühistamine ning admini või rolliga liikme andmed.
+
+## Verstapost 14 — Laekuri tabel (28.12.2026)
+
+Laekur teeb sama tööd mis tabelis "Laekuri andmebaas 3.0". Veerud, reeglid ja tekstid on failis
+[LAEKURI-TABEL.md](LAEKURI-TABEL.md). Lehed on menüü rühmas "Finants" ja järgivad menüüs valitud linna; kõigi linnade
+rolliga saab valida ka "Kõik linnad" (ainult siis on numbrid samad mis tabelis). Uued lehed lähevad `utils/adminPages.js`-i ja
+rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefonis ühe veeruga read.
+
+- [ ] **F60 · Liikme andmed laekuri jaoks** (M) — vajab B56
+  Liikme vormis rühm "Laekur": nimi registris, üksus, konvent, elukoht, välja arvatud (kuupäev võib puududa), vabastuste lõpp
+  (või tähtajatu), 30-klubi, juhtsitud, kokkulepe. "35€ klubi" nimetatakse kõikjal 30-klubiks. E-postita liige: "E-post puudub: ei saa
+  sisse logida ega kirju". Liikmetaseme juures "maksab liikmemaksu" ja "reparti osa (100% / 50% / ei osale)".
+
+- [ ] **F61 · Nõuded** (L) — vajab B58
+  Vaated Kõik · Tasumata · Täidetud tabeli veergudega. "Lisa nõue": liige otsinguga, summa (0 ja miinus lubatud), mis, kuupäev
+  (tähtaeg tuleb ise + 21 päeva, muudetav), allikas, kommentaar; mitu liiget korraga sama nõudega. Muutmine ja kinnitusega
+  kustutamine reas. Staatused värviga, üle tähtaja jääk punane.
+
+- [ ] **F62 · Laekumised** (M) — vajab B58
+  Tabeli veerud koos kumulatiivse laekumise, ettemaksu ja staatusega. "Lisa laekumine": liige, summa (miinus = tagasimakse), mis,
+  kuupäev, allikas nimekirjast, tehinguliik. Vorm jääb pärast salvestamist avatuks ning kuupäev ja allikas alles, et
+  pangaväljavõtet saaks rida-realt sisestada. Allikate haldus (nimi, rühm aruandes).
+
+- [ ] **F63 · Võlad** (M) — vajab B59
+  Viis arvu ja IBAN-id üleval; nimekiri vasakul, valitud liikme lahtised nõuded paremal (telefonis liikme all). Võlg punane, ettemaks
+  roheline. Baar on detailis kuude kaupa. Laekuri kommentaar ja kokkulepe muudetakse
+  kohapeal. Liikme juurest "Lisa laekumine" ja "Kõik nõuded".
+
+- [ ] **F64 · Igakuised tulud** (M) — vajab B60
+  Kuu ja allika valik, neli arvu, nõuded nime järgi, tulpgraafik 10 suurimaga (CSS, ilma teegita), viimased 20 kuud, allikate
+  võrdlus, detailne nimekiri. Lüliti "Ilma baarita". Valik jääb aadressiribale.
+
+- [ ] **F65 · Liikmemaks** (M) — vajab B61
+  Senise lehe asemel: kuupäev (vaikimisi kuu 1. päev), mall nimede, summade ja selgitustega, rea saab enne lisamist välja jätta,
+  kokkuvõte "28 × 15 €, 27 × 30 €". 0 € liikmed on eraldi all "Ei lisata" koos põhjusega. Pärast lisamist teade
+  "Lisatud 55 uut nõuet" ja link nendele. Nupp "Lisa liikmemaksud" küsib kinnitust ja hoiatab, kui sel kuul on juba lisatud. Tasude
+  summad muudetakse samal lehel.
+
+- [ ] **F66 · Repart** (M) — vajab B62
+  Linn, summa, seletus ja kuupäev → nimekiri. Rea saab eemaldada, summat ja teksti muuta, liikme juurde lisada (nt
+  "(+kaaslane)"). "Lisa nõuded" kinnitusega; pärast "Võta tagasi", kuni leht on lahti.
+
+- [ ] **F67 · Üritused, konto ja maksed** (M) — vajab B63, B64
+  Ürituse tekstid: tasud lähevad nõueteks. Liikme kontol üks saldo linna kohta ja selle all lahtised nõuded tähtajaga, baar kuude
+  kaupa ning laekumised. Maksest teatamine jääb samaks. Arve eelvaates nõuded ja baar.
+
+- [ ] **F68 · Tabeli import** (M) — vajab B65
+  Süsteem → "Laekuri import" (ainult `ADMIN`): fail → eelvaade (mitu liiget, nõuet, laekumist; oletatud linnad ja kontode seosed
+  muudetavad; tundmatud nimed; võrdlus tabeliga erinevuste nimekirjaga) → "Impordi" kinnitusega. Ütleb selgelt, et keegi ei saa kirja.
+
+- [ ] **F69 · Võrdlus tabeliga** (M) — vajab B66
+  Samal lehel pärast importi: laadi uus fail → "Kõik klapib" või erinevused kolmes rühmas (ainult tabelis, ainult rakenduses,
+  muudetud) ja liikmed, kelle saldo erineb. Read saab märkida ja tabelist üle võtta; ainult rakenduses olevad read saab
+  tabelisse kleepimiseks kopeerida, samuti baari kuusummad. Varasemate võrdluste nimekiri. "Lõpeta paralleelne kasutus" kinnitusega.

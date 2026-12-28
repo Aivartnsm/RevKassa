@@ -825,3 +825,121 @@ alati tahvli linn; mujal (telefon, parooliga) valib liige linna (`cityId`, puudu
   filtri; ilma selleta (kõik linnad) on vaja kõigi linnade rolli. Lehtede ja otspunktide tabel: PLAN.md "Õigused".
   Valmis, kui: testid tõestavad, et `VIEW`-õigusega roll saab lugeda, aga mitte muuta, teise linna päring on 403 ja
   `ADMIN` pääseb kõikjale.
+
+## Verstapost 14 — Laekuri tabel (28.12.2026)
+
+Eesmärk: laekur saab "Laekuri andmebaas 3.0" asemel kasutada rakendust ja näeb samu numbreid. Arvutusreeglid on failis
+[LAEKURI-TABEL.md](LAEKURI-TABEL.md) (allpool "tabel 1" = selle punkt 1); kui task ja see fail lähevad vastuollu, kehtib fail.
+Järjekord: B56–B61, siis B65 ja B66 (paralleelne kasutus tabeliga saab alata), siis ülejäänud. Iga task lisab muudatusskripti ja
+uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testidesse ega repositooriumi ei panda.
+
+- [ ] **B56 · Liikme laekuri andmed ja tasemed** (M)
+  `member`: `register_name` ("Perenimi, Eesnimi", unikaalne, selle järgi sorteeritakse), `main_unit` (`ACTIVE` | `ALUMNI` |
+  null), `konvent_city_id`, `residence_city_id` (mõlemad valikulised), `resigned_on` + `resigned` (kuupäev võib olla teadmata),
+  `deceased`, `dues_exempt_until`, `repart_exempt_until` (tähtajatu = 9999-12-31), `treasurer_agreement`, `treasurer_comment`,
+  `disciplined` (juhtsitud). `flat_fee_club` on tabeli 30-klubi. `email` ja `pin_hmac` võivad olla tühjad: selline liige ei saa
+  sisse logida ega kirju, `lower(email)` jääb unikaalseks. `membership_level` = tabeli staatus: `pays_dues` (`ksv!`, `b!vil!`) ja
+  `repart_percent` (`ksv!`, `b!vil!` 100, `lihtl!` 50, null = pole repartide nimekirjas).
+  Liikme loomine ja muutmine tunneb uusi välju; e-postita loomine ei saada kutset. `fee_exempt` jääb kuni B61-ni.
+  Valmis, kui: testid katavad e-postita liikme (sisselogimine, kutse, arve), vabastuse viimase päeva ja tegevkonvendi /
+  vilistlaskogu kuuluvuse (tabel 9).
+
+- [ ] **B57 · Nõuded ja laekumised: tabelid ja arvutus** (L) — pärast B56
+  `claim`: `member_id`, `city_id`, `position` (unikaalne, kasvav; määrab katmise järjekorra), `amount_cents` (0 ja negatiivne
+  lubatud), `description`, `claim_date`, `due_date` (vaikimisi + `revkassa.claim.due-days` = 21), `source`, `note`, `type`
+  (`MANUAL` | `DUES` | `REPART` | `EVENT` | `IMPORT`), `batch_id`, looja, aeg, `version`. `receipt`: `member_id` (null = maksja teadmata),
+  `city_id`, `position`, `amount_cents` (negatiivne lubatud), `description`, `receipt_date`, `source`, `transaction_type`, looja, aeg,
+  `version`. `receipt_source`: nimi, `report_group` (`SWED_TARTU` | `SWED_TALLINN` | `OTHER`), aktiivne; seemneks tabel 6 allikad.
+  **Üks saldo linnas:** iga nõude ja laekumise lisamine, muutmine ja kustutamine kirjutab samas transaktsioonis `account_entry` rea
+  vahega (uued tüübid `CLAIM`, `RECEIPT`; 0 € rida ei kirjuta) ja muudab `member_balance`-it. Kustutatud nõue ja laekumine
+  jäävad alles (`deleted_at`). `purchase` saab `position` samast järjekorrast ja osaleb katmises nagu nõue (tabel 11).
+  Muudatusskript teeb senistest maksetest, kuutasudest, ürituse tasudest ja parandustest nõuded ja laekumised, ilma
+  saldosid muutmata; edasi loob ka saldo parandus nõude või laekumise.
+  Arvutusel on valik "ilma baarita" tabeliga võrdlemiseks. Jääki, staatust ja täieliku tasumise kuupäeva **ei salvestata**: need arvutatakse päringus (window function liikme ja linna
+  kaupa, tabel 1, 2 ja 4), nii et iga muudatus mõjub kohe kõigile ridadele nagu tabelis.
+  Valmis, kui: testid katavad täpselt tabeli 1, 2 ja 4 reeglid: osaline katmine, 0 € ja negatiivne nõue, negatiivne laekumine,
+  tagantjärele kuupäevaga rida lõpus, laekumine mitmele nõudele, ettemaks, mille hilisem nõue ära kasutab, kaks linna ei segune,
+  ost nõuete vahel, tagasi võetud ost. Iga testi lõpus `member_balance` = laekumised − nõuded − ostud, ka pärast skripti.
+  Päring on alla 1 s vähemalt 15 000 nõude ja 7 000 laekumisega.
+
+- [ ] **B58 · Nõuete ja laekumiste API** (M) — pärast B57
+  `/api/admin/claims` ja `/api/admin/receipts`: `GET` (lehekülgedena; filtrid liige, kuu, staatus, allikas, tekst; sorteerimine;
+  nõuetel vaade `ALL` | `OPEN` | `SETTLED` tabel 1, 3 ja 4 veergudega), `POST` (üks või mitu rida korraga), `PUT` (`version`, 409),
+  `DELETE`. Tabelis saab iga rida muuta ja kustutada, siin ka: vana ja uus väärtus lähevad logisse (B46, kategooriad
+  `CLAIM`, `RECEIPT`). Allikate nimekirja muudab `RECEIPTS` muutmisõigusega.
+  Uued lehed `CLAIMS`, `RECEIPTS`, `DEBTS`, `MONTHLY_INCOME` (enum, `ck_role_permission_page`, `AdminRecordCities`, PLAN.md "Õigused").
+  Ilma `cityId`-ta vastus = kõik linnad, vajab kõigi linnade rolli (nagu logid).
+  Valmis, kui: testid katavad õigused, linna filtri, 409, logi ja selle, et kustutamine muudab teiste ridade jääki.
+
+- [ ] **B59 · Võlgade ülevaade** (M) — pärast B57
+  `GET /api/admin/debts`: päise arvud ja nimekiri (tabel 5); `GET /api/admin/debts/{memberId}`: lahtised nõuded ja saldo;
+  `PUT …/comment`: laekuri kommentaar ja kokkulepe (`DEBTS` muutmisõigus, logitakse). Linnaga: liikmed, kelle kodulinn see on või
+  kellel on seal nõudeid või laekumisi. Kõik linnad: liikme linnade summa, tasumata nõuded kokku.
+  Baar on saldos sees ja detailis kuude kaupa ühe reana ("Baar 12-2026"); tähtaega sellel pole, seega "üle tähtaja" baari ei loe.
+  Valmis, kui: testid katavad, kes on nimekirjas (võlata tegevliige jah, võlata vilistlane ei, väljaarvatud vilistlane ei),
+  päise arvud ja selle, et tähtaeg täna ei ole veel üle.
+
+- [ ] **B60 · Igakuised tulud** (M) — pärast B57
+  `GET /api/admin/monthly-income?month=&source=`: valitavad kuud, neli arvu, nõude nime järgi koos osakaaluga, viimased 20 kuud,
+  allikate võrdlus ja detailne nimekiri (tabel 6).
+  Baariostud on nõude nimega "Baar"; valik "ilma baarita" annab tabeli numbrid. Osakaal on 0, kui summa on 0.
+  Valmis, kui: testid katavad nõude allika leidmise (viimane laekumine tasumise kuupäevaks, "Muu"), "Kuluaruanne Tartu"
+  arvestuse, kuu, kus ettemaks katab hilisema nõude, 0 € nõuded arvus ja nimeta laekumise laekumiste summas.
+
+- [ ] **B61 · Liikmemaksu nõuded nupuga** (M) — pärast B58
+  Seaded linna kaupa: kuutasu (15 €) ja 30-klubi tasu (30 €). `GET /api/admin/dues?date=` annab malli (tabel 7) kodulinna
+  liikmetest, ka 0 € read koos põhjusega; `POST` lisab kinnitatud read nõuetesse (`DUES`, "Lisatud pp.kk" vajutamise päevaga),
+  kõik või mitte midagi. **0 € ridu ei lisata**; kui lisada pole midagi, on vastus viga. Kui valitud kuupäeva
+  kuul on linnas liikmemaksud juba lisatud, on vastuses hoiatus, aga lisamine on lubatud (nagu tabelis).
+  Automaatne kuutasu (`MembershipChargeScheduler`) eemaldatakse, k.a käivitumisel; vanad `membership_charge` read jäävad ajalooks.
+  `membership_fee`, `club_fee` ja `fee_exempt` ei mõjuta enam midagi ja nende muutmise API eemaldatakse.
+  Valmis, kui: testid katavad iga malli rea, 0 € rea väljajätmise, üle 56 liikme, kehtiva ja lõppenud vabastuse ning
+  selle, et käivitumine ei võta kelleltki tasu.
+
+- [ ] **B62 · Repart** (M) — pärast B58
+  `GET /api/admin/reparts/preview?cityId=&amountCents=&description=&date=` annab nimekirja (tabel 8, elukoha järgi);
+  `POST /api/admin/reparts` lisab laekuri muudetud read nõuetesse (`REPART`, sama `batch_id`). Ühe reparti saab `batch_id` järgi
+  tervikuna tagasi võtta. Pool paaritust sendist ümardatakse poolest üles.
+  Õigus: `CLAIMS`.
+  Valmis, kui: testid katavad 30-klubi, lihtliikme, vabastatu, vilistlase ja teises linnas elava konvendi liikme.
+
+- [ ] **B63 · Ürituse tasud nõueteks** (M) — pärast B58
+  "Võta tasud" ja "Sulge" loovad iga osaleja kohta nõude ürituse linnas (`EVENT`, kirjeldus = ürituse nimi, 30-klubil 0 € ja
+  " (30 klubi)") `EVENT_FEE` saldorea asemel. Osaleja eemaldamine ja ürituse tühistamine kustutavad nõude, tasu muutmine muudab
+  nõude summat; kõik logitakse. Enne seda võetud tasud on nõueteks teisendatud B57 skriptis ja käituvad samamoodi.
+  Valmis, kui: testid katavad võtmise, muutmise, eemaldamise, tühistamise ja vana ürituse tagastuse.
+
+- [ ] **B64 · Liikme vaade, maksed ja arved** (M) — pärast B58
+  `GET /api/me/claims`: liikme nõuded, ostud, laekumised ja saldo linna kaupa (ainult enda omad, ilma laekuri kommentaarita).
+  Teatatud makse kinnitamine loob laekumise (allikas "Swed <linn>", kuupäev = laekumise päev); liige ei vali, mille eest maksab.
+  Arve (B26) lähtub samast saldost ja loetleb lahtised nõuded tähtajaga ning baari kuude kaupa.
+  Valmis, kui: testid katavad kinnitamise, tagasilükkamise, arve sisu (ridade jääk kokku = võlg) ja võõra liikme nõuete keelu.
+
+- [ ] **B65 · Tabeli import** (L) — pärast B56–B60
+  Ainult `ADMIN`: `.xlsx` üleslaadimine (Apache POI, voogedastusega; fail ei jää serverisse) → **eelvaade**, mis midagi ei salvesta →
+  kinnitamine ühes transaktsioonis. Lehed "Andmed", "Nõuded", "Laekumised"; tühjad read jäetakse vahele, `position` = rea number,
+  lahtri märkused lähevad `note`-i, allika ja tehinguliigi tekst jääb muutmata.
+  Liikmed: need, kellel on ridu või kes on tegevkonvendis / vilistlaskogus. Olemasolev konto seotakse e-posti järgi, admin saab
+  seost parandada. Keegi ei saa importimisel kutset ega PIN-i. Nimi, mida registris pole → mitteaktiivne liige; nimeta laekumine →
+  maksja teadmata.
+  **Linn:** kõik ühe liikme vanad read lähevad ühte linna, siis on tema saldo sama mis tabelis: konvent → elukoht → allikas, kuhu
+  ta on kõige rohkem maksnud → Tartu. Panga järgi ei jagata, sest liikmed on maksnud ka teise linna kontole. Eelvaade näitab
+  liikmeid, kelle linn on oletus, ja admin saab seda muuta.
+  **Võrdlus:** eelvaade arvutab kõik rakenduse valemitega, ilma baarita, ja võrdleb faili salvestatud tulemustega: iga nõude ja laekumise jääk
+  ja staatus, tasumata ja täidetud nõuded, iga liikme saldo, valitud kuu ja viimased 20 kuud. Erinevused on nimekirjas; oodatud
+  on ainult tabeli punkti 10 vead. Import tehakse üks kord;
+  hilisemad muudatused tulevad B66 kaudu. Rakenduses juba olevad ostud ja nõuded jäävad alles, järjekorras imporditute järel.
+  Valmis, kui: test impordib väikese väljamõeldud faili ja leiab sisse pandud erinevuse, teist importi ei lubata ning
+  päris failiga (käsitsi, andmebaasi koopias) on erinevusi ainult punktist 10.
+
+- [ ] **B66 · Paralleelne kasutus tabeliga** (L) — pärast B65
+  Kuni laekur kasutab ka tabelit, laeb ta aeg-ajalt üles uue `.xlsx` faili (ainult `ADMIN`; fail ei jää serverisse, tabelisse ei
+  kirjutata). Vastus näitab: read ainult tabelis, read ainult rakenduses, muudetud read, ja iga liikme saldo mõlemas (tabel 11,
+  ilma baarita, linnad liidetud) ning kuude kokkuvõtte erinevused. Read seotakse liikme, summa, kuupäeva ja teksti järgi;
+  korduvad ühesugused read loetakse arvu järgi. "Baar kk-aaaa" read võrreldakse rakenduse baari kuusummaga ega impordita.
+  Admin valib read, mis tabelist üle võetakse (lisamine, muutmine, kustutamine), kõik ühes transaktsioonis ja logis; linn tuleb
+  B65 reeglist ja on muudetav. Ühiste ridade `position` võetakse tabelist, et järjekord oleks sama.
+  Iga võrdluse aeg ja erinevuste arv salvestatakse, et näha, millal numbrid klapivad. "Lõpeta paralleelne kasutus" lukustab selle.
+  `GET` baari kuusummad liikme kaupa tabelisse kopeerimiseks.
+  Valmis, kui: testid katavad kõik kolm erinevuse liiki, kaks ühesugust rida, "Baar" rea, sama faili teistkordse võrdluse (0
+  erinevust pärast ülevõtmist) ja lõpetatud kasutuse.

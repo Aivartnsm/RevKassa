@@ -396,4 +396,6 @@ vaates) · Üritused (nimekiri, detail osalejate, tasude ja eelarvega, AI abilis
 
 ## Lahtised küsimused
 
-Praegu pole.
+Laekuri tabel (B56–B66, F60–F69; reeglid ja otsused: [LAEKURI-TABEL.md](LAEKURI-TABEL.md)):
+1. **Paralleelse kasutuse lõpp:** tabel ja rakendus on esialgu korraga kasutusel (B66), lõppkuupäev otsustatakse siis, kui
+   numbrid klapivad. Ei takista ühtegi taski.
