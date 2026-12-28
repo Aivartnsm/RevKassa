@@ -13,7 +13,7 @@
       </div>
       <div v-if="invoice.status === 'FAILED'" class="invoice-failed">
         <span class="text-muted failed-reason">{{ invoice.error }}</span>
-        <button type="button" class="btn btn-secondary btn-small" :disabled="resendingId === invoice.invoiceId"
+        <button v-if="canEdit" type="button" class="btn btn-secondary btn-small" :disabled="resendingId === invoice.invoiceId"
                 :aria-label="'Saada uuesti: arve ' + invoice.number" @click="resend(invoice)">Saada uuesti</button>
       </div>
       <p v-if="errorFor[invoice.invoiceId]" class="form-error resend-error" role="alert">{{ errorFor[invoice.invoiceId] }}</p>
@@ -24,6 +24,7 @@
 <script>
 import AdminInvoiceService from '@/api-services/AdminInvoiceService'
 import StatusPill from '@/components/common/StatusPill.vue'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro } from '@/utils/format'
 
@@ -44,6 +45,7 @@ export default {
   emits: ['event-updated'],
   data() {
     return {
+      canEdit: canEdit('INVOICES'),
       resendingId: null,
       errorFor: {}
     }

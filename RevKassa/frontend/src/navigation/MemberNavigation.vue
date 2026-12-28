@@ -7,6 +7,7 @@
     <div v-if="session" class="member-who">
       <span class="member-name">{{ session.displayName }}</span>
       <span class="member-balance" :class="balanceClass">{{ balanceLabel }}</span>
+      <span v-if="cityLabel" class="member-city">{{ cityLabel }}</span>
     </div>
     <span class="idle-hint idle-hint--wide">{{ idleHint }}</span>
 
@@ -35,11 +36,12 @@
 
 <script>
 import BrandMark from '@/components/common/BrandMark.vue'
+import { hasAdminRights } from '@/utils/adminRights'
 import { formatEuro } from '@/utils/format'
+import { memberBalanceCents, memberCityLabel } from '@/utils/memberCity'
 import {
   getSession,
   idleMinutesFor,
-  isAdminSession,
   isValveAllowed,
   logout,
   SESSION_CHANGED_EVENT,
@@ -82,7 +84,8 @@ export default {
         activeOn: ['valve'],
         iconPaths: ['M9 3h6v4H9z', 'M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2', 'M9 14l2 2 4-4']
       },
-      // Only for admins logged in with a password: a PIN session never opens admin pages
+      // For admins and members with a role, logged in with a password: a PIN session never opens admin pages.
+      // Without a right to the overview the router opens the first page they have
       adminTab: {
         label: 'Admin',
         routeName: 'admin-dashboard',
@@ -95,17 +98,23 @@ export default {
   computed: {
     tabs() {
       const tabs = isValveAllowed(this.session) ? [...this.memberTabs, this.valveTab] : [...this.memberTabs]
-      return isAdminSession(this.session) ? [...tabs, this.adminTab] : tabs
+      return hasAdminRights(this.session) ? [...tabs, this.adminTab] : tabs
+    },
+    // In the city the member buys in; the city is named when they have more than one
+    balanceCents() {
+      return memberBalanceCents(this.session)
+    },
+    cityLabel() {
+      return memberCityLabel(this.session)
     },
     balanceLabel() {
-      const balanceCents = this.session.balanceCents
-      return balanceCents < 0 ? 'Võlg ' + formatEuro(-balanceCents) : 'Ettemaks ' + formatEuro(balanceCents)
+      return this.balanceCents < 0 ? 'Võlg ' + formatEuro(-this.balanceCents) : 'Ettemaks ' + formatEuro(this.balanceCents)
     },
     balanceClass() {
-      if (this.session.balanceCents < 0) {
+      if (this.balanceCents < 0) {
         return 'text-debt'
       }
-      return this.session.balanceCents > 0 ? 'text-prepaid' : 'text-muted'
+      return this.balanceCents > 0 ? 'text-prepaid' : 'text-muted'
     },
     idleHint() {
       return this.session === null ? '' : 'Väljalogimine ' + idleMinutesFor(this.session, this.$route) + ' min jõudeoleku järel'
@@ -189,6 +198,15 @@ export default {
 
 .member-balance {
   font-weight: 700;
+}
+
+.member-city {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .member-tabs {

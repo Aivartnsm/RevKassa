@@ -3,8 +3,8 @@
     <div class="page-header">
       <h1>Liikmed</h1>
       <div class="page-actions">
-        <button type="button" class="btn btn-secondary" @click="isLevelsOpen = !isLevelsOpen">Liikmetasemed</button>
-        <button type="button" class="btn btn-primary btn-header" @click="openCreateForm">Lisa liige</button>
+        <button v-if="isAdmin" type="button" class="btn btn-secondary" @click="isLevelsOpen = !isLevelsOpen">Liikmetasemed</button>
+        <button v-if="canEdit" type="button" class="btn btn-primary btn-header" @click="openCreateForm">Lisa liige</button>
       </div>
     </div>
 
@@ -19,7 +19,7 @@
 
     <section v-if="isFormOpen" class="panel" aria-label="Lisa liige">
       <h2 class="panel-title">Lisa liige</h2>
-      <MemberForm :levels="levels" save-label="Lisa liige" :is-saving="isSaving" :error-message="formError.message"
+      <MemberForm :levels="levels" :cities="cities" save-label="Lisa liige" :is-saving="isSaving" :error-message="formError.message"
                   :server-invalid-field="formError.field" @event-save="createMember" @event-cancel="isFormOpen = false" />
     </section>
 
@@ -34,7 +34,7 @@
               <th>E-post</th>
               <th>Tase</th>
               <th>Roll</th>
-              <th class="num">Saldo</th>
+              <th class="num">Saldo{{ cityLabel }}</th>
               <th>Olek</th>
               <th>Liikmemaks</th>
               <th><span class="visually-hidden">Tegevused</span></th>
@@ -47,7 +47,7 @@
                 <span class="text-muted">{{ member.email }}</span>
                 <span v-if="!member.passwordSet && member.active" class="password-missing">
                   <StatusPill label="Parool määramata" tone="muted" />
-                  <button type="button" class="btn-link link-button" :disabled="busyId === member.memberId"
+                  <button v-if="canManage(member)" type="button" class="btn-link link-button" :disabled="busyId === member.memberId"
                           :aria-label="'Saada parooli link uuesti: ' + member.displayName" @click="sendInvite(member)">Saada link uuesti</button>
                 </span>
               </td>
@@ -61,7 +61,8 @@
                 <StatusPill :label="member.active ? 'Aktiivne' : 'Mitteaktiivne'" :tone="member.active ? 'neutral' : 'muted'" />
               </td>
               <td>
-                <button type="button" class="fee-toggle" :class="{ 'fee-toggle--pays': !member.feeExempt }"
+                <span v-if="!canManage(member)" class="text-muted">{{ member.feeExempt ? 'Vabastatud' : 'Maksab' }}</span>
+                <button v-else type="button" class="fee-toggle" :class="{ 'fee-toggle--pays': !member.feeExempt }"
                         :aria-pressed="!member.feeExempt" :disabled="busyId === member.memberId"
                         :aria-label="(member.feeExempt ? 'Hakka liikmemaksu võtma: ' : 'Vabasta liikmemaksust: ') + member.displayName"
                         @click="toggleFeeExempt(member)">
@@ -69,7 +70,7 @@
                 </button>
               </td>
               <td class="row-actions">
-                <button type="button" class="btn btn-secondary btn-small" :disabled="busyId === member.memberId"
+                <button v-if="canManage(member)" type="button" class="btn btn-secondary btn-small" :disabled="busyId === member.memberId"
                         :aria-label="'Uus PIN: ' + member.displayName" @click="resetPin(member)">Uus PIN</button>
                 <router-link :to="{ name: 'admin-member', params: { id: member.memberId } }" class="btn btn-secondary btn-small"
                              :aria-label="'Ava: ' + member.displayName">Ava</router-link>
@@ -80,6 +81,7 @@
       </div>
 
       <!-- Phone: one row per member, the detail page has the rest -->
+      <p v-if="cityLabel" class="text-muted balance-city">Saldo{{ cityLabel }}</p>
       <ul class="members-phone">
         <li v-for="member in members" :key="member.memberId">
           <router-link :to="{ name: 'admin-member', params: { id: member.memberId } }" class="member-row">
@@ -102,12 +104,15 @@
 </template>
 
 <script>
+import AdminCityService from '@/api-services/AdminCityService'
 import AdminLevelService from '@/api-services/AdminLevelService'
 import AdminMemberService from '@/api-services/AdminMemberService'
 import StatusPill from '@/components/common/StatusPill.vue'
 import LevelsPanel from '@/components/forms/LevelsPanel.vue'
 import MemberForm from '@/components/forms/MemberForm.vue'
 import NewPinModal from '@/components/modals/NewPinModal.vue'
+import { adminCityLabel } from '@/utils/adminCity'
+import { canEdit, canManageMember, isAdmin } from '@/utils/adminRights'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
 import { memberErrorFor, ROLE_LABELS, toMemberUpdateRequest } from '@/utils/members'
@@ -117,8 +122,12 @@ export default {
   components: { LevelsPanel, MemberForm, NewPinModal, StatusPill },
   data() {
     return {
+      canEdit: canEdit('MEMBERS'),
+      // Only an admin changes the levels
+      isAdmin: isAdmin(),
       members: [],
       levels: [],
+      cities: [],
       isLoading: false,
       pageError: '',
       isConflict: false,
@@ -133,15 +142,22 @@ export default {
       shownPin: null
     }
   },
+  computed: {
+    // Members have a balance in each city; this list shows the one chosen in the menu
+    cityLabel() {
+      return adminCityLabel(this.cities)
+    }
+  },
   methods: {
     load() {
       this.isLoading = true
       this.pageError = ''
       this.isConflict = false
-      Promise.all([AdminMemberService.getMembers(), AdminLevelService.getLevels()])
-        .then(([members, levels]) => {
+      Promise.all([AdminMemberService.getMembers(), AdminLevelService.getLevels(), AdminCityService.getCities()])
+        .then(([members, levels, cities]) => {
           this.members = members.data
           this.levels = levels.data
+          this.cities = cities.data
         })
         .catch(error => this.pageError = getErrorMessageFor(error))
         .finally(() => this.isLoading = false)
@@ -197,6 +213,9 @@ export default {
     },
     formatEuro(cents) {
       return formatEuro(cents)
+    },
+    canManage(member) {
+      return canManageMember(member)
     },
     roleLabel(role) {
       return ROLE_LABELS[role] || role
@@ -294,6 +313,12 @@ export default {
   padding: 0 14px;
 }
 
+.balance-city {
+  display: none;
+  text-align: right;
+  font-size: 14px;
+}
+
 .members-phone {
   display: none;
   margin: 0;
@@ -342,6 +367,10 @@ export default {
 @media (max-width: 767px) {
   .members-desktop {
     display: none;
+  }
+
+  .balance-city {
+    display: block;
   }
 
   .members-phone {

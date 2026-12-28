@@ -3,7 +3,7 @@
   <section class="card club-card" aria-labelledby="club-title">
     <div class="club-header">
       <h2 id="club-title">35€ klubi</h2>
-      <button v-if="club && !isFormOpen" type="button" class="btn btn-secondary btn-small" @click="openForm">Muuda klubitasu</button>
+      <button v-if="canEdit && club && !isFormOpen" type="button" class="btn btn-secondary btn-small" @click="openForm">Muuda klubitasu</button>
     </div>
     <p class="text-muted hint">
       Klubi liige maksab taseme kuutasu asemel klubitasu ja ürituste osalustasu on talle 0 €. Klubi liikmed märgi
@@ -45,6 +45,7 @@
 
 <script>
 import AdminFeeService from '@/api-services/AdminFeeService'
+import { canEdit } from '@/utils/adminRights'
 import { addMonths, currentMonth } from '@/utils/dateRanges'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { centsToEuroInput, formatEuro, formatMonth, parseEuroInput, plural } from '@/utils/format'
@@ -58,6 +59,7 @@ export default {
   data() {
     const thisMonth = currentMonth()
     return {
+      canEdit: canEdit('FEES'),
       club: null,
       loadError: '',
       isFormOpen: false,

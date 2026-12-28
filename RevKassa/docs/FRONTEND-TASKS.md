@@ -435,7 +435,7 @@ Põhireeglid (vt [frontendi struktuur](frontend/projekti-struktuur.md) ja
 
 ## Verstapost 11 — Logid ja valve (01.12.2026)
 
-- [ ] **F48 · Kassa oma vahelehele** (S)
+- [x] **F48 · Kassa oma vahelehele** (S) — tehtud F55 külgribaga
   "Kassa" admini menüüs eraldi, mitte Maksete all.
 
 - [x] **F49 · Logid** (M) — vajab B46
@@ -484,24 +484,38 @@ Reeglid vt BACKEND-TASKS.md Verstapost 13. Admini menüü on vasakul külgribal,
   ise); "Maksed" juures kinnitamata maksete arv (ka suletud "Finants" peal). Telefonis ja tahvlis ☰ nupp, mis avab sama
   menüü sahtlina; alumine tabiriba ja telefoni otseteed (Ülevaade, Maksed) kadusid.
 
-- [ ] **F56 · Linnad ja linnavalik** (M) — vajab B51, B52
+- [x] **F56 · Linnad ja linnavalik** (M) — vajab B51, B52
   Süsteem → "Linnad" (ainult admin): nimekiri, lisa, nimi, aktiivne. Külgriba üleval linnavalik (ainult linnad, kus
   on õigus; üks linn = ainult silt); valitud linn jäetakse meelde ja saadetakse admini päringutega `cityId`-na, linna
   vahetus laeb lehe andmed uuesti. Seadmed: usaldamisel linna valik. Liikme vormis kodulinn. Ühingu andmed linna kaupa.
+  Valik kehtib ühe brauseri vahelehe kohta (`utils/adminCity.js`): teises vahelehes linna vahetamine ei suuna siin
+  salvestatut valesse linna; uus sisselogimine alustab viimati valitud linnast. Toote ja ürituse lehelt viib linna vahetus
+  nimekirja. Logides on eraldi linna filter (vaikimisi "Kõik"). Telefonis on valitud linn ülaribal. Liikme vaates on
+  ostud ja arved valitud linna omad.
 
-- [ ] **F57 · Saldo ja linn liikme pool** (M) — vajab B52a, B53
+- [x] **F57 · Saldo ja linn liikme pool** (M) — vajab B52a, B53
   Päises seadme linna saldo; Konto lehel saldod linna kaupa, igaühe juures selle linna IBAN ja makse viide.
   Admini liikmete nimekiri ja liikme vaade näitavad valitud linna saldot.
   Telefonis (mitte tahvlis) ostuvaates linna vahetaja (`GET /api/cities`), valik jäetakse meelde; tahvlis alati tahvli
   linn. Ürituste nimekirjas iga ürituse linn.
+  Valik on `utils/memberCity.js`-is (vahelehe kaupa, järgmisel sisselogimisel sama liikme viimane valik). Telefonis näitab
+  päis valitud linna saldot. Linna vahetus tühjendab tellimuse, et uus ost saaks uue `requestId`. Kui valitud linn
+  muudetakse mitteaktiivseks, läheb ostuvaade tagasi kodulinna. Linna nimed on saldo juures näha ainult siis, kui
+  liikmel on mitu linna. Valve on telefonis alati kodulinnas, ka siis, kui ostmiseks on valitud teine linn.
 
-- [ ] **F58 · Rollide leht** (M) — vajab B54
+- [x] **F58 · Rollide leht** (M) — vajab B54
   Süsteem → "Rollid" (ainult admin): rollide nimekiri (nimi, linn, liikmete arv); lisa/muuda: nimi, linn (või "Kõik
   linnad") ja tabel lehtede kaupa rühmitatult nagu menüüs, igal real "–" / "Vaatab" / "Muudab"; kustutamine
   kinnitusega (mitu liiget rolli kaotab). Liikme vaates rollide valik (mitu).
+  Uue rolli linn on vaikimisi menüüs valitud linn: "Kõik linnad" on laiem õigus ja see tuleb ise valida. Lehtede nimekiri
+  ja rühmad on `utils/adminPages.js`-is.
 
-- [ ] **F59 · Menüü ja lehed õiguste järgi** (M) — vajab B55, F56
+- [x] **F59 · Menüü ja lehed õiguste järgi** (M) — vajab B55, F56
   Admini lehtede kaitse loeb `session.permissions`, mitte ainult `ADMIN` rolli: menüüs ainult lubatud lehed (tühjad
   rühmad peidetud), keelatud lehele minek → esimene lubatud leht. Ainult `VIEW`-õigusega lehel on muutmise nupud
   peidetud. Liikme menüü "Admin" nupp näidatakse kõigile, kel on mõni õigus. Logid ja liikme ostud: ilma `cityId`-ta
   (kõik linnad, k.a linnata read nagu sisselogimised) ainult siis, kui lehe `allCities` on tõene.
+  Tehtud: õigused loeb `utils/adminRights.js` (`canView`, `canEdit`, `canOpenRoute`) menüüs valitud linna järgi; marsruudil on
+  `meta.page` või `meta.adminOnly`. Uus admini leht vajab ühte neist. Linna vahetus lehel, mida seal vaadata ei tohi, viib
+  esimesele lubatud lehele. `components/common/AdminLink.vue` näitab keelatud lehe lingi asemel teksti. Ainult adminile
+  jäävad linnad, rollid, liikmetasemed, ühingu andmete muutmine, ostu tühistamine ning admini või rolliga liikme andmed.

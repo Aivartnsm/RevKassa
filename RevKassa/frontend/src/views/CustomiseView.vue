@@ -3,7 +3,7 @@
     <div class="customise-header">
       <div>
         <h1>Kohanda ostuvaadet</h1>
-        <p class="text-muted">Märgi tärniga joogid, mida tavaliselt võtad. Need on ostuvaates esimesena, selles järjekorras.</p>
+        <p class="text-muted">Märgi tärniga joogid, mida tavaliselt võtad. Need on ostuvaates esimesena, selles järjekorras.<template v-if="cityLabel"> Igal linnal on oma lemmikud, praegu: {{ cityLabel }}.</template></p>
       </div>
       <button type="button" class="btn btn-primary tablet-only" :disabled="isSaving || isLoading" @click="save">Valmis</button>
     </div>
@@ -68,12 +68,14 @@ import FavouriteService from '@/api-services/FavouriteService'
 import ProductService from '@/api-services/ProductService'
 import BottomBar from '@/components/common/BottomBar.vue'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
+import { memberCityLabel } from '@/utils/memberCity'
 
 export default {
   name: 'CustomiseView',
   components: { BottomBar },
   data() {
     return {
+      cityLabel: memberCityLabel(),
       products: [],
       // In the member's order; may hold hidden products, which are kept but not shown
       favouriteIds: [],

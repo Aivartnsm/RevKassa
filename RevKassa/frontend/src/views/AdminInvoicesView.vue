@@ -2,7 +2,7 @@
   <main class="admin-page">
     <div class="page-header">
       <h1>Arved</h1>
-      <router-link :to="{ name: 'admin-fees' }" class="btn btn-secondary">Liikmemaks</router-link>
+      <router-link v-if="canViewFees" :to="{ name: 'admin-fees' }" class="btn btn-secondary">Liikmemaks</router-link>
     </div>
     <p class="text-muted intro">
       Võlgnevad liikmed. Arve on e-kiri makse palvega – see ei muuda saldot. Liige maksab pangaülekandega, selgitusse
@@ -13,7 +13,7 @@
     <p v-if="loadError" class="alert-danger" role="alert">{{ loadError }}</p>
     <p v-if="sendError" class="alert-danger" role="alert">
       {{ sendError }}
-      <router-link v-if="isPayeeMissing" :to="{ name: 'admin-organisation' }">Ühingu andmed</router-link>
+      <AdminLink v-if="isPayeeMissing" :to="{ name: 'admin-organisation' }">Ühingu andmed</AdminLink>
     </p>
     <p v-if="resultSummary" class="form-success" role="status">{{ resultSummary }}</p>
 
@@ -21,13 +21,13 @@
     <p v-else-if="candidates.length === 0 && !loadError" class="card text-muted">Kellelgi pole võlga. Arveid pole vaja saata.</p>
 
     <section v-else class="card candidates" aria-label="Võlglased">
-      <div class="select-tools">
+      <div v-if="canEdit" class="select-tools">
         <button type="button" class="btn-link" @click="selectAll">Vali kõik</button>
         <button type="button" class="btn-link" @click="selectedIds = []">Tühjenda</button>
       </div>
       <div v-for="candidate in candidates" :key="candidate.memberId" class="candidate-row">
         <label class="candidate-check">
-          <input v-model="selectedIds" type="checkbox" :value="candidate.memberId" :aria-label="'Vali: ' + candidate.displayName">
+          <input v-if="canEdit" v-model="selectedIds" type="checkbox" :value="candidate.memberId" :aria-label="'Vali: ' + candidate.displayName">
           <span class="candidate-text">
             <span class="candidate-name">
               {{ candidate.displayName }}
@@ -46,7 +46,7 @@
         </p>
       </div>
 
-      <div class="send-bar">
+      <div v-if="canEdit" class="send-bar">
         <span class="text-muted">{{ selectionText }}</span>
         <button type="button" class="btn btn-primary btn-send" :disabled="selectedIds.length === 0 || isSending" @click="isConfirmOpen = true">
           {{ sendLabel }}
@@ -92,9 +92,11 @@
 
 <script>
 import AdminInvoiceService from '@/api-services/AdminInvoiceService'
+import AdminLink from '@/components/common/AdminLink.vue'
 import StatusPill from '@/components/common/StatusPill.vue'
 import ConfirmModal from '@/components/modals/ConfirmModal.vue'
 import InvoiceList from '@/components/tables/InvoiceList.vue'
+import { canEdit, canView } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro } from '@/utils/format'
 
@@ -107,9 +109,11 @@ const SKIP_REASONS = {
 
 export default {
   name: 'AdminInvoicesView',
-  components: { ConfirmModal, InvoiceList, StatusPill },
+  components: { AdminLink, ConfirmModal, InvoiceList, StatusPill },
   data() {
     return {
+      canEdit: canEdit('INVOICES'),
+      canViewFees: canView('FEES'),
       candidates: [],
       selectedIds: [],
       isLoading: false,

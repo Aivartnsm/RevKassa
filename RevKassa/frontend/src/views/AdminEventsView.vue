@@ -2,9 +2,9 @@
   <main class="admin-page">
     <div class="page-header">
       <h1>Üritused</h1>
-      <button type="button" class="btn btn-primary btn-header" @click="isFormOpen = true">Uus üritus</button>
+      <button v-if="canEdit" type="button" class="btn btn-primary btn-header" @click="isFormOpen = true">Uus üritus</button>
     </div>
-    <p class="text-muted intro">
+    <p v-if="canEdit" class="text-muted intro">
       Loo üritus, määra osalustasu iga liikmetaseme jaoks ja ava registreerimine – liikmed saavad ise rakenduses
       registreeruda, sina saad lisada ja eemaldada. Osalustasu läheb osaleja saldole, kui võtad tasud.
     </p>
@@ -16,7 +16,7 @@
 
     <p v-if="loadError" class="alert-danger" role="alert">{{ loadError }}</p>
     <p v-if="isLoading && events.length === 0" class="text-muted" role="status">Laen üritusi…</p>
-    <p v-else-if="events.length === 0 && !loadError" class="card text-muted">Üritusi pole veel. Loo esimene.</p>
+    <p v-else-if="events.length === 0 && !loadError" class="card text-muted">Üritusi pole veel.{{ canEdit ? ' Loo esimene.' : '' }}</p>
 
     <div class="event-cards">
       <router-link v-for="event in events" :key="event.eventId" :to="{ name: 'admin-event', params: { id: event.eventId } }"
@@ -46,6 +46,7 @@
 import AdminEventService from '@/api-services/AdminEventService'
 import StatusPill from '@/components/common/StatusPill.vue'
 import EventForm from '@/components/forms/EventForm.vue'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { EVENT_STATUS } from '@/utils/eventFees'
 import { formatDate, formatEuro } from '@/utils/format'
@@ -55,6 +56,7 @@ export default {
   components: { EventForm, StatusPill },
   data() {
     return {
+      canEdit: canEdit('EVENTS'),
       events: [],
       isLoading: false,
       loadError: '',

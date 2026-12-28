@@ -12,12 +12,12 @@
             <h1>{{ event.name }}</h1>
             <StatusPill v-bind="status" />
           </div>
-          <p class="text-muted">{{ formatDate(event.startsAt) }}<template v-if="event.location"> · {{ event.location }}</template></p>
+          <p class="text-muted">{{ event.cityName }} · {{ formatDate(event.startsAt) }}<template v-if="event.location"> · {{ event.location }}</template></p>
           <p v-if="event.description" class="description">{{ event.description }}</p>
           <p v-if="mandatoryLevelNames" class="mandatory-line">Kohustuslik: {{ mandatoryLevelNames }}</p>
         </div>
 
-        <div v-if="event.editable" class="event-actions">
+        <div v-if="canEdit && event.editable" class="event-actions">
           <button v-if="event.status === 'PUBLISHED'" type="button" role="switch" class="signup-switch"
                   :class="{ 'signup-switch--on': event.signupOpen }" :aria-checked="event.signupOpen" :disabled="isBusy"
                   @click="toggleSignup">
@@ -34,7 +34,7 @@
         </div>
       </header>
 
-      <p v-if="!event.editable" class="card text-muted">{{ readOnlyText }}</p>
+      <p v-if="canEdit && !event.editable" class="card text-muted">{{ readOnlyText }}</p>
       <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
       <div v-if="isConflict" class="alert-danger conflict" role="alert">
         <span>Keegi muutis üritust vahepeal. Laadi uuesti ja tee muudatus siis.</span>
@@ -54,12 +54,12 @@
         </button>
       </div>
 
-      <EventParticipants v-if="tab === 'people'" :event="event" @event-updated="setEvent" />
-      <EventFeesTable v-if="tab === 'fees'" :event="event" @event-saved="setEvent" @event-reload="load" />
-      <div v-if="tab === 'budget'" class="budget-layout" :class="{ 'budget-layout--with-assistant': isAssistantEnabled }">
-        <EventBudget :event-id="event.eventId" :budget="event.budget" :editable="event.status !== 'CANCELLED'"
+      <EventParticipants v-if="tab === 'people'" :event="event" :can-edit="canEdit" @event-updated="setEvent" />
+      <EventFeesTable v-if="tab === 'fees'" :event="event" :can-edit="canEdit" @event-saved="setEvent" @event-reload="load" />
+      <div v-if="tab === 'budget'" class="budget-layout" :class="{ 'budget-layout--with-assistant': isAssistantShown }">
+        <EventBudget :event-id="event.eventId" :budget="event.budget" :editable="canEdit && event.status !== 'CANCELLED'"
                      @event-budget-changed="setBudget" />
-        <AssistantPanel v-if="isAssistantEnabled" :event-id="event.eventId" :editable="event.status !== 'CANCELLED'"
+        <AssistantPanel v-if="isAssistantShown" :event-id="event.eventId" :editable="canEdit && event.status !== 'CANCELLED'"
                         @event-budget-changed="setBudget" />
       </div>
     </template>
@@ -80,6 +80,7 @@ import EventFeesTable from '@/components/forms/EventFeesTable.vue'
 import EventForm from '@/components/forms/EventForm.vue'
 import ConfirmModal from '@/components/modals/ConfirmModal.vue'
 import EventParticipants from '@/components/tables/EventParticipants.vue'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { EVENT_STATUS } from '@/utils/eventFees'
 import { formatDate, formatEuro, plural } from '@/utils/format'
@@ -119,6 +120,14 @@ export default {
   computed: {
     eventId() {
       return Number(this.$route.params.id)
+    },
+    // In the event's own city: a link from the logs may lead to another one than the menu shows
+    canEdit() {
+      return canEdit('EVENTS', this.event.cityId)
+    },
+    // Asking counts as a change
+    isAssistantShown() {
+      return this.isAssistantEnabled && this.canEdit
     },
     status() {
       return EVENT_STATUS[this.event.status]

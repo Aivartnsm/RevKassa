@@ -6,7 +6,7 @@
     </div>
     <p class="text-muted">
       Liikmed näevad neid andmeid makse tegemisel ja arvetel. Saaja nimi peab olema täpselt nagu pangakonto omanik.
-      IBAN-i muutmisest saadetakse teade kõigile aktiivsetele adminidele.
+      Igal linnal on oma saaja ja IBAN: siin on menüüs valitud linna andmed. IBAN-i muutmisest saadetakse teade kõigile aktiivsetele adminidele.
     </p>
 
     <p v-if="isLoading" class="text-muted" role="status">Laen…</p>
@@ -25,21 +25,22 @@
       <form class="card organisation-form" novalidate @submit.prevent="save">
         <label class="field">
           Saaja nimi
-          <input v-model.trim="form.name" class="input" maxlength="100" placeholder="nt MTÜ Revelia"
+          <input v-model.trim="form.name" class="input" maxlength="100" placeholder="nt MTÜ Revelia" :disabled="!isAdmin"
                  :aria-invalid="fieldErrors.name !== ''" aria-describedby="name-error">
           <span v-if="fieldErrors.name" id="name-error" class="form-error field-error">{{ fieldErrors.name }}</span>
         </label>
         <label class="field">
           IBAN
-          <input v-model="form.iban" class="input iban-input" maxlength="42" autocomplete="off" spellcheck="false"
+          <input v-model="form.iban" class="input iban-input" maxlength="42" autocomplete="off" spellcheck="false" :disabled="!isAdmin"
                  placeholder="EE00 0000 0000 0000 0000" :aria-invalid="fieldErrors.iban !== ''" aria-describedby="iban-error"
                  @blur="form.iban = formatIban(form.iban)">
           <span v-if="fieldErrors.iban" id="iban-error" class="form-error field-error">{{ fieldErrors.iban }}</span>
         </label>
+        <p v-if="!isAdmin" class="text-muted">Neid andmeid saab muuta ainult admin.</p>
         <p v-if="saveError" class="form-error" role="alert">{{ saveError }}</p>
         <div class="form-footer">
           <span v-if="organisation.updatedAt" class="text-muted updated">Viimati muudetud {{ formatDate(organisation.updatedAt) }}</span>
-          <button type="submit" class="btn btn-primary" :disabled="isSaving">Salvesta</button>
+          <button v-if="isAdmin" type="submit" class="btn btn-primary" :disabled="isSaving">Salvesta</button>
         </div>
       </form>
     </template>
@@ -48,6 +49,7 @@
 
 <script>
 import AdminOrganisationService from '@/api-services/AdminOrganisationService'
+import { isAdmin } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatIban } from '@/utils/format'
 
@@ -58,6 +60,7 @@ export default {
   name: 'AdminOrganisationView',
   data() {
     return {
+      isAdmin: isAdmin(),
       organisation: { name: null, iban: null, updatedAt: null, version: null },
       form: { name: '', iban: '' },
       isLoading: false,

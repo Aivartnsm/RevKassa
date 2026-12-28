@@ -18,7 +18,7 @@
         <span class="balance-value">{{ formatEuro(cash.balanceCents) }}</span>
       </div>
 
-      <section class="card action-card" aria-labelledby="action-title">
+      <section v-if="canEdit" class="card action-card" aria-labelledby="action-title">
         <h2 id="action-title">Märgi kassa muutus</h2>
         <div class="action-switch" role="radiogroup" aria-label="Mis juhtus?">
           <button v-for="(option, action) in actions" :key="action" type="button" role="radio" class="chip"
@@ -63,9 +63,9 @@
                   {{ typeLabel(movement.type) }}<template v-if="movement.note"> · <span class="text-muted">{{ movement.note }}</span></template>
                 </td>
                 <td>
-                  <router-link v-if="movement.buyerId" :to="{ name: 'admin-member', params: { id: movement.buyerId } }">
+                  <AdminLink v-if="movement.buyerId" :to="{ name: 'admin-member', params: { id: movement.buyerId } }">
                     {{ movement.buyerName }}
-                  </router-link>
+                  </AdminLink>
                   <template v-else>{{ movement.createdByName }}</template>
                 </td>
                 <td class="num nowrap" :class="movement.amountCents < 0 ? 'text-debt' : 'text-prepaid'">{{ signedEuro(movement.amountCents) }}</td>
@@ -81,6 +81,8 @@
 
 <script>
 import AdminCashService from '@/api-services/AdminCashService'
+import AdminLink from '@/components/common/AdminLink.vue'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro, parseEuroInput } from '@/utils/format'
 
@@ -102,8 +104,10 @@ const TYPE_LABELS = {
 
 export default {
   name: 'AdminCashView',
+  components: { AdminLink },
   data() {
     return {
+      canEdit: canEdit('CASH'),
       cash: null,
       page: 0,
       hasNext: false,

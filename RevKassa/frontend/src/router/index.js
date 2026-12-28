@@ -1,10 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { getSession, isAdminSession, isValveAllowed, ROLE_ADMIN, setNotice } from '@/utils/session'
+import { canOpenRoute, firstAllowedRouteName, hasAdminRights } from '@/utils/adminRights'
+import { getSession, isValveAllowed, ROLE_ADMIN, setNotice } from '@/utils/session'
 import LoginView from '@/views/LoginView.vue'
 
 // meta.member: needs a session (PIN or password), shows MemberNavigation.
 // meta.valve: also needs valveAllowed (the admin's choice of levels, or an admin); a PIN session lasts 30 min there.
-// meta.admin: needs a password session with the ADMIN role, shows AdminNavigation.
+// meta.admin: needs a password session with an admin right, shows AdminNavigation. meta.page: the right that opens it
+// (backend: AdminPageEnum), in the city chosen in the menu. meta.adminOnly: opens only with the ADMIN role.
+// meta.cityListRoute: the page shows one record of a city; choosing another city goes to that city's list instead.
 // No meta: open to everyone, no navigation (login and password links).
 const routes = [
   { path: '/', name: 'login', component: LoginView },
@@ -19,25 +22,27 @@ const routes = [
   { path: '/account', name: 'account', component: () => import('@/views/AccountView.vue'), meta: { member: true } },
   { path: '/valve', name: 'valve', component: () => import('@/views/ValveView.vue'), meta: { member: true, valve: true } },
 
-  { path: '/admin', name: 'admin-dashboard', component: () => import('@/views/AdminDashboardView.vue'), meta: { admin: true } },
-  { path: '/admin/products', name: 'admin-products', component: () => import('@/views/AdminProductsView.vue'), meta: { admin: true } },
-  { path: '/admin/products/:id(\\d+)', name: 'admin-product', component: () => import('@/views/AdminProductView.vue'), meta: { admin: true } },
-  { path: '/admin/delivery', name: 'admin-delivery', component: () => import('@/views/AdminDeliveryView.vue'), meta: { admin: true } },
-  { path: '/admin/stocktake', name: 'admin-stocktake', component: () => import('@/views/AdminStocktakeView.vue'), meta: { admin: true } },
-  { path: '/admin/payments', name: 'admin-payments', component: () => import('@/views/AdminPaymentsView.vue'), meta: { admin: true } },
-  { path: '/admin/cash', name: 'admin-cash', component: () => import('@/views/AdminCashView.vue'), meta: { admin: true } },
-  { path: '/admin/organisation', name: 'admin-organisation', component: () => import('@/views/AdminOrganisationView.vue'), meta: { admin: true } },
-  { path: '/admin/members', name: 'admin-members', component: () => import('@/views/AdminMembersView.vue'), meta: { admin: true } },
-  { path: '/admin/members/:id(\\d+)', name: 'admin-member', component: () => import('@/views/AdminMemberView.vue'), meta: { admin: true } },
-  { path: '/admin/fees', name: 'admin-fees', component: () => import('@/views/AdminFeesView.vue'), meta: { admin: true } },
-  { path: '/admin/invoices', name: 'admin-invoices', component: () => import('@/views/AdminInvoicesView.vue'), meta: { admin: true } },
-  { path: '/admin/events', name: 'admin-events', component: () => import('@/views/AdminEventsView.vue'), meta: { admin: true } },
-  { path: '/admin/events/:id', name: 'admin-event', component: () => import('@/views/AdminEventView.vue'), meta: { admin: true } },
-  { path: '/admin/reports', name: 'admin-reports', component: () => import('@/views/AdminReportsView.vue'), meta: { admin: true } },
-  { path: '/admin/devices', name: 'admin-devices', component: () => import('@/views/AdminDevicesView.vue'), meta: { admin: true } },
-  { path: '/admin/logs', name: 'admin-logs', component: () => import('@/views/AdminLogsView.vue'), meta: { admin: true } },
-  { path: '/admin/image-library', name: 'admin-image-library', component: () => import('@/views/AdminImageLibraryView.vue'), meta: { admin: true } },
-  { path: '/admin/valve', name: 'admin-valve', component: () => import('@/views/AdminValveView.vue'), meta: { admin: true } },
+  { path: '/admin', name: 'admin-dashboard', component: () => import('@/views/AdminDashboardView.vue'), meta: { admin: true, page: 'DASHBOARD' } },
+  { path: '/admin/products', name: 'admin-products', component: () => import('@/views/AdminProductsView.vue'), meta: { admin: true, page: 'PRODUCTS' } },
+  { path: '/admin/products/:id(\\d+)', name: 'admin-product', component: () => import('@/views/AdminProductView.vue'), meta: { admin: true, page: 'PRODUCTS', cityListRoute: 'admin-products' } },
+  { path: '/admin/delivery', name: 'admin-delivery', component: () => import('@/views/AdminDeliveryView.vue'), meta: { admin: true, page: 'DELIVERY' } },
+  { path: '/admin/stocktake', name: 'admin-stocktake', component: () => import('@/views/AdminStocktakeView.vue'), meta: { admin: true, page: 'STOCKTAKE' } },
+  { path: '/admin/payments', name: 'admin-payments', component: () => import('@/views/AdminPaymentsView.vue'), meta: { admin: true, page: 'PAYMENTS' } },
+  { path: '/admin/cash', name: 'admin-cash', component: () => import('@/views/AdminCashView.vue'), meta: { admin: true, page: 'CASH' } },
+  { path: '/admin/organisation', name: 'admin-organisation', component: () => import('@/views/AdminOrganisationView.vue'), meta: { admin: true, page: 'PAYMENTS' } },
+  { path: '/admin/members', name: 'admin-members', component: () => import('@/views/AdminMembersView.vue'), meta: { admin: true, page: 'MEMBERS' } },
+  { path: '/admin/members/:id(\\d+)', name: 'admin-member', component: () => import('@/views/AdminMemberView.vue'), meta: { admin: true, page: 'MEMBERS' } },
+  { path: '/admin/fees', name: 'admin-fees', component: () => import('@/views/AdminFeesView.vue'), meta: { admin: true, page: 'FEES' } },
+  { path: '/admin/invoices', name: 'admin-invoices', component: () => import('@/views/AdminInvoicesView.vue'), meta: { admin: true, page: 'INVOICES' } },
+  { path: '/admin/events', name: 'admin-events', component: () => import('@/views/AdminEventsView.vue'), meta: { admin: true, page: 'EVENTS' } },
+  { path: '/admin/events/:id', name: 'admin-event', component: () => import('@/views/AdminEventView.vue'), meta: { admin: true, page: 'EVENTS', cityListRoute: 'admin-events' } },
+  { path: '/admin/reports', name: 'admin-reports', component: () => import('@/views/AdminReportsView.vue'), meta: { admin: true, page: 'REPORTS' } },
+  { path: '/admin/devices', name: 'admin-devices', component: () => import('@/views/AdminDevicesView.vue'), meta: { admin: true, page: 'DEVICES' } },
+  { path: '/admin/cities', name: 'admin-cities', component: () => import('@/views/AdminCitiesView.vue'), meta: { admin: true, adminOnly: true } },
+  { path: '/admin/roles', name: 'admin-roles', component: () => import('@/views/AdminRolesView.vue'), meta: { admin: true, adminOnly: true } },
+  { path: '/admin/logs', name: 'admin-logs', component: () => import('@/views/AdminLogsView.vue'), meta: { admin: true, page: 'LOGS' } },
+  { path: '/admin/image-library', name: 'admin-image-library', component: () => import('@/views/AdminImageLibraryView.vue'), meta: { admin: true, page: 'IMAGE_LIBRARY' } },
+  { path: '/admin/valve', name: 'admin-valve', component: () => import('@/views/AdminValveView.vue'), meta: { admin: true, page: 'VALVE' } },
 
   { path: '/:pathMatch(.*)*', redirect: { name: 'login' } }
 ]
@@ -54,7 +59,7 @@ router.beforeEach(to => {
   const session = getSession()
 
   if (to.meta.admin) {
-    return checkAdminAccess(session)
+    return checkAdminAccess(session, to.meta)
   }
   if (to.meta.member && session === null) {
     return { name: 'login' }
@@ -62,19 +67,20 @@ router.beforeEach(to => {
   if (to.meta.valve && !isValveAllowed(session)) {
     return { name: 'buy' }
   }
-  // Everyone starts at /buy, admins too: the member menu has an "Admin" tab for them
+  // Everyone starts at /buy: the member menu has an "Admin" tab for those with admin rights
   if (to.name === 'login' && session !== null) {
     return { name: 'buy' }
   }
   return true
 })
 
-function checkAdminAccess(session) {
+// A page the roles do not open leads to the first one they do, so "Admin" in the member menu works for everyone with a role
+function checkAdminAccess(session, routeMeta) {
   if (session === null) {
     return { name: 'login' }
   }
-  if (isAdminSession(session)) {
-    return true
+  if (hasAdminRights(session)) {
+    return canOpenRoute(routeMeta) || { name: firstAllowedRouteName() }
   }
   if (session.role === ROLE_ADMIN) {
     setNotice(ADMIN_NEEDS_PASSWORD_NOTICE)

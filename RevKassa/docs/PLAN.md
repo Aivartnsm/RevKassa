@@ -365,6 +365,7 @@ Puuduv õigus → 403 koodiga 167; ilma ühegi õiguseta (ka PIN-iga) → 403 ko
 | ainult `ADMIN` | `roles`, `members/{id}/roles`, linnade ja tasemete muutmine, `PUT organisation` (IBAN), `ADMIN`-i või rolliga liikme andmete, PIN-i ja kutse muutmine, `ADMIN` rolli andmine |
 
 Uus admini otspunkt vajab `@RequiresPermission` või `@AdminOnly` märgist ja linnaga kirje id tee sees rida `AdminRecordCities`-is.
+Frontend peidab sama tabeli järgi menüü lehed ja muutmise nupud (`utils/adminRights.js`); otsustab alati server.
 
 ## Vaated
 
@@ -375,7 +376,7 @@ Tellimus · Ost tehtud (tagasivõtmisega) · Üritused (eelseisvad, registreerum
 Admin: (sama parooliga sisselogimine) · Ülevaade (madal/negatiivne laoseis, ootel
 maksed, suurimad võlglased) · Tooted ja ladu · Tarne sisestamine · Inventuur · Kinnitamist
 ootavad maksed · Liikmed (k.a e-post, tasust vabastus, kutse uuesti saatmine) · Seadmed (registreeri see
-tahvel, tühista) · Liikmemaksud (summa taseme kaupa,
+tahvel, tühista) · Linnad (lisa, nimi, aktiivne; linnavalik on menüü ülaosas) · Rollid (nimi, linn, õigused lehtede kaupa; liikmele annab liikme vaade) · Liikmemaksud (summa taseme kaupa,
 kuised tasud, tühistamine) · Arved (vali liikmed, eelvaade, saada) · Liikmetasemed (liikmete
 vaates) · Üritused (nimekiri, detail osalejate, tasude ja eelarvega, AI abilise paneel).
 

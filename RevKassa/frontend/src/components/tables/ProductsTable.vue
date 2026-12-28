@@ -11,7 +11,7 @@
           <th class="num">Laos</th>
           <th>Olek</th>
           <th>Ostuvaates</th>
-          <th><span class="visually-hidden">Muuda</span></th>
+          <th v-if="canEdit"><span class="visually-hidden">Muuda</span></th>
         </tr>
       </thead>
       <tbody>
@@ -29,14 +29,15 @@
           <td class="num stock">{{ product.stockQty }}</td>
           <td><StatusPill v-bind="statusOf(product)" /></td>
           <td>
-            <button type="button" class="visibility-toggle" :class="{ 'visibility-toggle--on': product.active }"
+            <span v-if="!canEdit" class="text-muted">{{ product.active ? 'Nähtav' : 'Peidetud' }}</span>
+            <button v-else type="button" class="visibility-toggle" :class="{ 'visibility-toggle--on': product.active }"
                     :aria-pressed="product.active" :disabled="togglingId === product.id"
                     :aria-label="(product.active ? 'Peida ostuvaatest: ' : 'Näita ostuvaates: ') + product.name"
                     @click="$emit('event-toggle', product)">
               {{ product.active ? 'Nähtav' : 'Peidetud' }}
             </button>
           </td>
-          <td class="num">
+          <td v-if="canEdit" class="num">
             <button type="button" class="btn btn-secondary btn-small" :aria-label="'Muuda: ' + product.name"
                     @click="$emit('event-edit', product)">Muuda</button>
           </td>
@@ -75,6 +76,10 @@ export default {
     products: {
       type: Array,
       required: true
+    },
+    canEdit: {
+      type: Boolean,
+      default: true
     },
     // The product whose show/hide change is being saved
     togglingId: {

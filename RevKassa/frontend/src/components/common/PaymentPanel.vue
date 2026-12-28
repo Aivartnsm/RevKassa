@@ -1,13 +1,14 @@
 <template>
   <!-- Bank transfer details with copy buttons, and "Maksin" to report the transfer. Card payments were dropped:
        members pay by ordinary bank transfer, an admin confirms it (F15). -->
-  <section class="card payment-panel" aria-labelledby="payment-title">
-    <h2 id="payment-title">Maksa või lisa raha</h2>
+  <section class="card payment-panel" :aria-labelledby="'payment-title-' + cityId">
+    <h2 :id="'payment-title-' + cityId">Maksa või lisa raha{{ cityName ? ' · ' + cityName : '' }}</h2>
     <p class="text-muted hint">
       Tee pangaülekanne ühingu kontole ja teata siin. Admin kinnitab makse ja saldo uueneb. Ettemaks on ka lubatud.
     </p>
 
-    <p v-if="isLoading" class="text-muted" role="status">Laen makseandmeid…</p>
+    <p v-if="isCityClosed" class="text-muted">See linn pole enam aktiivne ja siin pole sul midagi maksta.</p>
+    <p v-else-if="isLoading" class="text-muted" role="status">Laen makseandmeid…</p>
     <p v-else-if="detailsError" class="alert-danger" role="alert">{{ detailsError }}</p>
     <dl v-else class="details">
       <div v-for="row in detailRows" :key="row.key" class="detail-row">
@@ -20,7 +21,8 @@
       </div>
     </dl>
 
-    <form v-if="!detailsError" class="report-form" novalidate @submit.prevent="report">
+    <button v-if="canReport && !isFormOpen" type="button" class="btn btn-secondary" @click="isFormOpen = true">Teata maksest</button>
+    <form v-else-if="canReport" class="report-form" novalidate @submit.prevent="report">
       <h3>Kui oled üle kandnud</h3>
       <label class="field">
         Summa (€)
@@ -43,16 +45,31 @@ import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro, formatIban, parseEuroInput } from '@/utils/format'
 
 const PAYMENT_DETAILS_NOT_SET = 131
+const CITY_NOT_ACTIVE = 164
 const COPIED_SHOWN_MS = 2000
 
 export default {
   name: 'PaymentPanel',
+  props: {
+    // The city whose balance is paid: each has its own account
+    cityId: {
+      type: Number,
+      required: true
+    },
+    // Only when the member has several cities: the panels are then told apart by name and start without the form
+    cityName: {
+      type: String,
+      default: ''
+    }
+  },
   emits: ['event-reported'],
   data() {
     return {
       details: { recipient: '', iban: '', description: '' },
       isLoading: false,
       detailsError: '',
+      isCityClosed: false,
+      isFormOpen: this.cityName === '',
       copiedKey: '',
       copiedTimerId: null,
       amount: '',
@@ -63,6 +80,9 @@ export default {
     }
   },
   computed: {
+    canReport() {
+      return !this.detailsError && !this.isCityClosed
+    },
     // The IBAN is shown in groups of four but copied without spaces, as banks expect it
     detailRows() {
       return [
@@ -75,9 +95,9 @@ export default {
   methods: {
     loadDetails() {
       this.isLoading = true
-      PaymentService.getPaymentDetails()
+      PaymentService.getPaymentDetails(this.cityId)
         .then(response => this.details = response.data)
-        .catch(error => this.detailsError = this.detailsMessageFor(error))
+        .catch(error => this.handleDetailsError(error))
         .finally(() => this.isLoading = false)
     },
     copy(row) {
@@ -100,7 +120,7 @@ export default {
       this.invalidField = ''
       this.errorMessage = ''
       this.isReporting = true
-      PaymentService.reportPayment({ amountCents: amountCents, reference: this.reference === '' ? null : this.reference })
+      PaymentService.reportPayment({ amountCents: amountCents, reference: this.reference === '' ? null : this.reference }, this.cityId)
         .then(response => {
           this.amount = ''
           this.reference = ''
@@ -109,6 +129,13 @@ export default {
         })
         .catch(error => this.errorMessage = error.response ? getErrorMessage((error.response.data || {}).errorCode) : getErrorMessageFor(error))
         .finally(() => this.isReporting = false)
+    },
+    handleDetailsError(error) {
+      if (error.response && (error.response.data || {}).errorCode === CITY_NOT_ACTIVE) {
+        this.isCityClosed = true
+        return
+      }
+      this.detailsError = this.detailsMessageFor(error)
     },
     detailsMessageFor(error) {
       const errorCode = error.response && (error.response.data || {}).errorCode

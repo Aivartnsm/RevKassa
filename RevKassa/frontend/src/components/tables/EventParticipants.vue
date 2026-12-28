@@ -2,7 +2,7 @@
   <section class="card participants" aria-labelledby="participants-title">
     <div class="section-header">
       <h2 id="participants-title">Osalejad · {{ event.participantCount }}</h2>
-      <button v-if="event.editable" type="button" class="btn btn-secondary" @click="openAddPanel">Lisa osalejaid</button>
+      <button v-if="isEditable" type="button" class="btn btn-secondary" @click="openAddPanel">Lisa osalejaid</button>
     </div>
 
     <div class="totals">
@@ -58,7 +58,7 @@
           <StatusPill v-if="participant.status === 'REMOVED'" label="Eemaldatud" tone="muted" />
           <StatusPill v-else-if="participant.charged" label="Võetud" tone="neutral" />
           <StatusPill v-else label="Võtmata" tone="muted" />
-          <template v-if="event.editable && participant.status === 'ACTIVE' && editingId !== participant.memberId">
+          <template v-if="isEditable && participant.status === 'ACTIVE' && editingId !== participant.memberId">
             <button type="button" class="btn btn-secondary btn-small" :aria-label="'Muuda tasu: ' + participant.displayName"
                     @click="startFeeEdit(participant)">Muuda tasu</button>
             <button type="button" class="btn btn-secondary btn-small" :aria-label="'Eemalda: ' + participant.displayName"
@@ -110,6 +110,11 @@ export default {
     event: {
       type: Object,
       required: true
+    },
+    // The right to change events; the event itself may be closed (event.editable)
+    canEdit: {
+      type: Boolean,
+      default: true
     }
   },
   // The event after any change (counts and income change too)
@@ -130,12 +135,15 @@ export default {
     }
   },
   computed: {
+    isEditable() {
+      return this.canEdit && this.event.editable
+    },
     // Members who joined a mandatory level later, or a level made mandatory after publishing
     canAddMandatory() {
-      return this.event.editable && this.event.status === 'PUBLISHED' && this.event.missingMandatoryCount > 0
+      return this.isEditable && this.event.status === 'PUBLISHED' && this.event.missingMandatoryCount > 0
     },
     canCharge() {
-      return this.event.status === 'PUBLISHED' && this.event.unchargedCount > 0
+      return this.canEdit && this.event.status === 'PUBLISHED' && this.event.unchargedCount > 0
     },
     // Active members who are not active participants (a removed one can be added again)
     candidates() {

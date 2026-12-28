@@ -3,7 +3,8 @@ import NavigationService from '@/navigation/NavigationService'
 import { stop as stopIdleTimer } from '@/utils/idleLogout'
 
 // The logged-in member as GET /api/me returns it: { memberId, displayName, role, balanceCents, loginMethod,
-// valveAllowed }.
+// valveAllowed, balances: [{ cityId, cityName, balanceCents }], permissions, homeCityId, deviceCityId }. balanceCents and
+// valveAllowed are about the bar tablet's city, elsewhere the home city; for a picked city see utils/memberCity.js.
 // The server is always the truth; this copy only feeds the header and the route guards.
 const SESSION_KEY = 'revkassa.session'
 const NOTICE_KEY = 'revkassa.notice'

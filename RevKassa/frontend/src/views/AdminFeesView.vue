@@ -3,8 +3,8 @@
     <div class="page-header">
       <h1>Liikmemaks</h1>
       <div class="page-actions">
-        <router-link :to="{ name: 'admin-invoices' }" class="btn btn-secondary">Arved</router-link>
-        <button type="button" class="btn btn-primary btn-header" @click="openFeeForm">Muuda tasusid</button>
+        <router-link v-if="canViewInvoices" :to="{ name: 'admin-invoices' }" class="btn btn-secondary">Arved</router-link>
+        <button v-if="canEdit" type="button" class="btn btn-primary btn-header" @click="openFeeForm">Muuda tasusid</button>
       </div>
     </div>
     <p class="text-muted intro">
@@ -93,7 +93,7 @@
             <StatusPill v-if="charge.status === 'WAIVED'" label="Tühistatud" tone="muted" />
             <StatusPill v-else label="Võetud" tone="neutral" />
             <span v-if="charge.waiveNote" class="text-muted charge-note">{{ charge.waiveNote }} · {{ charge.waivedByName }}</span>
-            <button v-if="charge.status === 'CHARGED' && waivingId !== charge.chargeId" type="button"
+            <button v-if="canEdit && charge.status === 'CHARGED' && waivingId !== charge.chargeId" type="button"
                     class="btn btn-secondary btn-small" :aria-label="'Tühista tasu: ' + charge.memberName"
                     @click="startWaive(charge)">Tühista</button>
           </div>
@@ -125,6 +125,7 @@ import AdminFeeService from '@/api-services/AdminFeeService'
 import StatusPill from '@/components/common/StatusPill.vue'
 import ClubFeePanel from '@/components/forms/ClubFeePanel.vue'
 import ConfirmModal from '@/components/modals/ConfirmModal.vue'
+import { canEdit, canView } from '@/utils/adminRights'
 import { addMonths, currentMonth } from '@/utils/dateRanges'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { feeHistoryByMonth } from '@/utils/fees'
@@ -141,6 +142,8 @@ export default {
   data() {
     const thisMonth = currentMonth()
     return {
+      canEdit: canEdit('FEES'),
+      canViewInvoices: canView('INVOICES'),
       thisMonth: thisMonth,
       levels: [],
       loadError: '',

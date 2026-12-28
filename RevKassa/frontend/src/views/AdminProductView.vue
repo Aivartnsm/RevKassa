@@ -25,7 +25,7 @@
       </div>
 
       <!-- F08: quick delivery with the usual pack sizes -->
-      <section class="card section" aria-labelledby="delivery-title">
+      <section v-if="canDeliver" class="card section" aria-labelledby="delivery-title">
         <h2 id="delivery-title">Saabunud tarne</h2>
         <div class="stepper">
           <button type="button" class="stepper-button" aria-label="Vähem" :disabled="deliveryQuantity === 0"
@@ -49,7 +49,7 @@
       </section>
 
       <!-- F09: count this product -->
-      <section class="card section" aria-labelledby="count-title">
+      <section v-if="canCount" class="card section" aria-labelledby="count-title">
         <h2 id="count-title">Inventuur</h2>
         <label class="field">
           Loetud praegu
@@ -61,25 +61,25 @@
         <button type="button" class="btn btn-primary" :disabled="isSavingCount" @click="saveCount">Salvesta loendus</button>
       </section>
 
-      <section class="card section" aria-labelledby="write-off-title">
+      <section v-if="canCount" class="card section" aria-labelledby="write-off-title">
         <h2 id="write-off-title">Kanna maha</h2>
         <p class="text-muted">Katki läinud, aegunud või ära visatud.</p>
         <WriteOffForm :key="writeOffFormKey" :products="[product]" :is-saving="isWritingOff" :error-message="writeOffError"
                       @event-save="writeOff" />
       </section>
 
-      <section class="card section" aria-labelledby="image-title">
+      <section v-if="canEdit" class="card section" aria-labelledby="image-title">
         <h2 id="image-title">Pilt</h2>
         <ProductImageForm :product="product" @event-image-changed="product.imageVersion = $event.imageVersion" />
       </section>
 
-      <section class="card section" aria-labelledby="edit-title">
+      <section v-if="canEdit" class="card section" aria-labelledby="edit-title">
         <h2 id="edit-title">Muuda toodet</h2>
         <ProductForm :product="product" :can-cancel="false" save-label="Salvesta muudatused" :is-saving="isSavingProduct"
                      :error-message="productError" @event-save="saveProduct" />
       </section>
 
-      <button type="button" class="btn btn-secondary" :disabled="isSavingProduct" @click="toggleVisibility">
+      <button v-if="canEdit" type="button" class="btn btn-secondary" :disabled="isSavingProduct" @click="toggleVisibility">
         {{ product.active ? 'Peida ostuvaatest' : 'Näita ostuvaates' }}
       </button>
     </template>
@@ -93,6 +93,7 @@ import StatusPill from '@/components/common/StatusPill.vue'
 import ProductForm from '@/components/forms/ProductForm.vue'
 import ProductImageForm from '@/components/forms/ProductImageForm.vue'
 import WriteOffForm from '@/components/forms/WriteOffForm.vue'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro, parseEuroInput, parseWholeNumberInput } from '@/utils/format'
 import { productStatus, toProductUpdateRequest } from '@/utils/products'
@@ -106,6 +107,10 @@ export default {
   components: { ProductForm, ProductImageForm, StatusPill, WriteOffForm },
   data() {
     return {
+      // Delivery and counting are pages of their own among the rights
+      canEdit: canEdit('PRODUCTS'),
+      canDeliver: canEdit('DELIVERY'),
+      canCount: canEdit('STOCKTAKE'),
       product: null,
       isLoading: false,
       loadError: '',
@@ -239,7 +244,7 @@ export default {
     setProduct(products) {
       this.product = products.find(product => product.id === this.productId) || null
       if (this.product === null) {
-        this.loadError = 'Sellist toodet ei leitud.'
+        this.loadError = 'Sellist toodet valitud linnas ei leitud.'
       }
     },
     // One action at a time: clear the messages of the others

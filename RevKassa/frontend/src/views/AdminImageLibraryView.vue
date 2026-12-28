@@ -7,7 +7,7 @@
       kopeeritakse, nii et siin muutmine või kustutamine tooteid ei muuda.
     </p>
 
-    <section class="card upload-card" aria-labelledby="upload-title"
+    <section v-if="canEdit" class="card upload-card" aria-labelledby="upload-title"
              :class="{ 'upload-card--drag': isDragging }"
              @dragover.prevent="isDragging = true" @dragleave="isDragging = false" @drop.prevent="dropFiles">
       <h2 id="upload-title">Lisa pilte</h2>
@@ -48,7 +48,7 @@
             </form>
             <template v-else>
               <span class="item-name">{{ image.name }}</span>
-              <div class="item-buttons">
+              <div v-if="canEdit" class="item-buttons">
                 <button type="button" class="btn-link" :aria-label="'Muuda nime: ' + image.name" @click="startRename(image)">Muuda nime</button>
                 <button type="button" class="btn-link remove" :aria-label="'Kustuta: ' + image.name" @click="deletedImage = image">Kustuta</button>
               </div>
@@ -68,6 +68,7 @@
 import AdminImageLibraryService from '@/api-services/AdminImageLibraryService'
 import LibraryImageSearch from '@/components/common/LibraryImageSearch.vue'
 import ConfirmModal from '@/components/modals/ConfirmModal.vue'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -77,6 +78,7 @@ export default {
   components: { ConfirmModal, LibraryImageSearch },
   data() {
     return {
+      canEdit: canEdit('IMAGE_LIBRARY'),
       isDragging: false,
       isUploading: false,
       uploadDone: 0,

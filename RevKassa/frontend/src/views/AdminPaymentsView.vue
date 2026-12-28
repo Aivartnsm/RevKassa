@@ -4,7 +4,7 @@
       <h1>Kinnitamata maksed</h1>
       <div class="page-actions">
         <router-link :to="{ name: 'admin-organisation' }" class="btn btn-secondary">Ühingu andmed</router-link>
-        <button type="button" class="btn btn-primary btn-header" @click="openPaymentForm">Sisesta makse</button>
+        <button v-if="canEdit" type="button" class="btn btn-primary btn-header" @click="openPaymentForm">Sisesta makse</button>
       </div>
     </div>
     <p class="text-muted">Võrdle iga makset enne kinnitamist pangaväljavõttega.</p>
@@ -65,7 +65,7 @@
             <button type="button" class="btn btn-danger" :disabled="decidingId === payment.paymentId" @click="reject(payment)">Lükka tagasi</button>
           </div>
         </div>
-        <div v-else class="row-buttons">
+        <div v-else-if="canEdit" class="row-buttons">
           <button type="button" class="btn btn-secondary" :disabled="decidingId !== null" @click="startReject(payment)">Lükka tagasi</button>
           <button type="button" class="btn btn-primary btn-confirm" :disabled="decidingId !== null" @click="confirm(payment)">Kinnita</button>
         </div>
@@ -84,6 +84,7 @@
 <script>
 import AdminMemberService from '@/api-services/AdminMemberService'
 import AdminPaymentService from '@/api-services/AdminPaymentService'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { PAYMENTS_CHANGED_EVENT } from '@/utils/events'
 import { formatDate, formatEuro, parseEuroInput } from '@/utils/format'
@@ -95,6 +96,7 @@ export default {
   name: 'AdminPaymentsView',
   data() {
     return {
+      canEdit: canEdit('PAYMENTS'),
       payments: [],
       members: [],
       isLoading: false,

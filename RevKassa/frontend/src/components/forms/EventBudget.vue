@@ -13,7 +13,7 @@
       {{ budget.missingActualCount }} real on tegelik summa veel sisestamata.
     </p>
 
-    <p v-if="isEmpty" class="text-muted">Eelarve on tühi. Lisa rida.</p>
+    <p v-if="isEmpty" class="text-muted">Eelarve on tühi.{{ editable ? ' Lisa rida.' : '' }}</p>
     <div v-else class="table-card">
       <table class="data-table">
         <thead>
@@ -93,7 +93,7 @@ export default {
       type: Object,
       required: true
     },
-    // A cancelled event's budget cannot change (148)
+    // A cancelled event's budget cannot change (148), nor without the right to change events
     editable: {
       type: Boolean,
       default: true

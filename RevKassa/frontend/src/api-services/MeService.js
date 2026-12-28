@@ -1,11 +1,11 @@
 import axios from 'axios'
 
 export default {
-  // The logged-in member: { memberId, displayName, role, balanceCents, loginMethod }
+  // The logged-in member, see utils/session.js
   getMe() {
     return axios.get('/api/me')
   },
-  // Balance history, newest first, 20 per page: { entries, page, hasMore }
+  // Balance history, newest first, 20 per page: { entries, page, hasMore }; every city's, each with cityName
   getEntries(page) {
     return axios.get('/api/me/entries', { params: { page: page } })
   },

@@ -54,9 +54,9 @@
                 <template v-if="product.costCents !== null">{{ formatEuro(product.costCents) }}</template>
                 <template v-else-if="product.quantity > 0">
                   —
-                  <router-link :to="{ name: 'admin-product', params: { id: product.productId } }" class="cost-missing">
+                  <AdminLink :to="{ name: 'admin-product', params: { id: product.productId } }" class="cost-missing">
                     Ostuhind määramata
-                  </router-link>
+                  </AdminLink>
                 </template>
                 <template v-else>—</template>
               </td>
@@ -84,6 +84,7 @@
 
 <script>
 import AdminReportService from '@/api-services/AdminReportService'
+import AdminLink from '@/components/common/AdminLink.vue'
 import { matchingPreset, presetRange, RANGE_PRESETS } from '@/utils/dateRanges'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import MultiSelectDropdown from '@/components/forms/MultiSelectDropdown.vue'
@@ -95,7 +96,7 @@ const DEFAULT_PRESET = 'thisMonth'
 
 export default {
   name: 'AdminReportsView',
-  components: { MultiSelectDropdown },
+  components: { AdminLink, MultiSelectDropdown },
   data() {
     return {
       presets: RANGE_PRESETS,

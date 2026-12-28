@@ -2,6 +2,7 @@
   <!-- Phone and tablet: a slim bar with the brand and a button that opens the menu as a drawer -->
   <header class="admin-topbar">
     <BrandMark />
+    <span v-if="chosenCityName" class="topbar-city">{{ chosenCityName }}</span>
     <button type="button" class="menu-button" :aria-expanded="isDrawerOpen" aria-controls="admin-sidebar"
             aria-label="Ava menüü" @click="isDrawerOpen = true">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -24,8 +25,19 @@
     </div>
     <span class="sidebar-label">Admin</span>
 
+    <!-- Every page below shows this city; with only one there is nothing to choose -->
+    <label v-if="cities.length > 1" class="city-choice">
+      Linn
+      <select class="input-compact" :value="cityId" @change="chooseCity(Number($event.target.value))">
+        <option v-for="city in cities" :key="city.cityId" :value="city.cityId">
+          {{ city.name }}{{ city.active ? '' : ' (mitteaktiivne)' }}
+        </option>
+      </select>
+    </label>
+    <span v-else-if="chosenCityName" class="city-name">{{ chosenCityName }}</span>
+
     <nav class="sidebar-nav" aria-label="Admin">
-      <router-link :to="{ name: dashboardLink.routeName }" class="nav-link nav-link--top"
+      <router-link v-if="canOpen(dashboardLink)" :to="{ name: dashboardLink.routeName }" class="nav-link nav-link--top"
                    :class="{ 'nav-link--active': isActive(dashboardLink) }"
                    :aria-current="isActive(dashboardLink) ? 'page' : null">
         <NavIcon :paths="dashboardLink.iconPaths" />
@@ -33,7 +45,7 @@
       </router-link>
 
       <!-- Pages grouped by who looks after them; a group opens by itself when one of its pages is shown -->
-      <div v-for="group in groups" :key="group.key" class="nav-group">
+      <div v-for="group in visibleGroups" :key="group.key" class="nav-group">
         <button type="button" class="group-toggle" :class="{ 'group-toggle--current': isGroupActive(group) }"
                 :aria-expanded="isGroupOpen(group)" :aria-controls="'nav-group-' + group.key"
                 @click="toggleGroup(group)">
@@ -59,7 +71,7 @@
     </nav>
 
     <div class="sidebar-actions">
-      <!-- Admins are members too: back to the member pages -->
+      <!-- Everyone here is a member too: back to the member pages -->
       <router-link :to="{ name: 'buy' }" class="btn btn-secondary">Osta</router-link>
       <button type="button" class="btn btn-secondary" :disabled="isLoggingOut" @click="logOut">Logi välja</button>
     </div>
@@ -67,21 +79,36 @@
 </template>
 
 <script>
+import AdminCityService from '@/api-services/AdminCityService'
 import AdminPaymentService from '@/api-services/AdminPaymentService'
+import MeService from '@/api-services/MeService'
 import BrandMark from '@/components/common/BrandMark.vue'
 import NavIcon from '@/components/common/NavIcon.vue'
-import { PAYMENTS_CHANGED_EVENT } from '@/utils/events'
-import { logout } from '@/utils/session'
+import { getAdminCityIds, selectAdminCity } from '@/utils/adminCity'
+import { canOpenRoute, canView } from '@/utils/adminRights'
+import { CITIES_CHANGED_EVENT, PAYMENTS_CHANGED_EVENT } from '@/utils/events'
+import { getSession, logout, saveSession, SESSION_CHANGED_EVENT } from '@/utils/session'
 
 const OPEN_GROUPS_KEY = 'revkassa.adminOpenGroups'
 
 export default {
   name: 'AdminNavigation',
   components: { BrandMark, NavIcon },
+  props: {
+    // The city the admin pages work in; null when the member has no admin rights
+    cityId: {
+      type: Number,
+      default: null
+    }
+  },
   data() {
     return {
+      // Counts up when the rights may have changed (another city, a new session), so the links are chosen again
+      rightsVersion: 0,
       isLoggingOut: false,
       isDrawerOpen: false,
+      // The cities where the member has some admin right
+      cities: [],
       // Pending member payments, as a badge on "Maksed" (and on "Finants" while it is closed)
       pendingCount: 0,
       openGroupKeys: readOpenGroups(),
@@ -141,13 +168,31 @@ export default {
             'M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z'],
           links: [
             { label: 'Logid', routeName: 'admin-logs', activeOn: ['admin-logs'] },
+            { label: 'Linnad', routeName: 'admin-cities', activeOn: ['admin-cities'] },
+            { label: 'Rollid', routeName: 'admin-roles', activeOn: ['admin-roles'] },
             { label: 'Seadmed', routeName: 'admin-devices', activeOn: ['admin-devices'] }
           ]
         }
       ]
     }
   },
+  computed: {
+    // Only the pages that open in the chosen city; a group without any is left out
+    visibleGroups() {
+      return this.groups
+        .map(group => ({ ...group, links: group.links.filter(link => this.canOpen(link)) }))
+        .filter(group => group.links.length > 0)
+    },
+    chosenCityName() {
+      const chosen = this.cities.find(city => city.cityId === this.cityId)
+      return chosen ? chosen.name : ''
+    }
+  },
   watch: {
+    cityId() {
+      this.refreshRights()
+      this.loadPendingCount()
+    },
     // Counted again on every admin page change, so the badge is never far behind
     $route() {
       this.loadPendingCount()
@@ -156,12 +201,52 @@ export default {
     }
   },
   methods: {
+    loadCities() {
+      AdminCityService.getCities()
+        .then(response => {
+          const allowedIds = getAdminCityIds(getSession())
+          this.cities = response.data.filter(city => allowedIds.includes(city.cityId))
+        })
+        .catch(() => {
+          // The pages work without the names, in the city chosen before
+        })
+    },
+    // A new city also has to appear among the session's rights before it can be chosen
+    reloadCities() {
+      MeService.getMe()
+        .then(response => {
+          saveSession(response.data)
+          this.loadCities()
+        })
+        .catch(() => {
+          // The list stays as it was until the next page load
+        })
+    },
+    // A product or an event belongs to one city: its page is left for the list before the city changes
+    chooseCity(cityId) {
+      const listRoute = this.$route.meta.cityListRoute
+      const leavePage = listRoute ? this.$router.push({ name: listRoute }) : Promise.resolve()
+      leavePage.then(() => {
+        selectAdminCity(cityId)
+        this.isDrawerOpen = false
+      })
+    },
     loadPendingCount() {
+      if (!canView('PAYMENTS')) {
+        this.pendingCount = 0
+        return
+      }
       AdminPaymentService.getPayments('PENDING')
         .then(response => this.pendingCount = response.data.length)
         .catch(() => {
           // Only a badge: a failure here must not disturb the page
         })
+    },
+    canOpen(link) {
+      return this.rightsVersion >= 0 && canOpenRoute(this.$router.resolve({ name: link.routeName }).meta)
+    },
+    refreshRights() {
+      this.rightsVersion++
     },
     isActive(link) {
       return link.activeOn.includes(this.$route.name)
@@ -200,12 +285,17 @@ export default {
     }
   },
   beforeMount() {
+    this.loadCities()
     this.loadPendingCount()
     this.openActiveGroup()
+    window.addEventListener(SESSION_CHANGED_EVENT, this.refreshRights)
+    window.addEventListener(CITIES_CHANGED_EVENT, this.reloadCities)
     window.addEventListener(PAYMENTS_CHANGED_EVENT, this.loadPendingCount)
     document.addEventListener('keydown', this.closeDrawerOnEscape)
   },
   beforeUnmount() {
+    window.removeEventListener(SESSION_CHANGED_EVENT, this.refreshRights)
+    window.removeEventListener(CITIES_CHANGED_EVENT, this.reloadCities)
     window.removeEventListener(PAYMENTS_CHANGED_EVENT, this.loadPendingCount)
     document.removeEventListener('keydown', this.closeDrawerOnEscape)
   }
@@ -285,6 +375,22 @@ function saveOpenGroups(keys) {
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.city-choice,
+.city-name {
+  padding: 0 8px 14px;
+  font-weight: 600;
+}
+
+.city-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.city-choice .input-compact {
+  width: 100%;
 }
 
 .sidebar-nav {
@@ -405,6 +511,17 @@ function saveOpenGroups(keys) {
     background: var(--color-surface);
     --brand-mark-height: 30px;
     --brand-name-size: 22px;
+  }
+
+  .topbar-city {
+    min-width: 0;
+    margin-left: auto;
+    padding: 0 8px;
+    overflow: hidden;
+    color: var(--color-text-muted);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .menu-button,

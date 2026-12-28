@@ -2,9 +2,9 @@
   <main class="admin-page">
     <div class="page-header">
       <h1>Registreeri tarne</h1>
-      <router-link :to="{ name: 'admin-products' }" class="btn btn-secondary">Tooted</router-link>
+      <router-link v-if="canViewProducts" :to="{ name: 'admin-products' }" class="btn btn-secondary">Tooted</router-link>
     </div>
-    <p class="text-muted">
+    <p v-if="canEdit" class="text-muted">
       Sisesta saabunud kogus tükkides (kast 20 = 20). Ühiku hind on valikuline ja läheb ainult marginaali aruandesse.
     </p>
 
@@ -19,9 +19,9 @@
             <tr>
               <th>Toode</th>
               <th class="num">Laos praegu</th>
-              <th>Saabus (tk)</th>
-              <th>Ühiku hind (€)</th>
-              <th class="num">Pärast</th>
+              <th v-if="canEdit">Saabus (tk)</th>
+              <th v-if="canEdit">Ühiku hind (€)</th>
+              <th v-if="canEdit" class="num">Pärast</th>
             </tr>
           </thead>
           <tbody>
@@ -30,16 +30,16 @@
                 {{ product.name }}<span v-if="!product.active" class="text-muted"> (peidetud)</span>
               </td>
               <td class="num">{{ product.stockQty }}</td>
-              <td>
+              <td v-if="canEdit">
                 <input v-model="entries[product.id].quantity" class="input-compact" inputmode="numeric" placeholder="0"
                        :aria-label="'Saabus: ' + product.name" :aria-invalid="invalidIds.includes(product.id)">
               </td>
-              <td>
+              <td v-if="canEdit">
                 <input v-model="entries[product.id].unitCost" class="input-compact input-cost" inputmode="decimal"
                        placeholder="valikuline" :aria-label="'Ühiku hind: ' + product.name"
                        :aria-invalid="invalidIds.includes(product.id)">
               </td>
-              <td class="num stock-after" :class="{ 'stock-after--changed': quantityOf(product) > 0 }">
+              <td v-if="canEdit" class="num stock-after" :class="{ 'stock-after--changed': quantityOf(product) > 0 }">
                 {{ product.stockQty + quantityOf(product) }}
               </td>
             </tr>
@@ -47,12 +47,12 @@
         </table>
       </div>
 
-      <label class="field note-field">
+      <label v-if="canEdit" class="field note-field">
         Märkus (valikuline)
         <input v-model.trim="note" class="input-compact" maxlength="500" placeholder="nt tarnija, arve number">
       </label>
       <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
-      <div class="delivery-footer">
+      <div v-if="canEdit" class="delivery-footer">
         <span class="units">{{ totalUnits }} tk selles tarnes</span>
         <button type="submit" class="btn btn-primary" :disabled="isSaving">Salvesta tarne</button>
       </div>
@@ -63,6 +63,7 @@
 <script>
 import AdminProductService from '@/api-services/AdminProductService'
 import AdminStockService from '@/api-services/AdminStockService'
+import { canEdit, canView } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { parseEuroInput, parseWholeNumberInput } from '@/utils/format'
 
@@ -73,6 +74,8 @@ export default {
   name: 'AdminDeliveryView',
   data() {
     return {
+      canEdit: canEdit('DELIVERY'),
+      canViewProducts: canView('PRODUCTS'),
       products: [],
       // productId → { quantity, unitCost } as typed
       entries: {},

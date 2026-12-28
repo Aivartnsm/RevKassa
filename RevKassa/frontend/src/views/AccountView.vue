@@ -2,15 +2,22 @@
   <main class="account-page">
     <!-- Tablet: balance and settings on the left, pending payments and history on the right -->
     <div class="account-column">
-      <section class="balance-card" :class="'balance-card--' + balanceTone" aria-label="Saldo">
-        <div class="balance-heading">{{ balanceHeading }}</div>
-        <div class="balance-amount">{{ formatEuro(Math.abs(balanceCents)) }}</div>
-        <div class="text-muted balance-note">Sisaldab oste (ka külalistele), liikmemaksu ja ürituste tasusid.</div>
-      </section>
-
+      <p v-if="hasManyCities" class="text-muted">
+        Sul on igas linnas eraldi saldo. Maksa iga linna võlg selle linna kontole: linnade saldod ei tasaarveldu.
+      </p>
       <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
 
-      <PaymentPanel @event-reported="addPendingPayment" />
+      <!-- One balance per city, each with the account it is paid to -->
+      <template v-for="balance in balances" :key="balance.cityId">
+        <section class="balance-card" :class="'balance-card--' + toneOf(balance)"
+                 :aria-label="hasManyCities ? 'Saldo: ' + balance.cityName : 'Saldo'">
+          <div class="balance-heading">{{ headingOf(balance) }}{{ hasManyCities ? ' · ' + balance.cityName : '' }}</div>
+          <div class="balance-amount">{{ formatEuro(Math.abs(balance.balanceCents)) }}</div>
+          <div class="text-muted balance-note">Sisaldab oste (ka külalistele), liikmemaksu ja ürituste tasusid.</div>
+        </section>
+        <PaymentPanel :city-id="balance.cityId" :city-name="hasManyCities ? balance.cityName : ''"
+                      @event-reported="addPendingPayment" />
+      </template>
 
       <ChangePinForm v-if="openForm === 'pin'" @event-changed="showChanged('PIN-kood muudetud. Järgmisel korral logi sisse uue koodiga.')"
                      @event-cancel="openForm = ''" />
@@ -29,7 +36,7 @@
         <div v-for="payment in pendingPayments" :key="payment.paymentId" class="pending-row">
           <span>
             <span class="pending-method">{{ methodLabel(payment.method) }}</span>
-            <span class="text-muted"> · {{ formatDate(payment.reportedAt, 'short') }}</span>
+            <span class="text-muted"> · {{ formatDate(payment.reportedAt, 'short') }}{{ citySuffix(payment) }}</span>
           </span>
           <span class="pending-amount">{{ formatEuro(payment.amountCents) }}</span>
         </div>
@@ -42,7 +49,7 @@
           <div class="pending-row">
             <span>
               <span class="pending-method">{{ methodLabel(payment.method) }}</span>
-              <span class="text-muted"> · {{ formatDate(payment.reportedAt, 'short') }}</span>
+              <span class="text-muted"> · {{ formatDate(payment.reportedAt, 'short') }}{{ citySuffix(payment) }}</span>
             </span>
             <span class="pending-amount">{{ formatEuro(payment.amountCents) }}</span>
           </div>
@@ -59,7 +66,7 @@
           <li v-for="entry in entries" :key="entry.entryId" class="history-row">
             <div class="history-text">
               <div class="history-description">{{ entry.description }}</div>
-              <div class="text-muted history-date">{{ formatDate(entry.createdAt, 'dateTime') }}</div>
+              <div class="text-muted history-date">{{ formatDate(entry.createdAt, 'dateTime') }}{{ citySuffix(entry) }}</div>
             </div>
             <div class="history-amount" :class="{ 'text-prepaid': entry.amountCents > 0 }">{{ signedEuro(entry.amountCents) }}</div>
           </li>
@@ -79,7 +86,8 @@ import ChangePasswordForm from '@/components/forms/ChangePasswordForm.vue'
 import ChangePinForm from '@/components/forms/ChangePinForm.vue'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro } from '@/utils/format'
-import { getSession, saveSession, SESSION_CHANGED_EVENT } from '@/utils/session'
+import { memberBalances } from '@/utils/memberCity'
+import { saveSession, SESSION_CHANGED_EVENT } from '@/utils/session'
 
 const PAYMENT_METHODS = { BANK_TRANSFER: 'Pangaülekanne', CARD: 'Kaart' }
 // Only the latest rejections are relevant to the member; older ones are in the admin's history
@@ -90,7 +98,7 @@ export default {
   components: { ChangePasswordForm, ChangePinForm, PaymentPanel },
   data() {
     return {
-      balanceCents: 0,
+      balances: [],
       pendingPayments: [],
       rejectedPayments: [],
       entries: [],
@@ -104,14 +112,8 @@ export default {
     }
   },
   computed: {
-    balanceTone() {
-      if (this.balanceCents < 0) {
-        return 'debt'
-      }
-      return this.balanceCents > 0 ? 'prepaid' : 'zero'
-    },
-    balanceHeading() {
-      return { debt: 'Sinu võlg', prepaid: 'Sinu ettemaks', zero: 'Saldo' }[this.balanceTone]
+    hasManyCities() {
+      return this.balances.length > 1
     }
   },
   methods: {
@@ -136,6 +138,19 @@ export default {
         .then(response => this.setEntries(response.data, true))
         .catch(error => this.loadError = getErrorMessageFor(error))
         .finally(() => this.isLoading = false)
+    },
+    toneOf(balance) {
+      if (balance.balanceCents < 0) {
+        return 'debt'
+      }
+      return balance.balanceCents > 0 ? 'prepaid' : 'zero'
+    },
+    headingOf(balance) {
+      return { debt: 'Sinu võlg', prepaid: 'Sinu ettemaks', zero: 'Saldo' }[this.toneOf(balance)]
+    },
+    // " · Tartu" on a payment or a history row, when the member has several cities
+    citySuffix(row) {
+      return this.hasManyCities && row.cityName ? ' · ' + row.cityName : ''
     },
     openChangeForm(form) {
       this.openForm = form
@@ -167,18 +182,17 @@ export default {
       this.page = entryPage.page
       this.hasMore = entryPage.hasMore
     },
-    refreshBalance() {
-      const session = getSession()
-      this.balanceCents = session ? session.balanceCents : 0
+    refreshBalances() {
+      this.balances = memberBalances()
     }
   },
   beforeMount() {
-    this.refreshBalance()
-    window.addEventListener(SESSION_CHANGED_EVENT, this.refreshBalance)
+    this.refreshBalances()
+    window.addEventListener(SESSION_CHANGED_EVENT, this.refreshBalances)
     this.load()
   },
   beforeUnmount() {
-    window.removeEventListener(SESSION_CHANGED_EVENT, this.refreshBalance)
+    window.removeEventListener(SESSION_CHANGED_EVENT, this.refreshBalances)
   }
 }
 </script>

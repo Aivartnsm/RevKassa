@@ -1,8 +1,9 @@
 import axios from 'axios'
+import { withAdminCity } from '@/utils/adminCity'
 
 export default {
   getPayments(status) {
-    return axios.get('/api/admin/payments', { params: { status: status } })
+    return axios.get('/api/admin/payments', { params: withAdminCity({ status: status }) })
   },
   confirmPayment(paymentId) {
     return axios.post('/api/admin/payments/' + paymentId + '/confirm')
@@ -13,6 +14,6 @@ export default {
   },
   // { memberId, amountCents, reference }: entered confirmed at once
   createPayment(payment) {
-    return axios.post('/api/admin/payments', payment)
+    return axios.post('/api/admin/payments', payment, { params: withAdminCity() })
   }
 }

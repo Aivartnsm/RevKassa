@@ -1,7 +1,7 @@
 <template>
   <main class="valve-page">
     <div class="valve-header">
-      <h1>Valve</h1>
+      <h1>Valve{{ cityName ? ' · ' + cityName : '' }}</h1>
       <button type="button" class="btn btn-secondary" @click="finishWatch">Lõpeta valve</button>
     </div>
     <p class="text-muted">
@@ -88,6 +88,7 @@
 import ValveService from '@/api-services/ValveService'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro, parseEuroInput, parseWholeNumberInput, plural } from '@/utils/format'
+import { baseCityId, memberBalances } from '@/utils/memberCity'
 import { getSession } from '@/utils/session'
 
 const MAX_COUNT = 100000
@@ -100,6 +101,7 @@ export default {
   data() {
     return {
       valve: null,
+      cityName: '',
       isLoading: false,
       loadError: '',
       // productId → counted quantity as typed ('' = not counted)
@@ -139,6 +141,13 @@ export default {
     }
   },
   methods: {
+    // Always the tablet's or the home city, whatever city is picked for buying: named when there could be a doubt
+    showCity() {
+      const session = getSession()
+      const balances = memberBalances(session)
+      const city = balances.find(balance => balance.cityId === baseCityId(session))
+      this.cityName = balances.length > 1 && city ? city.cityName : ''
+    },
     // A PIN session lasts 30 min while the page is open; the server must know it before the 1-minute one runs out
     startWatch() {
       ValveService.startWatch()
@@ -256,6 +265,7 @@ export default {
     }
   },
   beforeMount() {
+    this.showCity()
     this.startWatch()
   },
   // Back to the 1-minute PIN session. Not after logging out: there is no session left to change

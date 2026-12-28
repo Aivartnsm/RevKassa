@@ -10,38 +10,38 @@
     <template v-else-if="dashboard">
       <!-- Four figures, each leading to the page where it is handled -->
       <div class="stats">
-        <router-link v-for="stat in stats" :key="stat.label" :to="{ name: stat.routeName }" class="stat">
+        <AdminLink v-for="stat in stats" :key="stat.label" :to="{ name: stat.routeName }" class="stat">
           <span class="stat-label">{{ stat.label }}</span>
           <span class="stat-value" :class="stat.valueClass">{{ stat.value }}</span>
           <span class="stat-sub text-muted">{{ stat.sub }}</span>
-        </router-link>
+        </AdminLink>
       </div>
 
       <div class="lists">
         <section class="list-card" aria-labelledby="stock-title">
           <h2 id="stock-title">Kontrolli laoseisu</h2>
           <p v-if="dashboard.stockToCheck.length === 0" class="empty text-muted">Kõigist toodetest on piisavalt.</p>
-          <router-link v-for="product in dashboard.stockToCheck" :key="product.productId"
+          <AdminLink v-for="product in dashboard.stockToCheck" :key="product.productId"
                        :to="{ name: 'admin-product', params: { id: product.productId } }" class="list-row">
             <span class="row-name">{{ product.name }}</span>
             <span class="row-end">
               <span class="row-number" :class="{ 'text-debt': product.stockQty < 0 }">{{ product.stockQty }}</span>
               <StatusPill v-bind="stockStatus(product)" />
             </span>
-          </router-link>
+          </AdminLink>
         </section>
 
         <section class="list-card" aria-labelledby="debts-title">
           <h2 id="debts-title">Suurimad võlad</h2>
           <p v-if="dashboard.largestDebts.length === 0" class="empty text-muted">Kellelgi pole võlga.</p>
-          <router-link v-for="debtor in dashboard.largestDebts" :key="debtor.memberId"
+          <AdminLink v-for="debtor in dashboard.largestDebts" :key="debtor.memberId"
                        :to="{ name: 'admin-member', params: { id: debtor.memberId } }" class="list-row">
             <span class="row-name">
               {{ debtor.name }}
               <StatusPill v-if="!debtor.active" label="endine liige" tone="muted" />
             </span>
             <span class="row-number text-debt">{{ formatEuro(debtor.owedCents) }}</span>
-          </router-link>
+          </AdminLink>
         </section>
 
         <section class="list-card" aria-labelledby="top-title">
@@ -52,13 +52,13 @@
             <span class="row-name">{{ index + 1 }}. {{ product.name }}</span>
             <span class="row-number">{{ product.quantity }} tk</span>
           </div>
-          <router-link :to="{ name: 'admin-reports' }" class="list-link">Müügiaruanne ›</router-link>
+          <router-link v-if="canViewReports" :to="{ name: 'admin-reports' }" class="list-link">Müügiaruanne ›</router-link>
         </section>
 
         <section class="list-card" aria-labelledby="events-title">
           <h2 id="events-title">Tulevad üritused</h2>
           <p v-if="dashboard.upcomingEvents.length === 0" class="empty text-muted">Plaanitud üritusi pole.</p>
-          <router-link v-for="event in dashboard.upcomingEvents" :key="event.eventId"
+          <AdminLink v-for="event in dashboard.upcomingEvents" :key="event.eventId"
                        :to="{ name: 'admin-event', params: { id: event.eventId } }" class="list-row">
             <span class="row-name-block">
               <span class="row-name">
@@ -68,7 +68,7 @@
               <span class="text-muted row-meta">{{ formatDate(event.startsAt) }}<template v-if="event.location"> · {{ event.location }}</template></span>
             </span>
             <span class="row-number">{{ plural(event.participantCount, 'osaleja', 'osalejat') }}</span>
-          </router-link>
+          </AdminLink>
         </section>
       </div>
 
@@ -90,7 +90,7 @@
                   :class="{ 'row-reversed': purchase.status === 'REVERSED' }">
                 <td class="nowrap">{{ formatDate(purchase.createdAt) }}</td>
                 <td>
-                  <router-link :to="{ name: 'admin-member', params: { id: purchase.memberId } }">{{ purchase.memberName }}</router-link>
+                  <AdminLink :to="{ name: 'admin-member', params: { id: purchase.memberId } }">{{ purchase.memberName }}</AdminLink>
                 </td>
                 <td>
                   {{ linesText(purchase) }}
@@ -109,7 +109,9 @@
 
 <script>
 import AdminDashboardService from '@/api-services/AdminDashboardService'
+import AdminLink from '@/components/common/AdminLink.vue'
 import StatusPill from '@/components/common/StatusPill.vue'
+import { canView } from '@/utils/adminRights'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro, formatMonth, plural } from '@/utils/format'
 
@@ -120,10 +122,11 @@ const STOCK_STATUS = {
 
 export default {
   name: 'AdminDashboardView',
-  components: { StatusPill },
+  components: { AdminLink, StatusPill },
   data() {
     return {
       dashboard: null,
+      canViewReports: canView('REPORTS'),
       isLoading: false,
       loadError: ''
     }
@@ -215,7 +218,7 @@ export default {
   text-decoration: none;
 }
 
-.stat:hover {
+a.stat:hover {
   color: var(--color-text);
   border-color: var(--color-line-strong);
   background: var(--color-surface-raised);

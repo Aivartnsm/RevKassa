@@ -12,6 +12,16 @@
         </router-link>
       </div>
 
+      <!-- Not on a bar tablet: purchases there are always in the tablet's city -->
+      <div v-if="cityOptions.length > 1" class="city-choice">
+        <label for="buy-city">Linn</label>
+        <select id="buy-city" class="input-compact" :value="cityId" :disabled="isLoading"
+                @change="chooseCity(Number($event.target.value))">
+          <option v-for="city in cityOptions" :key="city.cityId" :value="city.cityId">{{ city.name }}</option>
+        </select>
+        <span v-if="itemCount > 0" class="text-muted city-hint">Linna vahetus tühjendab tellimuse.</span>
+      </div>
+
       <p v-if="isLoading && products.length === 0" class="text-muted" role="status">Laen jooke…</p>
       <div v-else-if="loadError" class="alert-danger load-error" role="alert">
         <span>{{ loadError }}</span>
@@ -62,16 +72,20 @@
 </template>
 
 <script>
+import CityService from '@/api-services/CityService'
 import FavouriteService from '@/api-services/FavouriteService'
 import MeService from '@/api-services/MeService'
 import ProductService from '@/api-services/ProductService'
 import OrderPanel from '@/components/common/OrderPanel.vue'
 import BottomBar from '@/components/common/BottomBar.vue'
 import ShelfProduct from '@/components/common/ShelfProduct.vue'
-import { addOne, basketItemCount, basketLines, basketTotalCents, getBasket, keepOnly, quantityOf } from '@/utils/basket'
+import { addOne, basketItemCount, basketLines, basketTotalCents, clearBasket, getBasket, keepOnly, quantityOf } from '@/utils/basket'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
-import { getSession, saveSession, SESSION_CHANGED_EVENT } from '@/utils/session'
+import { getMemberCity, isOnTablet, memberBalanceCents, selectMemberCity, withMemberCity } from '@/utils/memberCity'
+import { saveSession, SESSION_CHANGED_EVENT } from '@/utils/session'
+
+const CITY_NOT_ACTIVE = 164
 
 export default {
   name: 'BuyView',
@@ -82,11 +96,21 @@ export default {
       favouriteIds: [],
       basket: getBasket(),
       balanceCents: 0,
+      cities: [],
+      cityId: null,
       isLoading: false,
       loadError: ''
     }
   },
   computed: {
+    // The active cities, plus the member's own city if it has been deactivated meanwhile
+    cityOptions() {
+      if (this.cities.length === 0 || this.cities.some(city => city.cityId === this.cityId)) {
+        return this.cities
+      }
+      const city = getMemberCity()
+      return city ? [{ cityId: city.cityId, name: city.cityName }, ...this.cities] : this.cities
+    },
     favouriteProducts() {
       return this.favouriteIds
         .map(productId => this.products.find(product => product.id === productId))
@@ -116,8 +140,27 @@ export default {
           this.favouriteIds = favourites.data.productIds
           saveSession(me.data)
         })
-        .catch(error => this.loadError = getErrorMessageFor(error))
+        .catch(error => this.handleLoadError(error))
         .finally(() => this.isLoading = false)
+    },
+    // Only the city switch is missing without the list
+    loadCities() {
+      if (isOnTablet()) {
+        return
+      }
+      CityService.getCities()
+        .then(response => this.cities = response.data)
+        .catch(() => this.cities = [])
+    },
+    // Another city sells other products. A new basket also gets a new requestId, so the server cannot take the next
+    // purchase for a repeat of one tried in the city before.
+    chooseCity(cityId) {
+      selectMemberCity(this.cityOptions.find(city => city.cityId === cityId))
+      clearBasket()
+      this.basket = getBasket()
+      this.products = []
+      this.favouriteIds = []
+      this.loadAll()
     },
     loadProducts() {
       this.isLoading = true
@@ -143,14 +186,26 @@ export default {
       this.products = products
       this.basket = keepOnly(products.map(product => product.id))
     },
+    // The picked city was deactivated meanwhile: back to the home city
+    handleLoadError(error) {
+      const errorCode = error.response && (error.response.data || {}).errorCode
+      if (errorCode === CITY_NOT_ACTIVE && withMemberCity().cityId) {
+        selectMemberCity(null)
+        this.loadAll()
+        return
+      }
+      this.loadError = getErrorMessageFor(error)
+    },
     refreshBalance() {
-      const session = getSession()
-      this.balanceCents = session ? session.balanceCents : 0
+      const city = getMemberCity()
+      this.cityId = city ? city.cityId : null
+      this.balanceCents = memberBalanceCents()
     }
   },
   beforeMount() {
     this.refreshBalance()
     window.addEventListener(SESSION_CHANGED_EVENT, this.refreshBalance)
+    this.loadCities()
     this.loadAll()
   },
   beforeUnmount() {
@@ -179,6 +234,24 @@ export default {
   min-height: 40px;
   padding: 0 12px;
   font-size: 14px;
+}
+
+.city-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-weight: 600;
+}
+
+.city-choice .input-compact {
+  flex: 0 1 240px;
+  min-height: var(--touch-min);
+}
+
+.city-hint {
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .section-title {

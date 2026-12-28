@@ -78,6 +78,7 @@ import {
 } from '@/utils/basket'
 import { getErrorMessage } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
+import { getMemberCity, withCityBalance } from '@/utils/memberCity'
 import { getSession, saveSession } from '@/utils/session'
 
 const PAYMENT_BALANCE = 'BALANCE'
@@ -183,20 +184,21 @@ export default {
       this.isSubmitting = true
       this.errorMessage = ''
       this.isPriceChangeShown = false
+      const city = getMemberCity()
       PurchaseService.createPurchase({
         requestId: this.basket.requestId,
         expectedTotalCents: this.totalCents,
         paymentMethod: this.paymentMethod,
         lines: this.lines.map(line => ({ productId: line.product.id, quantity: line.quantity }))
       })
-        .then(response => this.completePurchase(response.data))
+        .then(response => this.completePurchase(response.data, city))
         .catch(error => this.handlePurchaseError(error))
         .finally(() => this.isSubmitting = false)
     },
-    completePurchase(purchase) {
+    completePurchase(purchase, city) {
       clearBasket()
-      saveLastPurchase(purchase)
-      saveSession({ ...getSession(), balanceCents: purchase.balanceCents })
+      saveLastPurchase({ ...purchase, city: city })
+      saveSession(withCityBalance(getSession(), city, purchase.balanceCents))
       this.$emit('event-purchased', purchase)
     },
     handlePurchaseError(error) {

@@ -13,16 +13,22 @@
       <p v-if="isThisDeviceTrusted" class="this-device-trusted" role="status">
         See seade on usaldatud<template v-if="thisDeviceName"> ({{ thisDeviceName }})</template>: siin saab PIN-koodiga sisse logida.
       </p>
-      <form v-else class="panel register-form" novalidate @submit.prevent="registerThisDevice">
+      <form v-else-if="canEdit" class="panel register-form" novalidate @submit.prevent="registerThisDevice">
         <h2>Registreeri see seade baaritahvliks</h2>
         <label class="field">
           Seadme nimi
           <input v-model.trim="newDeviceName" class="input-compact" maxlength="100" placeholder="nt Baaritahvel"
                  :aria-invalid="registerError !== ''">
         </label>
+        <label class="field">
+          Linn
+          <select v-model="newDeviceCityId" class="input-compact">
+            <option v-for="city in activeCities" :key="city.cityId" :value="city.cityId">{{ city.name }}</option>
+          </select>
+        </label>
         <button type="submit" class="btn btn-primary" :disabled="isRegistering">Registreeri see seade</button>
         <p class="text-muted register-hint">
-          Pärast seda näidatakse selles brauseris avalehel PIN-i klahvistikku. Väljalogimine seadet ei tühista.
+          Ostud ja valve selles tahvlis on alati valitud linnas. Pärast registreerimist näidatakse selles brauseris avalehel PIN-i klahvistikku. Väljalogimine seadet ei tühista.
         </p>
         <p v-if="registerError" class="form-error" role="alert">{{ registerError }}</p>
       </form>
@@ -49,7 +55,7 @@
                 <StatusPill v-else label="Usaldatud" tone="brand" />
               </td>
               <td class="actions">
-                <template v-if="!device.revokedAt">
+                <template v-if="canEdit && !device.revokedAt">
                   <span v-if="confirmingId === device.id" class="confirm-revoke">
                     <span>Tühistada? Seal ei saa enam PIN-iga sisse.</span>
                     <button type="button" class="btn btn-secondary btn-small" @click="confirmingId = null">Loobu</button>
@@ -59,7 +65,7 @@
                   <button v-else type="button" class="btn btn-secondary btn-small" :aria-label="'Tühista seade: ' + device.name"
                           @click="confirmingId = device.id">Tühista</button>
                 </template>
-                <span v-else class="text-muted revoked-note">{{ formatDate(device.revokedAt) }} · {{ device.revokedByName }}</span>
+                <span v-else-if="device.revokedAt" class="text-muted revoked-note">{{ formatDate(device.revokedAt) }} · {{ device.revokedByName }}</span>
               </td>
             </tr>
           </tbody>
@@ -72,9 +78,12 @@
 </template>
 
 <script>
+import AdminCityService from '@/api-services/AdminCityService'
 import AdminDeviceService from '@/api-services/AdminDeviceService'
 import AuthService from '@/api-services/AuthService'
 import StatusPill from '@/components/common/StatusPill.vue'
+import { defaultActiveCityId } from '@/utils/adminCity'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate } from '@/utils/format'
 
@@ -86,6 +95,7 @@ export default {
   components: { StatusPill },
   data() {
     return {
+      canEdit: canEdit('DEVICES'),
       devices: [],
       // From GET /api/auth/device: is THIS browser a trusted device
       isThisDeviceTrusted: false,
@@ -93,6 +103,8 @@ export default {
       isLoading: false,
       loadError: '',
       newDeviceName: '',
+      cities: [],
+      newDeviceCityId: null,
       isRegistering: false,
       registerError: '',
       confirmingId: null,
@@ -101,14 +113,22 @@ export default {
       successMessage: ''
     }
   },
+  computed: {
+    // Where a tablet can be registered
+    activeCities() {
+      return this.cities.filter(city => city.active && canEdit('DEVICES', city.cityId))
+    }
+  },
   methods: {
     load() {
       this.isLoading = true
       this.loadError = ''
-      Promise.all([AdminDeviceService.getDevices(), AuthService.getDeviceStatus()])
-        .then(([devices, status]) => {
+      Promise.all([AdminDeviceService.getDevices(), AuthService.getDeviceStatus(), AdminCityService.getCities()])
+        .then(([devices, status, cities]) => {
           this.devices = devices.data
           this.setThisDevice(status.data)
+          this.cities = cities.data
+          this.newDeviceCityId = defaultActiveCityId(this.activeCities)
         })
         .catch(error => this.loadError = getErrorMessageFor(error))
         .finally(() => this.isLoading = false)
@@ -120,9 +140,9 @@ export default {
       }
       this.isRegistering = true
       this.clearMessages()
-      AdminDeviceService.registerThisDevice(this.newDeviceName)
+      AdminDeviceService.registerThisDevice(this.newDeviceName, this.newDeviceCityId)
         .then(response => {
-          this.successMessage = response.data.name + ' on nüüd usaldatud seade: selles brauseris näidatakse avalehel '
+          this.successMessage = response.data.name + ' (' + response.data.cityName + ') on nüüd usaldatud seade: selles brauseris näidatakse avalehel '
             + 'PIN-i klahvistikku.'
           this.newDeviceName = ''
           this.load()

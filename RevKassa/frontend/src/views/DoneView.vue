@@ -12,7 +12,7 @@
     </template>
     <p class="text-muted">{{ linesText }}</p>
     <p class="done-balance">
-      Saldo nüüd <span :class="purchase.balanceCents < 0 ? 'text-debt' : 'text-prepaid'">{{ formatEuro(purchase.balanceCents) }}</span>
+      Saldo nüüd{{ cityText }} <span :class="purchase.balanceCents < 0 ? 'text-debt' : 'text-prepaid'">{{ formatEuro(purchase.balanceCents) }}</span>
     </p>
 
     <div class="done-actions">
@@ -33,6 +33,7 @@ import { getLastPurchase, saveLastPurchase, undoMillisLeft } from '@/utils/baske
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
 import { purchaseLinesText } from '@/utils/members'
+import { getMemberCity, memberBalances, withCityBalance } from '@/utils/memberCity'
 import { getSession, logout, saveSession } from '@/utils/session'
 
 const REVERSED = 'REVERSED'
@@ -65,6 +66,10 @@ export default {
     linesText() {
       return purchaseLinesText(this.purchase.lines)
     },
+    // Named only for a member with balances in several cities
+    cityText() {
+      return this.purchase.city && memberBalances().length > 1 ? ' (' + this.purchase.city.cityName + ')' : ''
+    },
     canUndo() {
       return this.isUndoWindowOpen && !this.isReversed
     }
@@ -85,9 +90,11 @@ export default {
         .finally(() => this.isUndoing = false)
     },
     showReversed(reversedPurchase) {
-      saveLastPurchase(reversedPurchase)
+      // The answer does not name the city: it is the one the purchase was made in
+      const city = this.purchase.city || getMemberCity()
+      saveLastPurchase({ ...reversedPurchase, city: city })
       this.purchase = getLastPurchase()
-      saveSession({ ...getSession(), balanceCents: reversedPurchase.balanceCents })
+      saveSession(withCityBalance(getSession(), city, reversedPurchase.balanceCents))
     },
     handleUndoError(error) {
       const errorCode = error.response && (error.response.data || {}).errorCode

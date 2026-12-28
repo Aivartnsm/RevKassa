@@ -19,6 +19,15 @@
       </select>
     </label>
     <label class="field">
+      Kodulinn
+      <select v-model="form.homeCityId" class="input-compact">
+        <option v-for="city in selectableCities" :key="city.cityId" :value="city.cityId">
+          {{ city.name }}{{ city.active ? '' : ' (mitteaktiivne)' }}
+        </option>
+      </select>
+    </label>
+    <!-- Only an admin makes someone an admin -->
+    <label v-if="isAdmin" class="field">
       Roll
       <select v-model="form.role" class="input-compact">
         <option value="MEMBER">Liige</option>
@@ -58,6 +67,9 @@
 </template>
 
 <script>
+import { defaultActiveCityId } from '@/utils/adminCity'
+import { isAdmin } from '@/utils/adminRights'
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export default {
@@ -69,6 +81,10 @@ export default {
       default: null
     },
     levels: {
+      type: Array,
+      required: true
+    },
+    cities: {
       type: Array,
       required: true
     },
@@ -97,6 +113,7 @@ export default {
   emits: ['event-save', 'event-cancel'],
   data() {
     return {
+      isAdmin: isAdmin(),
       form: this.formFor(this.member),
       validationMessage: '',
       validationField: ''
@@ -106,6 +123,10 @@ export default {
     // Active levels, plus the member's own level if it has been hidden meanwhile
     selectableLevels() {
       return this.levels.filter(level => level.active || (this.member && level.levelId === this.member.levelId))
+    },
+    // Active cities, plus the member's own home city if it has been deactivated meanwhile
+    selectableCities() {
+      return this.cities.filter(city => city.active || (this.member && city.cityId === this.member.homeCityId))
     },
     shownError() {
       return this.validationMessage || this.errorMessage
@@ -124,6 +145,11 @@ export default {
     levels() {
       if (this.form.levelId === null) {
         this.form.levelId = this.defaultLevelId()
+      }
+    },
+    cities() {
+      if (this.form.homeCityId === null) {
+        this.form.homeCityId = defaultActiveCityId(this.cities)
       }
     }
   },
@@ -152,7 +178,8 @@ export default {
         role: this.form.role,
         feeExempt: this.form.feeExempt,
         flatFeeClub: this.form.flatFeeClub,
-        levelId: this.form.levelId
+        levelId: this.form.levelId,
+        homeCityId: this.form.homeCityId
       }
       if (this.member) {
         request.active = this.form.active
@@ -162,7 +189,16 @@ export default {
     },
     formFor(member) {
       if (!member) {
-        return { displayName: '', email: '', role: 'MEMBER', active: true, feeExempt: false, flatFeeClub: false, levelId: this.defaultLevelId() }
+        return {
+          displayName: '',
+          email: '',
+          role: 'MEMBER',
+          active: true,
+          feeExempt: false,
+          flatFeeClub: false,
+          levelId: this.defaultLevelId(),
+          homeCityId: defaultActiveCityId(this.cities)
+        }
       }
       return {
         displayName: member.displayName,
@@ -171,7 +207,8 @@ export default {
         active: member.active,
         feeExempt: member.feeExempt,
         flatFeeClub: member.flatFeeClub,
-        levelId: member.levelId
+        levelId: member.levelId,
+        homeCityId: member.homeCityId
       }
     },
     defaultLevelId() {

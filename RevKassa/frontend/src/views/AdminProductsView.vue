@@ -3,8 +3,8 @@
     <div class="page-header">
       <h1>Tooted ja laoseis</h1>
       <div class="page-actions">
-        <router-link :to="{ name: 'admin-delivery' }" class="btn btn-secondary">Registreeri tarne</router-link>
-        <button type="button" class="btn btn-primary btn-header" @click="openNewProduct">Uus toode</button>
+        <router-link v-if="canDeliver" :to="{ name: 'admin-delivery' }" class="btn btn-secondary">Registreeri tarne</router-link>
+        <button v-if="canEdit" type="button" class="btn btn-primary btn-header" @click="openNewProduct">Uus toode</button>
       </div>
     </div>
 
@@ -30,10 +30,10 @@
     </section>
 
     <p v-if="isLoading" class="text-muted" role="status">Laen tooteid…</p>
-    <p v-else-if="products.length === 0 && !pageError" class="text-muted">Tooteid pole veel. Lisa esimene toode.</p>
+    <p v-else-if="products.length === 0 && !pageError" class="text-muted">Tooteid pole veel.{{ canEdit ? ' Lisa esimene toode.' : '' }}</p>
     <template v-else>
-      <p class="phone-hint text-muted">Puuduta toodet, et registreerida tarne, see üle lugeda, maha kanda või muuta.</p>
-      <ProductsTable :products="products" :toggling-id="togglingId"
+      <p v-if="canEdit" class="phone-hint text-muted">Puuduta toodet, et registreerida tarne, see üle lugeda, maha kanda või muuta.</p>
+      <ProductsTable :products="products" :can-edit="canEdit" :toggling-id="togglingId"
                      @event-edit="openEditProduct" @event-toggle="toggleVisibility" />
     </template>
   </main>
@@ -44,6 +44,7 @@ import AdminProductService from '@/api-services/AdminProductService'
 import ProductForm from '@/components/forms/ProductForm.vue'
 import LibraryPickerModal from '@/components/modals/LibraryPickerModal.vue'
 import ProductsTable from '@/components/tables/ProductsTable.vue'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { compareProducts, toProductUpdateRequest } from '@/utils/products'
 
@@ -54,6 +55,8 @@ export default {
   components: { LibraryPickerModal, ProductForm, ProductsTable },
   data() {
     return {
+      canEdit: canEdit('PRODUCTS'),
+      canDeliver: canEdit('DELIVERY'),
       // The product just created, until another message replaces its one
       newProduct: null,
       isPickerOpen: false,

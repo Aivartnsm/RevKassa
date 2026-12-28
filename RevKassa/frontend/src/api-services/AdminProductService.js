@@ -1,13 +1,14 @@
 import axios from 'axios'
+import { withAdminCity } from '@/utils/adminCity'
 
 export default {
   // All products including hidden ones, in sort order
   getProducts() {
-    return axios.get('/api/admin/products')
+    return axios.get('/api/admin/products', { params: withAdminCity() })
   },
   // { name, style, volumeMl, priceCents, costCents, lowStockThreshold, sortOrder, active }
   createProduct(product) {
-    return axios.post('/api/admin/products', product)
+    return axios.post('/api/admin/products', product, { params: withAdminCity() })
   },
   // Same fields plus the version that was loaded (409 if someone saved in between)
   updateProduct(productId, product) {

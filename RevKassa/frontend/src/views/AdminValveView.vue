@@ -2,8 +2,8 @@
   <main class="admin-page valve-admin-page">
     <h1>Valve</h1>
     <p class="text-muted">
-      Valves olev liige loeb üle õlled ja kassa ning jätab märkused järgmisele. Vali, kelle liikmetel on menüüs
-      "Valve"; adminid näevad seda alati.
+      Valves olev liige loeb üle õlled ja kassa ning jätab märkused järgmisele. Menüüs on "Valve" allpool
+      märgitud tasemete liikmetel; adminid näevad seda alati.
     </p>
 
     <section class="card levels-card" aria-labelledby="levels-title">
@@ -13,13 +13,13 @@
       <form v-else-if="levels.length > 0" class="levels-form" novalidate @submit.prevent="saveLevels">
         <fieldset class="levels" aria-label="Liikmetasemed">
           <label v-for="level in levels" :key="level.levelId" class="level-option">
-            <input v-model="selectedLevelIds" type="checkbox" :value="level.levelId">
+            <input v-model="selectedLevelIds" type="checkbox" :value="level.levelId" :disabled="!canEdit">
             <span>{{ level.name }}<span v-if="!level.active" class="text-muted"> (kasutusest maas)</span></span>
           </label>
         </fieldset>
         <div class="levels-footer">
           <span v-if="selectedLevelIds.length === 0" class="text-muted">Valvet saavad pidada ainult adminid.</span>
-          <button type="submit" class="btn btn-primary" :disabled="isSavingLevels || !hasChanges">Salvesta</button>
+          <button v-if="canEdit" type="submit" class="btn btn-primary" :disabled="isSavingLevels || !hasChanges">Salvesta</button>
         </div>
         <p v-if="levelsMessage" class="form-success" role="status">{{ levelsMessage }}</p>
       </form>
@@ -60,6 +60,7 @@
 
 <script>
 import AdminValveService from '@/api-services/AdminValveService'
+import { canEdit } from '@/utils/adminRights'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro } from '@/utils/format'
 
@@ -67,6 +68,7 @@ export default {
   name: 'AdminValveView',
   data() {
     return {
+      canEdit: canEdit('VALVE'),
       levels: [],
       selectedLevelIds: [],
       isLoadingLevels: false,

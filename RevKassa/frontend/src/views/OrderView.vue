@@ -17,7 +17,8 @@ import ProductService from '@/api-services/ProductService'
 import OrderPanel from '@/components/common/OrderPanel.vue'
 import { getBasket, keepOnly } from '@/utils/basket'
 import { getErrorMessageFor } from '@/utils/errorMessages'
-import { getSession, SESSION_CHANGED_EVENT } from '@/utils/session'
+import { memberBalanceCents } from '@/utils/memberCity'
+import { SESSION_CHANGED_EVENT } from '@/utils/session'
 
 export default {
   name: 'OrderView',
@@ -47,8 +48,7 @@ export default {
       this.$router.push({ name: 'done' })
     },
     refreshBalance() {
-      const session = getSession()
-      this.balanceCents = session ? session.balanceCents : 0
+      this.balanceCents = memberBalanceCents()
     }
   },
   beforeMount() {

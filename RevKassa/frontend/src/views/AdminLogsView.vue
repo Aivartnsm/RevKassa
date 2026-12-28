@@ -15,6 +15,13 @@
         Kuni
         <input v-model="filters.to" type="date" class="input-compact" :aria-invalid="isRangeInvalid">
       </label>
+      <label v-if="cities.length > 1" class="field">
+        Linn
+        <select v-model="filters.cityId" class="input-compact">
+          <option v-if="seesAllCities" value="">Kõik</option>
+          <option v-for="city in cities" :key="city.cityId" :value="city.cityId">{{ city.name }}</option>
+        </select>
+      </label>
       <label class="field">
         Kes
         <select v-model="filters.actorId" class="input-compact">
@@ -63,12 +70,12 @@
               <span class="text-muted category">{{ categoryLabel(entry.category) }}</span>
             </td>
             <td>
-              <router-link v-if="entry.targetType === 'MEMBER' && entry.targetId"
-                           :to="{ name: 'admin-member', params: { id: entry.targetId } }">{{ entry.targetName }}</router-link>
-              <router-link v-else-if="entry.targetType === 'PRODUCT' && entry.targetId"
-                           :to="{ name: 'admin-product', params: { id: entry.targetId } }">{{ entry.targetName }}</router-link>
-              <router-link v-else-if="entry.targetType === 'EVENT' && entry.targetId"
-                           :to="{ name: 'admin-event', params: { id: entry.targetId } }">{{ entry.targetName }}</router-link>
+              <AdminLink v-if="entry.targetType === 'MEMBER' && entry.targetId"
+                           :to="{ name: 'admin-member', params: { id: entry.targetId } }">{{ entry.targetName }}</AdminLink>
+              <AdminLink v-else-if="entry.targetType === 'PRODUCT' && entry.targetId"
+                           :to="{ name: 'admin-product', params: { id: entry.targetId } }">{{ entry.targetName }}</AdminLink>
+              <AdminLink v-else-if="entry.targetType === 'EVENT' && entry.targetId"
+                           :to="{ name: 'admin-event', params: { id: entry.targetId } }">{{ entry.targetName }}</AdminLink>
               <template v-else>{{ entry.targetName }}</template>
             </td>
             <td class="details">{{ entry.details }}</td>
@@ -83,20 +90,30 @@
 </template>
 
 <script>
+import AdminCityService from '@/api-services/AdminCityService'
 import AdminLogService from '@/api-services/AdminLogService'
 import AdminMemberService from '@/api-services/AdminMemberService'
+import AdminLink from '@/components/common/AdminLink.vue'
+import { getAdminCityId, seesAllCities } from '@/utils/adminCity'
+import { canView } from '@/utils/adminRights'
 import { actionLabel, actorLabel, CATEGORY_LABELS, categoryLabel, loginMethodLabel } from '@/utils/auditLog'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate } from '@/utils/format'
+import { getSession } from '@/utils/session'
 
 // Wait this long after the last key before searching, so typing a name sends one request, not one per letter
 const SEARCH_DELAY_MS = 350
 
 export default {
   name: 'AdminLogsView',
+  components: { AdminLink },
   data() {
+    const allCities = seesAllCities(getSession(), 'LOGS')
     return {
-      filters: { from: '', to: '', actorId: '', category: '', search: '' },
+      seesAllCities: allCities,
+      cities: [],
+      // Logins and shared data have no city: they are only in the list of all cities
+      filters: { from: '', to: '', cityId: allCities ? '' : getAdminCityId(), actorId: '', category: '', search: '' },
       searchText: '',
       searchTimerId: null,
       members: [],
@@ -163,6 +180,12 @@ export default {
         .then(response => this.members = response.data)
         .catch(() => this.members = [])
     },
+    // Likewise only the "Linn" choice is missing without it
+    loadCities() {
+      AdminCityService.getCities()
+        .then(response => this.cities = response.data.filter(city => canView('LOGS', city.cityId)))
+        .catch(() => this.cities = [])
+    },
     actionLabel(action) {
       return actionLabel(action)
     },
@@ -181,6 +204,7 @@ export default {
   },
   beforeMount() {
     this.loadMembers()
+    this.loadCities()
     this.load(0)
   },
   beforeUnmount() {

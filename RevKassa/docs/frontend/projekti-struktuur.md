@@ -27,6 +27,10 @@ frontend/src/
 ├── utils/
 │   ├── format.js            formatEuro(cents), formatDate(value, 'date' | 'short' | 'dateTime')
 │   ├── session.js           sisselogitud liikme info sessionStorage'is
+│   ├── adminCity.js         admini lehtede valitud linn (cityId admini päringutes)
+│   ├── adminPages.js        admini lehed rühmade kaupa ja rolli õigused
+│   ├── adminRights.js       mida sisselogitud liige admini lehtedel valitud linnas tohib
+│   ├── memberCity.js        liikme ostulinn ja saldod linna kaupa
 │   ├── basket.js            ostukorv sessionStorage'is
 │   └── idleLogout.js        tegevusetuse taimer
 └── assets/                  main.css (värvid, fondid, põhistiilid), brand/ (vapp, sirkel)
@@ -42,6 +46,8 @@ frontend/src/
 - **Jagatud olek:**
   - andmed liiguvad vanemalt lapsele **props**-iga ja tagasi **emit**-iga;
   - sisselogitud liikme info (nimi, roll, saldo) on `sessionStorage`'is (`utils/session.js`), tõde on alati `GET /api/me`;
+  - admini valitud linn on `utils/adminCity.js`-is (vahelehe kaupa); linnaga admini päring saab selle `withAdminCity()` abil ja linna vahetamisel ehitab `App.vue` lehe uuesti;
+  - liikme ostulinn on `utils/memberCity.js`-is; `localStorage`'is on ainult liikme id ja viimati valitud linn;
   - ostukorv on `sessionStorage`'is (`utils/basket.js`), sest see peab ostu- ja tellimusvaate vahel alles jääma; väljalogimisel see tühjendatakse.
   - **väljalogimine käib alati läbi `utils/session.js` `logout()`-i** (nupp, `/done`, tegevusetus, 401): see tühjendab kogu `sessionStorage`'i ka siis, kui serveri päring ebaõnnestub. Baaritahvlit kasutavad järjest eri inimesed — eelmise liikme nimi, saldo ega ostukorv ei tohi järgmisele näha jääda. `localStorage`'it liikme andmete jaoks ei kasutata; PIN-i ja parooli ei salvestata kuskile.
   - Pinia't, composable'eid ega UI raamistikku ei kasutata.

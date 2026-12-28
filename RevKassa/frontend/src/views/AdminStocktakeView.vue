@@ -2,9 +2,9 @@
   <main class="admin-page">
     <div class="page-header">
       <h1>Inventuur</h1>
-      <router-link :to="{ name: 'admin-products' }" class="btn btn-secondary">Tooted</router-link>
+      <router-link v-if="canViewProducts" :to="{ name: 'admin-products' }" class="btn btn-secondary">Tooted</router-link>
     </div>
-    <p class="text-muted">
+    <p v-if="canEdit" class="text-muted">
       Loe üle, mis külmikus ja laos tegelikult on. Tühjaks jäetud rida jäetakse vahele. Erinevused salvestatakse
       parandustena.
     </p>
@@ -32,8 +32,8 @@
               <tr>
                 <th>Toode</th>
                 <th class="num">Süsteemis</th>
-                <th>Loetud</th>
-                <th class="num">Vahe</th>
+                <th v-if="canEdit">Loetud</th>
+                <th v-if="canEdit" class="num">Vahe</th>
               </tr>
             </thead>
             <tbody>
@@ -42,23 +42,23 @@
                   {{ product.name }}<span v-if="!product.active" class="text-muted"> (peidetud)</span>
                 </td>
                 <td class="num">{{ product.stockQty }}</td>
-                <td>
+                <td v-if="canEdit">
                   <input v-model="counted[product.id]" class="input-compact" inputmode="numeric" placeholder="—"
                          :aria-label="'Loetud: ' + product.name" :aria-invalid="invalidIds.includes(product.id)">
                 </td>
-                <td class="num difference" :class="differenceClass(product)">{{ differenceText(product) }}</td>
+                <td v-if="canEdit" class="num difference" :class="differenceClass(product)">{{ differenceText(product) }}</td>
               </tr>
             </tbody>
           </table>
         </div>
         <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
-        <div class="form-footer">
+        <div v-if="canEdit" class="form-footer">
           <span class="text-muted">{{ countedProductsText }}</span>
           <button type="submit" class="btn btn-primary" :disabled="isSaving">Salvesta inventuur</button>
         </div>
       </form>
 
-      <section class="write-off" aria-labelledby="write-off-title">
+      <section v-if="canEdit" class="write-off" aria-labelledby="write-off-title">
         <h2 id="write-off-title">Kanna maha</h2>
         <p class="text-muted">
           Katki läinud, aegunud või ära visatud kaup. Laoseis väheneb kohe ja põhjus jääb laoajalukku.
@@ -75,6 +75,7 @@
 import AdminProductService from '@/api-services/AdminProductService'
 import AdminStockService from '@/api-services/AdminStockService'
 import WriteOffForm from '@/components/forms/WriteOffForm.vue'
+import { canEdit, canView } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { parseWholeNumberInput } from '@/utils/format'
 
@@ -85,6 +86,8 @@ export default {
   components: { WriteOffForm },
   data() {
     return {
+      canEdit: canEdit('STOCKTAKE'),
+      canViewProducts: canView('PRODUCTS'),
       products: [],
       // productId → counted quantity as typed ('' = not counted)
       counted: {},

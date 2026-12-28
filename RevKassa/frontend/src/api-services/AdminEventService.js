@@ -1,15 +1,16 @@
 import axios from 'axios'
+import { withAdminCity } from '@/utils/adminCity'
 
 const BASE = '/api/admin/events'
 
 export default {
   // Summaries: draft and published first (soonest first), then closed and cancelled
   getEvents() {
-    return axios.get(BASE)
+    return axios.get(BASE, { params: withAdminCity() })
   },
   // { name, startsAt, location, description } → the detail; created as a draft
   createEvent(event) {
-    return axios.post(BASE, event)
+    return axios.post(BASE, event, { params: withAdminCity() })
   },
   // The detail: fee periods, participants and budget
   getEvent(eventId) {

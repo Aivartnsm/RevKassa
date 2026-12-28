@@ -1,8 +1,9 @@
 <template>
   <div class="app" :class="layoutClass">
     <MemberNavigation v-if="$route.meta.member" />
-    <AdminNavigation v-else-if="$route.meta.admin" />
-    <router-view />
+    <AdminNavigation v-else-if="$route.meta.admin" :city-id="adminCityId" />
+    <!-- Another city: the admin page is built again, so everything on it is loaded for that city -->
+    <router-view :key="$route.meta.admin ? 'city-' + adminCityId : 'member'" />
   </div>
 </template>
 
@@ -10,6 +11,8 @@
 import MeService from '@/api-services/MeService'
 import AdminNavigation from '@/navigation/AdminNavigation.vue'
 import MemberNavigation from '@/navigation/MemberNavigation.vue'
+import { ADMIN_CITY_CHANGED_EVENT, getAdminCityId } from '@/utils/adminCity'
+import { canOpenRoute, firstAllowedRouteName } from '@/utils/adminRights'
 import { start as startIdleTimer, stop as stopIdleTimer } from '@/utils/idleLogout'
 import { getSession, idleMinutesFor, logout, saveSession, SESSION_CHANGED_EVENT } from '@/utils/session'
 
@@ -23,6 +26,7 @@ export default {
   components: { AdminNavigation, MemberNavigation },
   data() {
     return {
+      adminCityId: getAdminCityId(),
       idleTimeoutMs: 0,
       lastKeepAliveAt: 0
     }
@@ -40,6 +44,7 @@ export default {
     // A page change counts as activity too
     $route() {
       this.syncIdleTimer()
+      this.adminCityId = getAdminCityId()
     }
   },
   methods: {
@@ -64,16 +69,28 @@ export default {
         .then(response => saveSession(response.data))
         .catch(() => this.lastKeepAliveAt = 0)
     },
+    // Also after a login, and when a role was taken away. A page that does not open in the chosen city is left first:
+    // the city then changes together with the page (see $route), so the old one is not loaded again just to be refused.
+    syncAdminCity() {
+      if (getSession() !== null && this.$route.meta.admin && !canOpenRoute(this.$route.meta)) {
+        this.$router.replace({ name: firstAllowedRouteName() || 'buy' })
+        return
+      }
+      this.adminCityId = getAdminCityId()
+    },
     handleSessionChanged() {
       this.syncIdleTimer()
+      this.syncAdminCity()
     }
   },
   beforeMount() {
     window.addEventListener(SESSION_CHANGED_EVENT, this.handleSessionChanged)
+    window.addEventListener(ADMIN_CITY_CHANGED_EVENT, this.syncAdminCity)
     this.syncIdleTimer()
   },
   beforeUnmount() {
     window.removeEventListener(SESSION_CHANGED_EVENT, this.handleSessionChanged)
+    window.removeEventListener(ADMIN_CITY_CHANGED_EVENT, this.syncAdminCity)
     stopIdleTimer()
   }
 }

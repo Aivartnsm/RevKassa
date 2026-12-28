@@ -68,6 +68,10 @@ export default {
     event: {
       type: Object,
       required: true
+    },
+    canEdit: {
+      type: Boolean,
+      default: true
     }
   },
   // event-saved: the event after saving (new version); event-reload: after a conflict
@@ -86,7 +90,7 @@ export default {
   },
   computed: {
     editable() {
-      return this.event.editable
+      return this.canEdit && this.event.editable
     },
     // The same levels are in every period
     levels() {

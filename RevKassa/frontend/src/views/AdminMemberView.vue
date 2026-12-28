@@ -9,12 +9,15 @@
       <div>
         <h1>{{ member.displayName }}</h1>
         <p class="text-muted">
-          {{ roleLabel(member.role) }} · {{ member.levelName }} · {{ member.active ? 'Aktiivne' : 'Mitteaktiivne' }} · {{ member.email }}
+          {{ roleLabel(member.role) }} · {{ member.levelName }} · {{ member.homeCityName }} · {{ member.active ? 'Aktiivne' : 'Mitteaktiivne' }} · {{ member.email }}
+          <template v-if="!canManage">
+            {{ member.feeExempt ? '· Vabastatud liikmemaksust' : '' }} {{ member.flatFeeClub ? '· 35€ klubi' : '' }}
+          </template>
         </p>
       </div>
 
       <div class="balance-card" :class="member.balanceCents < 0 ? 'balance-card--debt' : 'balance-card--prepaid'">
-        <span class="text-muted">{{ member.balanceCents < 0 ? 'Võlg' : 'Ettemaks' }}</span>
+        <span class="text-muted">{{ member.balanceCents < 0 ? 'Võlg' : 'Ettemaks' }}{{ cityLabel }}</span>
         <span class="balance-amount">{{ formatEuro(Math.abs(member.balanceCents)) }}</span>
       </div>
 
@@ -25,7 +28,8 @@
       </div>
       <p v-else-if="pageError" class="alert-danger" role="alert">{{ pageError }}</p>
 
-      <div class="quick-actions">
+      <p v-if="canEdit && !canManage" class="card text-muted">Sellel liikmel on admini õigusi: tema andmeid, PIN-i ja parooli linki saab muuta ainult admin.</p>
+      <div v-if="canManage" class="quick-actions">
         <button type="button" class="btn btn-secondary" :disabled="isBusy" @click="resetPin">Uus PIN</button>
         <button v-if="member.active" type="button" class="btn btn-secondary" :disabled="isBusy" @click="sendInvite">
           {{ member.passwordSet ? 'Saada parooli link' : 'Saada kutse uuesti' }}
@@ -33,14 +37,19 @@
         <span v-if="!member.passwordSet" class="text-muted password-note">Parool määramata: liige logib sisse ainult PIN-iga.</span>
       </div>
 
-      <section class="card section" aria-labelledby="edit-title">
+      <section v-if="canManage" class="card section" aria-labelledby="edit-title">
         <h2 id="edit-title">Muuda andmeid</h2>
-        <MemberForm :member="member" :levels="levels" :can-cancel="false" save-label="Salvesta andmed" :is-saving="isBusy"
+        <MemberForm :member="member" :levels="levels" :cities="cities" :can-cancel="false" save-label="Salvesta andmed" :is-saving="isBusy"
                     :error-message="editError.message" :server-invalid-field="editError.field" @event-save="updateMember" />
       </section>
 
-      <section class="card section" aria-labelledby="adjust-title">
-        <h2 id="adjust-title">Korrigeeri saldot</h2>
+      <section v-if="isAdmin" class="card section" aria-labelledby="roles-title">
+        <h2 id="roles-title">Rollid</h2>
+        <MemberRolesForm :member="member" @event-saved="setRoles" />
+      </section>
+
+      <section v-if="canEdit" class="card section" aria-labelledby="adjust-title">
+        <h2 id="adjust-title">Korrigeeri saldot{{ cityLabel }}</h2>
         <form class="adjust-form" novalidate @submit.prevent="addAdjustment">
           <label class="field field--amount">
             Summa (€, miinusega tasu)
@@ -58,8 +67,8 @@
       </section>
 
       <section class="card section" aria-labelledby="purchases-title">
-        <h2 id="purchases-title">Ostud</h2>
-        <p class="text-muted hint">
+        <h2 id="purchases-title">Ostud{{ cityLabel }}</h2>
+        <p v-if="isAdmin" class="text-muted hint">
           Admin saab ostu tühistada igal ajal. Ost märgitakse tühistatuks, summa tagastatakse saldole ja joogid lattu –
           midagi ei kustutata.
         </p>
@@ -78,7 +87,7 @@
                 <StatusPill v-else label="Tehtud" tone="neutral" />
                 <template v-if="purchase.reversedAt"> {{ formatDate(purchase.reversedAt) }} · {{ purchase.reversedByName }}</template>
               </span>
-              <template v-if="purchase.status === 'COMPLETED'">
+              <template v-if="isAdmin && purchase.status === 'COMPLETED'">
                 <span v-if="confirmingPurchaseId === purchase.purchaseId" class="confirm-undo">
                   <span>Tühistada?</span>
                   <button type="button" class="btn btn-secondary btn-small" @click="confirmingPurchaseId = null">Loobu</button>
@@ -95,8 +104,8 @@
                 @click="loadPurchases(purchasePage + 1)">Laadi veel</button>
       </section>
 
-      <section class="card section" aria-labelledby="invoices-title">
-        <h2 id="invoices-title">Arved</h2>
+      <section v-if="canViewInvoices" class="card section" aria-labelledby="invoices-title">
+        <h2 id="invoices-title">Arved{{ cityLabel }}</h2>
         <p v-if="invoices.length === 0" class="text-muted">Arveid pole saadetud.</p>
         <InvoiceList :invoices="invoices" :show-member="false" @event-updated="replaceInvoice" />
         <button v-if="hasMoreInvoices" type="button" class="btn btn-secondary" @click="loadInvoices(invoicePage + 1)">Laadi veel</button>
@@ -108,14 +117,18 @@
 </template>
 
 <script>
+import AdminCityService from '@/api-services/AdminCityService'
 import AdminLevelService from '@/api-services/AdminLevelService'
 import AdminInvoiceService from '@/api-services/AdminInvoiceService'
 import AdminMemberService from '@/api-services/AdminMemberService'
 import PurchaseService from '@/api-services/PurchaseService'
 import StatusPill from '@/components/common/StatusPill.vue'
 import MemberForm from '@/components/forms/MemberForm.vue'
+import MemberRolesForm from '@/components/forms/MemberRolesForm.vue'
 import NewPinModal from '@/components/modals/NewPinModal.vue'
 import InvoiceList from '@/components/tables/InvoiceList.vue'
+import { adminCityLabel } from '@/utils/adminCity'
+import { canEdit, canManageMember, canView, isAdmin } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro, parseSignedEuroInput } from '@/utils/format'
 import { memberErrorFor, purchaseLinesText, ROLE_LABELS } from '@/utils/members'
@@ -125,11 +138,16 @@ const MAX_ADJUSTMENT_CENTS = 10000000
 
 export default {
   name: 'AdminMemberView',
-  components: { InvoiceList, MemberForm, NewPinModal, StatusPill },
+  components: { InvoiceList, MemberForm, MemberRolesForm, NewPinModal, StatusPill },
   data() {
     return {
       member: null,
+      // Only an admin gives roles and undoes another member's purchase
+      isAdmin: isAdmin(),
+      canEdit: canEdit('MEMBERS'),
+      canViewInvoices: canView('INVOICES'),
       levels: [],
+      cities: [],
       isLoading: false,
       loadError: '',
       isBusy: false,
@@ -152,6 +170,13 @@ export default {
   computed: {
     memberId() {
       return Number(this.$route.params.id)
+    },
+    canManage() {
+      return canManageMember(this.member)
+    },
+    // The balance, purchases and invoices are those of the city chosen in the menu
+    cityLabel() {
+      return adminCityLabel(this.cities)
     }
   },
   methods: {
@@ -159,9 +184,10 @@ export default {
     loadMember() {
       this.isLoading = true
       this.isConflict = false
-      return Promise.all([AdminMemberService.getMembers(), AdminLevelService.getLevels()])
-        .then(([members, levels]) => {
+      return Promise.all([AdminMemberService.getMembers(), AdminLevelService.getLevels(), AdminCityService.getCities()])
+        .then(([members, levels, cities]) => {
           this.levels = levels.data
+          this.cities = cities.data
           this.member = members.data.find(member => member.memberId === this.memberId) || null
           this.loadError = this.member === null ? 'Sellist liiget ei leitud.' : ''
         })
@@ -204,6 +230,10 @@ export default {
           this.editError = shown.isConflict ? { message: '', field: '' } : shown
         })
         .finally(() => this.isBusy = false)
+    },
+    // Only the roles are replaced: a new member object would empty what is typed in the edit form
+    setRoles(updated) {
+      this.member.roles = updated.roles
     },
     // The PIN changes the member's version: loaded again so the edit form stays valid
     resetPin() {
@@ -301,7 +331,9 @@ export default {
   beforeMount() {
     this.loadMember()
     this.loadPurchases(0)
-    this.loadInvoices(0)
+    if (this.canViewInvoices) {
+      this.loadInvoices(0)
+    }
   }
 }
 </script>
