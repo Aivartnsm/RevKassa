@@ -72,6 +72,8 @@ class PaymentConcurrencyTest {
         List<Long> memberIds = List.of(payer.getId(), admin.getId());
         transactionTemplate.executeWithoutResult(status -> {
             delete("delete from AccountEntry e where e.member.id in :ids", memberIds);
+            delete("delete from Claim x where x.member.id in :ids", memberIds);
+            delete("delete from Receipt x where x.member.id in :ids", memberIds);
             delete("delete from Payment p where p.member.id in :ids", memberIds);
             delete("delete from AuditLog a where a.actor.id in :ids", memberIds);
             delete("delete from Member m where m.id in :ids", memberIds);

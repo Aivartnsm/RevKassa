@@ -29,6 +29,10 @@ erDiagram
     member |o--o| organisation : "last updated"
     member ||--o{ account_entry : "balance history"
     member ||--o{ member_balance : "balance per city"
+    member ||--o{ claim : owes
+    member |o--o{ receipt : paid
+    claim |o--o{ account_entry : "changes the balance"
+    receipt |o--o{ account_entry : "changes the balance"
     city ||--o{ member_balance : "owed to"
     member ||--o{ member_favourite : stars
     product ||--o{ member_favourite : "starred as"
@@ -162,6 +166,7 @@ Pilt on andmebaasis, et öine varukoopia sisaldaks ka pilte. Pildi eemaldamisel 
 | reversed_by | bigint FK member | liige ise või admin |
 | payment_method | text not null default `BALANCE` | `BALANCE` (saldolt) \| `CASH` (sularahas kassasse: saldo ei muutu, raha läheb `cash_movement`-i) |
 | request_id | uuid | unikaalne; kliendi genereeritud ostu id — sama id uuesti (katkenud ühendus, topeltvajutus) tagastab juba salvestatud ostu, uut ei tehta |
+| position | bigint not null | unikaalne; koht nõuetega ühises järjekorras (`ledger_position_seq`, B57) |
 
 ### purchase_line
 | veerg | tüüp | märkused |
@@ -231,15 +236,63 @@ Rea puudumine tähendab saldot 0. Linnade saldod ei tasaarveldu: võlga ühes li
 | id | bigint PK | |
 | member_id | bigint not null FK member | |
 | city_id | bigint not null FK city | linn, mille saldot rida muudab: ostu, makse, tasu või ürituse linn; parandusel admini valitud linn (B53) |
-| type | text not null | `PURCHASE` \| `PURCHASE_REVERSAL` \| `PAYMENT` \| `ADJUSTMENT` \| `MEMBERSHIP_FEE` \| `MEMBERSHIP_FEE_WAIVER` \| `EVENT_FEE` \| `EVENT_FEE_REVERSAL` |
+| type | text not null | `PURCHASE` \| `PURCHASE_REVERSAL` \| `PAYMENT` \| `ADJUSTMENT` \| `MEMBERSHIP_FEE` \| `MEMBERSHIP_FEE_WAIVER` \| `EVENT_FEE` \| `EVENT_FEE_REVERSAL` \| `CLAIM` \| `RECEIPT` |
 | amount_cents | bigint not null | märgiga, ≠ 0: ost ja tasu negatiivsed, makse ja tühistus positiivsed |
 | purchase_id | bigint FK purchase | `PURCHASE*` jaoks |
 | payment_id | bigint FK payment | `PAYMENT` jaoks, unikaalne |
 | membership_charge_id | bigint FK membership_charge | `MEMBERSHIP_FEE*` jaoks; unikaalne koos `type`-iga (üks tasu- ja üks tühistusrida tasu kohta) |
 | event_participant_id | bigint FK event_participant | `EVENT_FEE*` jaoks |
+| claim_id | bigint FK claim | nõue, mille rida tekitas või muutis (B57) |
+| receipt_id | bigint FK receipt | sama laekumise kohta; igal real peale `PURCHASE*` on täpselt üks neist kahest |
 | note | text | kohustuslik `ADJUSTMENT` ja `MEMBERSHIP_FEE_WAIVER` puhul |
 | created_by | bigint FK member | null = kirjutas rakendus ise (kuine tasutöö) |
 | created_at | timestamptz not null | |
+
+### claim (nõuded, B57)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| member_id | bigint not null FK member | |
+| city_id | bigint not null FK city | kelle saldos nõue on |
+| position | bigint not null | unikaalne, `ledger_position_seq`; laekumised katavad nõudeid ja oste selles järjekorras, mitte kuupäeva järgi |
+| amount_cents | bigint not null | positiivne = liige võlgneb; 0 ja negatiivne (parandus) lubatud |
+| description | text not null | "Mis" |
+| claim_date | date not null | |
+| due_date | date not null | vaikimisi `claim_date` + `revkassa.claim.due-days` (21) |
+| source | text | nt "Lisatud 01.12", "Parandus" |
+| note | text | laekuri märkus |
+| type | text not null | `MANUAL` \| `DUES` \| `REPART` \| `EVENT` \| `IMPORT` |
+| batch_id | uuid | koos lisatud nõuetel sama |
+| created_by | bigint FK member | null = rakendus ise |
+| created_at | timestamptz not null | |
+| version | bigint not null | optimistlik lukk |
+| deleted_at, deleted_by | timestamptz, bigint FK member | kustutatud rida jääb alles, aga ei loe kusagil |
+
+Jääki, staatust ja täieliku tasumise kuupäeva ei salvestata: `ClaimRepository.findStates` arvutab need (LAEKURI-TABEL.md 1, 4, 11).
+
+### receipt (laekumised, B57)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| member_id | bigint FK member | null = maksja teadmata: ei muuda kellegi saldot |
+| city_id | bigint not null FK city | |
+| position | bigint not null | unikaalne, sama jada mis nõuetel |
+| amount_cents | bigint not null | negatiivne = tagasimakse |
+| description | text | pangaselgitus või paranduse põhjus |
+| receipt_date | date not null | |
+| source | text | allika nimi; tekst, mitte viide, et imporditud read jääksid muutmata |
+| transaction_type | text | tehinguliik |
+| created_by, created_at, version, deleted_at, deleted_by | | nagu `claim` |
+
+Kasutamata osa ja staatus: `ReceiptRepository.findStates` (LAEKURI-TABEL.md 2, 11).
+
+### receipt_source (laekumise allikad, B57)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| name | text not null | `lower(name)` unikaalne |
+| report_group | text not null | `SWED_TARTU` \| `SWED_TALLINN` \| `OTHER`; nimekirjas puuduv allikas loeb rühma `OTHER` |
+| active | boolean not null | |
 
 ### stock_movement (laopearaamat)
 | veerg | tüüp | märkused |
@@ -525,7 +578,9 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `purchase (city_id, created_at desc)` — linna viimased ostud ja müügiaruanne; `purchase (member_id, created_at desc)`
 - `payment (city_id, status, reported_at)` — admini "ootel" nimekiri; `payment (member_id, status, reported_at desc)` — liikme maksed
 - `member_balance (member_id, city_id)` unikaalne (PK); `member_balance (city_id)` — linna võlglased
-- `account_entry (member_id, created_at desc)` — liikme ajalugu
+- `account_entry (member_id, created_at desc)` — liikme ajalugu; `(claim_id)`, `(receipt_id)`, `(event_participant_id)`
+- `claim (position)`, `receipt (position)`, `purchase (position)` unikaalsed; `claim` ja `receipt (member_id, city_id, position)`; `claim (batch_id)`
+- `receipt_source (lower(name))` unikaalne
 - `stock_movement (product_id, created_at desc)`
 - `cash_movement (city_id, created_at desc, id desc)`; `cash_movement (purchase_id, type)` unikaalne, kui `purchase_id` pole null
 - `member_favourite (member_id, position)` unikaalne
@@ -548,6 +603,9 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 
 ## Invariandid (kontrollitakse testides)
 - `member_balance.balance_cents = sum(account_entry.amount_cents)` liikme ja linna kohta.
+- `member_balance.balance_cents` = laekumised − nõuded − `COMPLETED` saldoostud liikme ja linna kohta (kustutatud read ei loe).
+- Nõude `account_entry` ridade summa on `-amount_cents`, laekumisel `+amount_cents`; kustutatud nõudel ja laekumisel ning
+  teadmata maksjaga laekumisel 0.
 - `account_entry.city_id` on seotud ostu, makse, tasu või ürituse linn.
 - `product.stock_qty = sum(stock_movement.quantity_delta)` toote kohta.
 - Ostu iga rea toode on ostu linnast (`product.city_id = purchase.city_id`).

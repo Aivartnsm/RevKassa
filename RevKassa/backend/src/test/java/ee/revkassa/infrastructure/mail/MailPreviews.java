@@ -33,7 +33,7 @@ public final class MailPreviews {
         Path folder = Path.of(args.length > 0 ? args[0] : "build/mail-previews");
         Files.createDirectories(folder);
         MailTemplates templates = new MailTemplates(sampleOrganisationRepository(), new RevkassaProperties(
-                "https://kassa.revelia.ee", new RevkassaProperties.Mail("kassa@revelia.ee", null), new RevkassaProperties.Invoice(14)));
+                "https://kassa.revelia.ee", new RevkassaProperties.Mail("kassa@revelia.ee", null), new RevkassaProperties.Invoice(14), new RevkassaProperties.Claim(21)));
 
         write(folder, "password-invite", templates.render("rasmus@example.org", "RevKassa: määra oma parool", "password-invite",
                 Map.of("name", "Rasmus Pärn", "link", LINK)));

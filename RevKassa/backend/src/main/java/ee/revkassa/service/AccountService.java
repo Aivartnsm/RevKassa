@@ -17,6 +17,8 @@ import java.time.OffsetDateTime;
  * the sum of the member's rows in the city. Cities never mix: a debt in one is not covered by a prepayment in another.
  * The balance is changed with one SQL statement, so parallel postings to the same member never lose an update and
  * never touch the member's own row. There is no balance limit.
+ * Every row except a purchase's also makes or changes a claim or a receipt (ClaimRecorder), so a balance is always
+ * receipts - claims - purchases too.
  */
 @Slf4j
 @Service
@@ -25,6 +27,7 @@ public class AccountService {
 
     private final AccountEntryRepository accountEntryRepository;
     private final MemberBalanceRepository memberBalanceRepository;
+    private final ClaimRecorder claimRecorder;
     private final Clock clock;
 
     /**
@@ -32,7 +35,9 @@ public class AccountService {
      */
     @Transactional
     public long post(AccountPosting posting) {
-        AccountEntry entry = accountEntryRepository.save(createEntry(posting));
+        AccountEntry entry = createEntry(posting);
+        claimRecorder.linkTo(entry);
+        accountEntryRepository.save(entry);
         Long memberId = posting.member().getId();
         Long cityId = posting.city().getId();
         memberBalanceRepository.add(memberId, cityId, posting.amountCents());
@@ -52,6 +57,8 @@ public class AccountService {
         entry.setPayment(posting.payment());
         entry.setMembershipCharge(posting.membershipCharge());
         entry.setEventParticipant(posting.eventParticipant());
+        entry.setClaim(posting.claim());
+        entry.setReceipt(posting.receipt());
         entry.setNote(posting.note());
         entry.setCreatedBy(posting.createdBy());
         entry.setCreatedAt(OffsetDateTime.now(clock));

@@ -17,7 +17,10 @@ public enum AccountEntryTypeEnum {
     MEMBERSHIP_FEE(AmountSignEnum.NEGATIVE, AccountEntryLinkEnum.MEMBERSHIP_CHARGE, false),
     MEMBERSHIP_FEE_WAIVER(AmountSignEnum.POSITIVE, AccountEntryLinkEnum.MEMBERSHIP_CHARGE, true),
     EVENT_FEE(AmountSignEnum.NEGATIVE, AccountEntryLinkEnum.EVENT_PARTICIPANT, false),
-    EVENT_FEE_REVERSAL(AmountSignEnum.POSITIVE, AccountEntryLinkEnum.EVENT_PARTICIPANT, false);
+    EVENT_FEE_REVERSAL(AmountSignEnum.POSITIVE, AccountEntryLinkEnum.EVENT_PARTICIPANT, false),
+    // The treasurer added, changed or deleted a claim or a receipt: the difference (B57)
+    CLAIM(AmountSignEnum.ANY, AccountEntryLinkEnum.CLAIM, false),
+    RECEIPT(AmountSignEnum.ANY, AccountEntryLinkEnum.RECEIPT, false);
 
     private final AmountSignEnum sign;
     private final AccountEntryLinkEnum link;
@@ -36,6 +39,6 @@ public enum AccountEntryTypeEnum {
     }
 
     public enum AccountEntryLinkEnum {
-        NONE, PURCHASE, PAYMENT, MEMBERSHIP_CHARGE, EVENT_PARTICIPANT
+        NONE, PURCHASE, PAYMENT, MEMBERSHIP_CHARGE, EVENT_PARTICIPANT, CLAIM, RECEIPT
     }
 }

@@ -87,6 +87,8 @@ class MembershipChargeConcurrencyTest {
     void removeRows() {
         transactionTemplate.executeWithoutResult(status -> {
             delete("delete from AccountEntry e where e.member.id = :id", memberId);
+            delete("delete from Claim x where x.member.id = :id", memberId);
+            delete("delete from Receipt x where x.member.id = :id", memberId);
             delete("delete from MembershipCharge c where c.member.id = :id", memberId);
             delete("delete from MembershipFee f where f.level.id = :id", levelId);
             delete("delete from AuditLog a where a.actor.id = :id", memberId);

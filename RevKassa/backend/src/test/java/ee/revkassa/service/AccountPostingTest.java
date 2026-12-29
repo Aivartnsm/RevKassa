@@ -2,12 +2,14 @@ package ee.revkassa.service;
 
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
 import ee.revkassa.persistence.city.City;
+import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
 import ee.revkassa.persistence.payment.Payment;
 import ee.revkassa.persistence.purchase.Purchase;
+import ee.revkassa.persistence.receipt.Receipt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -26,7 +28,8 @@ class AccountPostingTest {
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({
             "PURCHASE, -250", "PURCHASE_REVERSAL, 250", "PAYMENT, 5000", "ADJUSTMENT, -100", "ADJUSTMENT, 100",
-            "MEMBERSHIP_FEE, -500", "MEMBERSHIP_FEE_WAIVER, 500", "EVENT_FEE, -1500", "EVENT_FEE_REVERSAL, 1500"})
+            "MEMBERSHIP_FEE, -500", "MEMBERSHIP_FEE_WAIVER, 500", "EVENT_FEE, -1500", "EVENT_FEE_REVERSAL, 1500",
+            "CLAIM, -1500", "CLAIM, 1500", "RECEIPT, 1500", "RECEIPT, -1500"})
     void rightSign_withItsLinkAndNote_isAccepted(AccountEntryTypeEnum type, long amountCents) {
         assertThatNoException().isThrownBy(() -> valid(type, amountCents));
     }
@@ -177,6 +180,8 @@ class AccountPostingTest {
             case PURCHASE -> new AccountPosting(member, city, type, amountCents, new Purchase(), null, null, null, "märkus", member);
             case PAYMENT -> new AccountPosting(member, city, type, amountCents, null, new Payment(), null, null, "märkus", admin);
             case MEMBERSHIP_CHARGE -> new AccountPosting(member, city, type, amountCents, null, null, new MembershipCharge(), null, "märkus", null);
+            case CLAIM -> new AccountPosting(member, city, type, amountCents, null, null, null, null, new Claim(), null, null, admin);
+            case RECEIPT -> new AccountPosting(member, city, type, amountCents, null, null, null, null, null, new Receipt(), null, admin);
             case EVENT_PARTICIPANT -> new AccountPosting(member, city, type, amountCents, null, null, null, new EventParticipant(), "märkus", admin);
         };
     }

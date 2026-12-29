@@ -103,6 +103,10 @@ CREATE TABLE product (
     CONSTRAINT ck_product_label_color CHECK (label_color ~ '^#[0-9A-F]{6}$')
 );
 
+-- Nõuete, laekumiste ja ostude ühine järjekord (B57): laekumine katab vanima rea enne. Järjekord on lisamise,
+-- mitte kuupäeva järgi.
+CREATE SEQUENCE ledger_position_seq AS bigint;
+
 -- Table: purchase
 -- The product's picture for the buy view, already shrunk by the server. Kept in the database so the backup has it.
 CREATE TABLE product_image (
@@ -125,6 +129,7 @@ CREATE TABLE purchase (
     reversed_by    bigint,
     request_id     uuid,
     payment_method text        NOT NULL DEFAULT 'BALANCE',
+    position       bigint      NOT NULL DEFAULT nextval('ledger_position_seq'),
     CONSTRAINT purchase_pk PRIMARY KEY (id),
     CONSTRAINT ck_purchase_total_cents CHECK (total_cents > 0),
     CONSTRAINT ck_purchase_status CHECK (status IN ('COMPLETED', 'REVERSED')),
@@ -360,6 +365,64 @@ CREATE TABLE event_budget_line (
     CONSTRAINT ck_event_budget_line_source CHECK (source IN ('MANUAL', 'AI'))
 );
 
+-- Table: receipt_source (laekumise allikad; report_group = rühm kuude kokkuvõttes)
+CREATE TABLE receipt_source (
+    id           bigint  GENERATED ALWAYS AS IDENTITY,
+    name         text    NOT NULL,
+    report_group text    NOT NULL,
+    active       boolean NOT NULL DEFAULT true,
+    CONSTRAINT receipt_source_pk PRIMARY KEY (id),
+    CONSTRAINT ck_receipt_source_report_group CHECK (report_group IN ('SWED_TARTU', 'SWED_TALLINN', 'OTHER'))
+);
+
+-- Table: claim (nõuded: mida liige linnale võlgneb). Jääki, staatust ja tasumise kuupäeva ei salvestata, need arvutatakse.
+CREATE TABLE claim (
+    id           bigint      GENERATED ALWAYS AS IDENTITY,
+    member_id    bigint      NOT NULL,
+    city_id      bigint      NOT NULL,
+    position     bigint      NOT NULL DEFAULT nextval('ledger_position_seq'),
+    -- 0 ja negatiivne (parandus) on lubatud
+    amount_cents bigint      NOT NULL,
+    description  text        NOT NULL,
+    claim_date   date        NOT NULL,
+    due_date     date        NOT NULL,
+    source       text,
+    note         text,
+    type         text        NOT NULL,
+    batch_id     uuid,
+    created_by   bigint,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    version      bigint      NOT NULL DEFAULT 0,
+    deleted_at   timestamptz,
+    deleted_by   bigint,
+    CONSTRAINT claim_pk PRIMARY KEY (id),
+    CONSTRAINT ck_claim_type CHECK (type IN ('MANUAL', 'DUES', 'REPART', 'EVENT', 'IMPORT')),
+    CONSTRAINT ck_claim_deleted_by CHECK (deleted_by IS NULL OR deleted_at IS NOT NULL)
+);
+
+-- Table: receipt (laekumised: liikme kasuks loetud raha)
+CREATE TABLE receipt (
+    id               bigint      GENERATED ALWAYS AS IDENTITY,
+    -- null = maksja teadmata: ei muuda kellegi saldot
+    member_id        bigint,
+    city_id          bigint      NOT NULL,
+    position         bigint      NOT NULL DEFAULT nextval('ledger_position_seq'),
+    -- negatiivne = tagasimakse
+    amount_cents     bigint      NOT NULL,
+    description      text,
+    receipt_date     date        NOT NULL,
+    -- tekst, mitte viide: imporditud read jäävad muutmata; rühm leitakse receipt_source nime järgi, muidu OTHER
+    source           text,
+    transaction_type text,
+    created_by       bigint,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    version          bigint      NOT NULL DEFAULT 0,
+    deleted_at       timestamptz,
+    deleted_by       bigint,
+    CONSTRAINT receipt_pk PRIMARY KEY (id),
+    CONSTRAINT ck_receipt_deleted_by CHECK (deleted_by IS NULL OR deleted_at IS NOT NULL)
+);
+
 -- Table: account_entry (rahapearaamat, ainult lisatav)
 CREATE TABLE account_entry (
     id                   bigint      GENERATED ALWAYS AS IDENTITY,
@@ -374,10 +437,14 @@ CREATE TABLE account_entry (
     note                 text,
     created_by           bigint,
     created_at           timestamptz NOT NULL DEFAULT now(),
+    claim_id             bigint,
+    receipt_id           bigint,
     CONSTRAINT account_entry_pk PRIMARY KEY (id),
-    CONSTRAINT ck_account_entry_type CHECK (type IN ('PURCHASE', 'PURCHASE_REVERSAL', 'PAYMENT', 'ADJUSTMENT', 'MEMBERSHIP_FEE', 'MEMBERSHIP_FEE_WAIVER', 'EVENT_FEE', 'EVENT_FEE_REVERSAL')),
+    CONSTRAINT ck_account_entry_type CHECK (type IN ('PURCHASE', 'PURCHASE_REVERSAL', 'PAYMENT', 'ADJUSTMENT', 'MEMBERSHIP_FEE', 'MEMBERSHIP_FEE_WAIVER', 'EVENT_FEE', 'EVENT_FEE_REVERSAL', 'CLAIM', 'RECEIPT')),
     CONSTRAINT ck_account_entry_amount_cents CHECK (amount_cents <> 0),
-    CONSTRAINT ck_account_entry_note CHECK (type NOT IN ('ADJUSTMENT', 'MEMBERSHIP_FEE_WAIVER') OR note IS NOT NULL)
+    CONSTRAINT ck_account_entry_note CHECK (type NOT IN ('ADJUSTMENT', 'MEMBERSHIP_FEE_WAIVER') OR note IS NOT NULL),
+    -- iga rida peale ostude kuulub ühe nõude või laekumise juurde (B57)
+    CONSTRAINT ck_account_entry_claim_or_receipt CHECK (num_nonnulls(claim_id, receipt_id) = CASE WHEN type IN ('PURCHASE', 'PURCHASE_REVERSAL') THEN 0 ELSE 1 END)
 );
 
 -- Table: audit_log (tegevuste logi, ainult lisatav). Who did what with what; written in the same transaction as the
@@ -586,6 +653,17 @@ ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_membership_charge_id F
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_event_participant_id FOREIGN KEY (event_participant_id) REFERENCES event_participant (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
+ALTER TABLE claim ADD CONSTRAINT fk_claim_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE claim ADD CONSTRAINT fk_claim_city_id FOREIGN KEY (city_id) REFERENCES city (id);
+ALTER TABLE claim ADD CONSTRAINT fk_claim_created_by FOREIGN KEY (created_by) REFERENCES member (id);
+ALTER TABLE claim ADD CONSTRAINT fk_claim_deleted_by FOREIGN KEY (deleted_by) REFERENCES member (id);
+ALTER TABLE receipt ADD CONSTRAINT fk_receipt_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE receipt ADD CONSTRAINT fk_receipt_city_id FOREIGN KEY (city_id) REFERENCES city (id);
+ALTER TABLE receipt ADD CONSTRAINT fk_receipt_created_by FOREIGN KEY (created_by) REFERENCES member (id);
+ALTER TABLE receipt ADD CONSTRAINT fk_receipt_deleted_by FOREIGN KEY (deleted_by) REFERENCES member (id);
+ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_claim_id FOREIGN KEY (claim_id) REFERENCES claim (id);
+ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_receipt_id FOREIGN KEY (receipt_id) REFERENCES receipt (id);
+
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_created_by FOREIGN KEY (created_by) REFERENCES member (id);
@@ -622,6 +700,16 @@ CREATE UNIQUE INDEX ux_account_entry_payment_id ON account_entry (payment_id);
 CREATE UNIQUE INDEX ux_account_entry_membership_charge_id_type ON account_entry (membership_charge_id, type);
 CREATE INDEX ix_member_balance_city_id ON member_balance (city_id);
 CREATE INDEX ix_account_entry_member_id_created_at ON account_entry (member_id, created_at DESC);
+CREATE UNIQUE INDEX ux_claim_position ON claim (position);
+CREATE INDEX ix_claim_member_id_city_id_position ON claim (member_id, city_id, position);
+CREATE INDEX ix_claim_batch_id ON claim (batch_id);
+CREATE UNIQUE INDEX ux_receipt_position ON receipt (position);
+CREATE INDEX ix_receipt_member_id_city_id_position ON receipt (member_id, city_id, position);
+CREATE UNIQUE INDEX ux_receipt_source_name ON receipt_source (lower(name));
+CREATE UNIQUE INDEX ux_purchase_position ON purchase (position);
+CREATE INDEX ix_account_entry_claim_id ON account_entry (claim_id);
+CREATE INDEX ix_account_entry_receipt_id ON account_entry (receipt_id);
+CREATE INDEX ix_account_entry_event_participant_id ON account_entry (event_participant_id);
 CREATE INDEX ix_cash_movement_city_id_created_at ON cash_movement (city_id, created_at DESC, id DESC);
 CREATE UNIQUE INDEX ux_cash_movement_purchase_id_type ON cash_movement (purchase_id, type) WHERE purchase_id IS NOT NULL;
 CREATE INDEX ix_stock_movement_product_id_created_at ON stock_movement (product_id, created_at DESC);
@@ -674,6 +762,13 @@ INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUE
 INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('vil!', 10, false, null);
 INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('lihtvil!', 11, false, null);
 INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('küll!', 12, false, null);
+-- initial data: laekuri tabeli allikad (B57)
+INSERT INTO receipt_source (name, report_group) VALUES ('Swed Tartu', 'SWED_TARTU');
+INSERT INTO receipt_source (name, report_group) VALUES ('Kuluaruanne Tartu', 'SWED_TARTU');
+INSERT INTO receipt_source (name, report_group) VALUES ('Swed Tallinn', 'SWED_TALLINN');
+INSERT INTO receipt_source (name, report_group) VALUES ('Sularaha', 'OTHER');
+INSERT INTO receipt_source (name, report_group) VALUES ('Kuluaruanne', 'OTHER');
+INSERT INTO receipt_source (name, report_group) VALUES ('SEB', 'OTHER');
 -- initial data: täisliikmed peavad valvet (B47)
 INSERT INTO valve_level (city_id, level_id) SELECT c.id, l.id FROM city c CROSS JOIN membership_level l WHERE l.name = 'Täisliige';
 

@@ -852,7 +852,7 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   `isDuesExemptOn`, `isRepartExemptOn`. Liikmete leht on endiselt kuvatava nime järjekorras, `register_name` järgi sorteerivad
   laekuri lehed.
 
-- [ ] **B57 · Nõuded ja laekumised: tabelid ja arvutus** (L) — pärast B56
+- [x] **B57 · Nõuded ja laekumised: tabelid ja arvutus** (L) — pärast B56
   `claim`: `member_id`, `city_id`, `position` (unikaalne, kasvav; määrab katmise järjekorra), `amount_cents` (0 ja negatiivne
   lubatud), `description`, `claim_date`, `due_date` (vaikimisi + `revkassa.claim.due-days` = 21), `source`, `note`, `type`
   (`MANUAL` | `DUES` | `REPART` | `EVENT` | `IMPORT`), `batch_id`, looja, aeg, `version`. `receipt`: `member_id` (null = maksja teadmata),
@@ -869,6 +869,15 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   tagantjärele kuupäevaga rida lõpus, laekumine mitmele nõudele, ettemaks, mille hilisem nõue ära kasutab, kaks linna ei segune,
   ost nõuete vahel, tagasi võetud ost. Iga testi lõpus `member_balance` = laekumised − nõuded − ostud, ka pärast skripti.
   Päring on alla 1 s vähemalt 15 000 nõude ja 7 000 laekumisega.
+  Tehtud (29.12.2026), skript `2026-12-29_nouded-ja-laekumised.sql` (kontrollib lõpus saldosid ja tühistab end, kui need ei klapi).
+  **Üleminek:** `ClaimRecorder` teeb juba praegu iga makse, kuutasu, ürituse tasu ja paranduse kohta nõude või laekumise, muidu ei
+  klapiks numbrid enne B61, B63 ja B64 valmimist. Nende saldoread jäävad vana tüübiga (`PAYMENT`, `MEMBERSHIP_FEE` …) ja viitavad
+  `claim_id` / `receipt_id` kaudu. Tühistatud kuutasu ja täielikult tagastatud ürituse tasu = kustutatud nõue (mitte laekumine, muidu
+  näitaks kuude kokkuvõte raha, mida ei tulnud); osaline tagastus vähendab nõuet. Vana makse allikas on "Swed <linn>", paranduse
+  oma "Parandus" (rühm Muu). Vanade tasude tähtaeg on nende kuupäev + 21 päeva, seega osa on kohe üle tähtaja.
+  Sularahaostud katmises ei osale, sest saldot need ei muuda. Muutmine on `ClaimService`-is ja `ReceiptService`-is (`version`,
+  teise liikme või linna alla viimine muudab mõlemat saldot); logimine (kategooriad `CLAIM`, `RECEIPT`) ja sisendi kontroll tulevad
+  B58-s. Arvutus: `ClaimRepository.findStates` ja `ReceiptRepository.findStates` (`withBar = false` = tabeli arvutus).
 
 - [ ] **B58 · Nõuete ja laekumiste API** (M) — pärast B57
   `/api/admin/claims` ja `/api/admin/receipts`: `GET` (lehekülgedena; filtrid liige, kuu, staatus, allikas, tekst; sorteerimine;

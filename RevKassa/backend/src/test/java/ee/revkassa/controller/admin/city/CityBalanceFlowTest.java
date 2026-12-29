@@ -111,6 +111,11 @@ class CityBalanceFlowTest {
 
     // ---- purchases ----
 
+    @AfterEach
+    void balancesMatchClaimsAndReceipts() {
+        assertThat(TestData.findWrongClaims(entityManager)).isEmpty();
+    }
+
     @Test
     void purchaseInAnotherCity_leavesTheHomeBalanceAlone_andUndoGivesItBackThere() throws Exception {
         adjust(home, 1000);

@@ -20,7 +20,7 @@ class MailTemplatesTest {
     private final OrganisationRepository organisationRepository = mock(OrganisationRepository.class);
     private final MailTemplates mailTemplates = new MailTemplates(organisationRepository, new RevkassaProperties(
             "https://kassa.example.org/", new RevkassaProperties.Mail("kassa@example.org", null),
-            new RevkassaProperties.Invoice(14)));
+            new RevkassaProperties.Invoice(14), new RevkassaProperties.Claim(21)));
 
     @BeforeEach
     void organisationIsSetUp() {

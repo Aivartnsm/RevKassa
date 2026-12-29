@@ -45,6 +45,27 @@ public class TestData {
                 .setParameter("id", member.getId()).getSingleResult();
     }
 
+    // Balances that are not receipts - claims - bar purchases (B57), and claims and receipts whose ledger rows do not add
+    // up to their amount (0 when deleted); must always be empty
+    public static List<?> findWrongClaims(EntityManager entityManager) {
+        entityManager.flush();
+        return entityManager.createNativeQuery("""
+                select 'balance ' || member_id || ' in city ' || city_id from member_balance b
+                full join (select member_id, city_id, sum(cents) as total from (
+                    select member_id, city_id, amount_cents as cents from receipt where deleted_at is null and member_id is not null
+                    union all select member_id, city_id, -amount_cents from claim where deleted_at is null
+                    union all select member_id, city_id, -total_cents from purchase where status = 'COMPLETED' and payment_method = 'BALANCE'
+                ) row_cents group by member_id, city_id) t using (member_id, city_id)
+                where coalesce(b.balance_cents, 0) <> coalesce(t.total, 0)
+                union all
+                select 'claim ' || c.id from claim c left join account_entry e on e.claim_id = c.id
+                group by c.id having coalesce(sum(e.amount_cents), 0) <> case when c.deleted_at is null then -c.amount_cents else 0 end
+                union all
+                select 'receipt ' || r.id from receipt r left join account_entry e on e.receipt_id = r.id
+                group by r.id having coalesce(sum(e.amount_cents), 0)
+                    <> case when r.deleted_at is null and r.member_id is not null then r.amount_cents else 0 end""").getResultList();
+    }
+
     // Balances that are not the sum of the member's ledger rows in that city; must always be empty
     public static List<?> findWrongBalances(EntityManager entityManager) {
         entityManager.flush();

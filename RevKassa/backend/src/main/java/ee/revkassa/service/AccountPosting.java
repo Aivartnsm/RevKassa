@@ -3,11 +3,13 @@ package ee.revkassa.service;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum.AccountEntryLinkEnum;
 import ee.revkassa.persistence.city.City;
+import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
 import ee.revkassa.persistence.payment.Payment;
 import ee.revkassa.persistence.purchase.Purchase;
+import ee.revkassa.persistence.receipt.Receipt;
 
 import java.util.Map;
 import java.util.Objects;
@@ -22,8 +24,8 @@ import java.util.Objects;
  * @param createdBy the member or admin who caused it; null only when the app itself posts (monthly fee job)
  */
 public record AccountPosting(Member member, City city, AccountEntryTypeEnum type, long amountCents, Purchase purchase,
-                             Payment payment, MembershipCharge membershipCharge, EventParticipant eventParticipant, String note,
-                             Member createdBy) {
+                             Payment payment, MembershipCharge membershipCharge, EventParticipant eventParticipant, Claim claim,
+                             Receipt receipt, String note, Member createdBy) {
 
     public AccountPosting {
         Objects.requireNonNull(member, "member");
@@ -36,11 +38,19 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
                 AccountEntryLinkEnum.PURCHASE, purchase != null,
                 AccountEntryLinkEnum.PAYMENT, payment != null,
                 AccountEntryLinkEnum.MEMBERSHIP_CHARGE, membershipCharge != null,
-                AccountEntryLinkEnum.EVENT_PARTICIPANT, eventParticipant != null));
+                AccountEntryLinkEnum.EVENT_PARTICIPANT, eventParticipant != null,
+                AccountEntryLinkEnum.CLAIM, claim != null,
+                AccountEntryLinkEnum.RECEIPT, receipt != null));
         note = note == null || note.isBlank() ? null : note.strip();
         if (type.isNoteRequired() && note == null) {
             throw new IllegalArgumentException(type + " needs a note");
         }
+    }
+
+    // Every type but CLAIM and RECEIPT
+    public AccountPosting(Member member, City city, AccountEntryTypeEnum type, long amountCents, Purchase purchase, Payment payment,
+                          MembershipCharge membershipCharge, EventParticipant eventParticipant, String note, Member createdBy) {
+        this(member, city, type, amountCents, purchase, payment, membershipCharge, eventParticipant, null, null, note, createdBy);
     }
 
     /**
@@ -103,6 +113,22 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
     public static AccountPosting eventFeeReversal(EventParticipant participant, long amountCents, String note, Member admin) {
         return new AccountPosting(participant.getMember(), participant.getEvent().getCity(), AccountEntryTypeEnum.EVENT_FEE_REVERSAL, amountCents, null,
                 null, null, participant, note, admin);
+    }
+
+    /**
+     * The treasurer added, changed or deleted a claim: the difference to the balance of the claim's member and city.
+     */
+    public static AccountPosting claim(Claim claim, long amountCents, String note, Member admin) {
+        return new AccountPosting(claim.getMember(), claim.getCity(), AccountEntryTypeEnum.CLAIM, amountCents, null, null, null, null,
+                claim, null, note, admin);
+    }
+
+    /**
+     * The same for a receipt; its member must be known.
+     */
+    public static AccountPosting receipt(Receipt receipt, long amountCents, String note, Member admin) {
+        return new AccountPosting(receipt.getMember(), receipt.getCity(), AccountEntryTypeEnum.RECEIPT, amountCents, null, null, null, null,
+                null, receipt, note, admin);
     }
 
     // Exactly the link the type needs, no other

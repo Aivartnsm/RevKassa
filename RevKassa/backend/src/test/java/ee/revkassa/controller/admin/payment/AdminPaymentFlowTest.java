@@ -10,6 +10,7 @@ import ee.revkassa.persistence.payment.PaymentStatusEnum;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,6 +70,11 @@ class AdminPaymentFlowTest {
     }
 
     // ---- list ----
+
+    @AfterEach
+    void balancesMatchClaimsAndReceipts() {
+        assertThat(TestData.findWrongClaims(entityManager)).isEmpty();
+    }
 
     @Test
     void pendingList_isOldestFirstWithTheMembersName() throws Exception {

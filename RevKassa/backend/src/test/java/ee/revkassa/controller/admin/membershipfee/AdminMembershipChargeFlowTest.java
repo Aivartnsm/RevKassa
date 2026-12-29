@@ -267,8 +267,9 @@ class AdminMembershipChargeFlowTest {
         waive(chargeId, "{\"note\":\"esimene\"}");
 
         assertThatThrownBy(() -> entityManager.createNativeQuery("""
-                        insert into account_entry (member_id, city_id, type, amount_cents, membership_charge_id, note, created_at)
-                        values (:memberId, :cityId, 'MEMBERSHIP_FEE_WAIVER', 3540, :chargeId, 'teine', now())""")
+                        insert into account_entry (member_id, city_id, type, amount_cents, membership_charge_id, claim_id, note, created_at)
+                        values (:memberId, :cityId, 'MEMBERSHIP_FEE_WAIVER', 3540, :chargeId,
+                                (select max(claim_id) from account_entry where membership_charge_id = :chargeId), 'teine', now())""")
                 .setParameter("memberId", anna.getId())
                 .setParameter("cityId", anna.getHomeCity().getId())
                 .setParameter("chargeId", chargeId)
@@ -283,7 +284,10 @@ class AdminMembershipChargeFlowTest {
     }
 
     private ResultActions waive(long chargeId, String body) throws Exception {
-        return sendJson(post("/api/admin/fees/charges/" + chargeId + "/waive"), adminSession, body);
+        ResultActions result = sendJson(post("/api/admin/fees/charges/" + chargeId + "/waive"), adminSession, body);
+        // Not after each test: one of them ends in a database error, after which nothing can be queried
+        assertThat(TestData.findWrongClaims(entityManager)).isEmpty();
+        return result;
     }
 
     private long chargeOf(Member member) {

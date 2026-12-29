@@ -19,7 +19,8 @@ class DatabaseSchemaTests {
 			"account_entry", "stock_movement", "membership_fee", "membership_charge", "invoice",
 			"membership_level", "event", "event_level_fee", "event_participant", "event_budget_line",
 			"trusted_device", "password_token", "organisation", "audit_log", "valve_level", "valve_report", "image_library",
-			"role", "role_permission", "member_role");
+			"role", "role_permission", "member_role",
+			"claim", "receipt", "receipt_source");
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
@@ -27,7 +28,7 @@ class DatabaseSchemaTests {
 	@Test
 	void allTablesExist() {
 		List<String> tables = jdbcTemplate.queryForList(
-				"select table_name from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'",
+				"select table_name from information_schema.tables where table_schema = current_schema() and table_type = 'BASE TABLE'",
 				String.class);
 
 		assertThat(tables).containsExactlyInAnyOrderElementsOf(TABLES);

@@ -59,6 +59,8 @@ class AccountServiceConcurrencyTest {
     void removeRows() {
         transactionTemplate.executeWithoutResult(status -> {
             entityManager.createQuery("delete from AccountEntry e where e.member.id = :id").setParameter("id", member.getId()).executeUpdate();
+            entityManager.createQuery("delete from Claim e where e.member.id = :id").setParameter("id", member.getId()).executeUpdate();
+            entityManager.createQuery("delete from Receipt e where e.member.id = :id").setParameter("id", member.getId()).executeUpdate();
             entityManager.createQuery("delete from AuditLog a where a.actor.id = :id").setParameter("id", member.getId()).executeUpdate();
             entityManager.createQuery("delete from Member m where m.id = :id").setParameter("id", member.getId()).executeUpdate();
         });

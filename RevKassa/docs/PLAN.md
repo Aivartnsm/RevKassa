@@ -104,6 +104,7 @@ Sisselogimine
 
 Raha
 - Kõik summad on täisarvulised **eurosendid** (Javas `long`, SQL-is `bigint`). Mitte kunagi `double`.
+- Saldo = laekumised − nõuded − baariostud, linna kaupa (B57); laekumised katavad vanima rea enne.
 - Saldo muutub ainult `account_entry` rea kaudu, mis kirjutatakse samas transaktsioonis
   vahemällu salvestatud `member_balance.balance_cents` uuendusega.
 - Saldo on **linna kaupa**: igas linnas eraldi, makstakse selle linna IBAN-ile ja linnade saldod ei tasaarveldu. Ost ja

@@ -16,6 +16,7 @@ import ee.revkassa.testdata.TestClock;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -94,6 +95,11 @@ class PurchaseUndoFlowTest {
     }
 
     // ---- what is written ----
+
+    @AfterEach
+    void balancesMatchClaimsAndReceipts() {
+        assertThat(TestData.findWrongClaims(entityManager)).isEmpty();
+    }
 
     @Test
     void undo_returnsReversedPurchaseWithBalanceBack() throws Exception {

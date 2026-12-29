@@ -45,6 +45,8 @@ public class AccountEntryService {
     private static final String CLUB_FEE_WAIVER = "Klubitasu tühistus";
     private static final String EVENT_FEE = "Ürituse tasu";
     private static final String EVENT_FEE_REVERSAL = "Ürituse tasu tagastus";
+    private static final String CLAIM = "Nõue";
+    private static final String RECEIPT = "Laekumine";
 
     private final AccountEntryRepository accountEntryRepository;
     private final AccountEntryMapper accountEntryMapper;
@@ -116,6 +118,8 @@ public class AccountEntryService {
                     + NOTE_SEPARATOR + monthOf(entry), entry.getNote());
             case EVENT_FEE -> withNote(EVENT_FEE + NOTE_SEPARATOR + eventOf(entry), entry.getNote());
             case EVENT_FEE_REVERSAL -> withNote(EVENT_FEE_REVERSAL + NOTE_SEPARATOR + eventOf(entry), entry.getNote());
+            case CLAIM -> withNote(withNote(CLAIM, entry.getClaim().getDescription()), entry.getNote());
+            case RECEIPT -> withNote(withNote(RECEIPT, entry.getReceipt().getDescription()), entry.getNote());
         };
     }
 

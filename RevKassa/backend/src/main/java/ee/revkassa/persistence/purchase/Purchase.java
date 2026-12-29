@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
+import org.hibernate.annotations.Generated;
 
 import java.time.OffsetDateTime;
 import java.util.UUID;
@@ -64,5 +65,10 @@ public class Purchase {
     @ColumnDefault("'BALANCE'")
     @Column(name = "payment_method", nullable = false, length = Integer.MAX_VALUE)
     private PaymentMethodEnum paymentMethod = PaymentMethodEnum.BALANCE;
+
+    // Its place among the member's claims: receipts cover the oldest first (B57). Given by the database
+    @Generated
+    @Column(name = "position", nullable = false, insertable = false, updatable = false)
+    private Long position;
 
 }

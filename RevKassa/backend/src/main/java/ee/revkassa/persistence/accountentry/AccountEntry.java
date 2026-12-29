@@ -1,11 +1,13 @@
 package ee.revkassa.persistence.accountentry;
 
 import ee.revkassa.persistence.city.City;
+import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
 import ee.revkassa.persistence.payment.Payment;
 import ee.revkassa.persistence.purchase.Purchase;
+import ee.revkassa.persistence.receipt.Receipt;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
@@ -62,6 +64,15 @@ public class AccountEntry {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "event_participant_id")
     private EventParticipant eventParticipant;
+
+    // Every row except a purchase's belongs to one claim or one receipt (ClaimRecorder)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "claim_id")
+    private Claim claim;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "receipt_id")
+    private Receipt receipt;
 
     @Column(name = "note", length = Integer.MAX_VALUE)
     private String note;

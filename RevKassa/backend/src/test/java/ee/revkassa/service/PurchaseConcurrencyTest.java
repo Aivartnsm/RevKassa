@@ -91,6 +91,8 @@ class PurchaseConcurrencyTest {
         List<Long> productIds = List.of(lager.getId(), stout.getId());
         transactionTemplate.executeWithoutResult(status -> {
             delete("delete from AccountEntry e where e.member.id in :ids", memberIds);
+            delete("delete from Claim x where x.member.id in :ids", memberIds);
+            delete("delete from Receipt x where x.member.id in :ids", memberIds);
             delete("delete from StockMovement m where m.product.id in :ids", productIds);
             delete("delete from PurchaseLine l where l.purchase.id in (select p.id from Purchase p where p.member.id in :ids)", memberIds);
             delete("delete from Purchase p where p.member.id in :ids", memberIds);

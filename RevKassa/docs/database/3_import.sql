@@ -201,6 +201,8 @@ INSERT INTO event_budget_line (id, event_id, category, description, planned_cent
 
 -- account_entry (rahapearaamat; summa märgiga)
 -- Mari (1) → -1250
+-- piirang tuleb faili lõpus tagasi, kui nõuded ja laekumised on tehtud (B57)
+ALTER TABLE account_entry DROP CONSTRAINT ck_account_entry_claim_or_receipt;
 INSERT INTO account_entry (id, member_id, city_id, type, amount_cents, purchase_id, payment_id, membership_charge_id, event_participant_id, note, created_by, created_at) VALUES (default, 1, 1, 'ADJUSTMENT', 2030, null, null, null, null, 'Algsaldo vanast vihikust', 5, '2026-08-01 10:00+03');
 INSERT INTO account_entry (id, member_id, city_id, type, amount_cents, purchase_id, payment_id, membership_charge_id, event_participant_id, note, created_by, created_at) VALUES (default, 1, 1, 'PURCHASE', -900, 1, null, null, null, null, 1, '2026-08-29 19:40+03');
 INSERT INTO account_entry (id, member_id, city_id, type, amount_cents, purchase_id, payment_id, membership_charge_id, event_participant_id, note, created_by, created_at) VALUES (default, 1, 1, 'MEMBERSHIP_FEE', -500, null, null, 1, null, null, null, '2026-09-01 06:00+03');
@@ -301,3 +303,89 @@ INSERT INTO stock_movement (id, product_id, type, quantity_delta, unit_cost_cent
 -- vahemälud pearaamatutest (invariandid: balance_cents = sum(amount_cents), stock_qty = sum(quantity_delta))
 INSERT INTO member_balance (member_id, city_id, balance_cents) SELECT member_id, city_id, sum(amount_cents) FROM account_entry GROUP BY member_id, city_id;
 UPDATE product p SET stock_qty = coalesce((SELECT sum(s.quantity_delta) FROM stock_movement s WHERE s.product_id = p.id), 0);
+
+-- nõuded ja laekumised pearaamatust (B57), sama plokk nagu muudatusskriptis 2026-12-29_nouded-ja-laekumised.sql.
+-- Ridade lisamise ajal pole viiteid veel olemas, seega piirang tehakse uuesti pärast plokki
+-- Senised pearaamatu read nõueteks ja laekumisteks, aja järjekorras koos ostudega. Samad reeglid nagu rakenduses
+-- (ClaimRecorder): makse ja positiivne parandus → laekumine; tasu ja negatiivne parandus → nõue; tühistus ja tagastus
+-- vähendavad sama nõuet, täielikult tagastatud nõue on kustutatud. Pearaamatu summad ja saldod ei muutu.
+DO $$
+DECLARE
+    r         record;
+    v_id      bigint;
+    v_amount  bigint;
+    v_date    date;
+BEGIN
+    FOR r IN
+        SELECT p.created_at, 0 AS kind, p.id, NULL::account_entry AS e FROM purchase p
+        UNION ALL
+        SELECT e.created_at, 1, e.id, e FROM account_entry e WHERE e.type NOT IN ('PURCHASE', 'PURCHASE_REVERSAL')
+        ORDER BY 1, 2, 3
+    LOOP
+        IF r.kind = 0 THEN
+            UPDATE purchase SET position = nextval('ledger_position_seq') WHERE id = r.id;
+            CONTINUE;
+        END IF;
+        v_date := (r.created_at AT TIME ZONE 'Europe/Tallinn')::date;
+
+        IF (r.e).type = 'PAYMENT' OR ((r.e).type = 'ADJUSTMENT' AND (r.e).amount_cents > 0) THEN
+            INSERT INTO receipt (member_id, city_id, amount_cents, description, receipt_date, source, created_by, created_at)
+            SELECT (r.e).member_id, (r.e).city_id, (r.e).amount_cents,
+                   CASE WHEN (r.e).type = 'PAYMENT' THEN (SELECT p.reference FROM payment p WHERE p.id = (r.e).payment_id) ELSE (r.e).note END,
+                   v_date,
+                   CASE WHEN (r.e).type = 'PAYMENT' THEN 'Swed ' || c.name ELSE 'Parandus' END,
+                   (r.e).created_by, r.created_at
+            FROM city c WHERE c.id = (r.e).city_id
+            RETURNING id INTO v_id;
+            UPDATE account_entry SET receipt_id = v_id WHERE id = r.id;
+            CONTINUE;
+        END IF;
+
+        -- Sama tasu või osaleja kehtiv nõue
+        v_id := NULL;
+        SELECT c.id, c.amount_cents INTO v_id, v_amount
+        FROM claim c JOIN account_entry e ON e.claim_id = c.id
+        WHERE c.deleted_at IS NULL
+          AND (e.membership_charge_id = (r.e).membership_charge_id OR e.event_participant_id = (r.e).event_participant_id)
+        LIMIT 1;
+
+        IF v_id IS NULL THEN
+            INSERT INTO claim (member_id, city_id, amount_cents, description, claim_date, due_date, source, type, created_by, created_at)
+            VALUES ((r.e).member_id, (r.e).city_id, -(r.e).amount_cents,
+                    CASE
+                        WHEN (r.e).type = 'ADJUSTMENT' THEN (r.e).note
+                        WHEN (r.e).membership_charge_id IS NOT NULL THEN
+                            (SELECT CASE WHEN m.club_fee THEN 'Klubitasu' ELSE 'Liikmemaks' END FROM membership_charge m WHERE m.id = (r.e).membership_charge_id)
+                        ELSE (SELECT ev.name FROM event_participant ep JOIN event ev ON ev.id = ep.event_id WHERE ep.id = (r.e).event_participant_id)
+                    END,
+                    v_date, v_date + 21,
+                    CASE WHEN (r.e).type = 'ADJUSTMENT' THEN 'Parandus' ELSE 'Lisatud ' || to_char(v_date, 'DD.MM') END,
+                    CASE WHEN (r.e).type = 'ADJUSTMENT' THEN 'MANUAL' WHEN (r.e).membership_charge_id IS NOT NULL THEN 'DUES' ELSE 'EVENT' END,
+                    (r.e).created_by, r.created_at)
+            RETURNING id INTO v_id;
+        ELSIF v_amount = (r.e).amount_cents THEN
+            UPDATE claim SET deleted_at = r.created_at, deleted_by = (r.e).created_by WHERE id = v_id;
+        ELSE
+            UPDATE claim SET amount_cents = v_amount - (r.e).amount_cents WHERE id = v_id;
+        END IF;
+        UPDATE account_entry SET claim_id = v_id WHERE id = r.id;
+    END LOOP;
+
+    -- Kontroll: saldo = laekumised − nõuded − ostud; muidu tühistatakse kogu skript
+    IF EXISTS (
+        SELECT 1
+        FROM (
+            SELECT member_id, city_id, sum(cents) AS total
+            FROM (
+                SELECT member_id, city_id, amount_cents AS cents FROM receipt WHERE deleted_at IS NULL AND member_id IS NOT NULL
+                UNION ALL SELECT member_id, city_id, -amount_cents FROM claim WHERE deleted_at IS NULL
+                UNION ALL SELECT member_id, city_id, -total_cents FROM purchase WHERE status = 'COMPLETED' AND payment_method = 'BALANCE'
+            ) row_cents GROUP BY member_id, city_id
+        ) t
+        FULL JOIN member_balance b USING (member_id, city_id)
+        WHERE coalesce(t.total, 0) <> coalesce(b.balance_cents, 0)
+    ) THEN
+        RAISE EXCEPTION 'Saldo ei võrdu laekumised − nõuded − ostud; midagi ei muudetud';
+    END IF;
+END $$;
+ALTER TABLE account_entry ADD CONSTRAINT ck_account_entry_claim_or_receipt CHECK (num_nonnulls(claim_id, receipt_id) = CASE WHEN type IN ('PURCHASE', 'PURCHASE_REVERSAL') THEN 0 ELSE 1 END);
