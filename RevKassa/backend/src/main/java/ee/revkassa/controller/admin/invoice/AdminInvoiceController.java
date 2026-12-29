@@ -74,7 +74,7 @@ public class AdminInvoiceController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "403", description = "Member has no debt (146), not an admin password "
+            @ApiResponse(responseCode = "403", description = "Member has no debt (146) or no email (168), not an admin password "
                     + "session (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "No such member or city (101), payee name or IBAN not set (131)",
@@ -91,7 +91,7 @@ public class AdminInvoiceController {
     @PostMapping
     @Operation(summary = "Create and email the city's invoice to each listed member",
             description = "Each member separately: SENT, FAILED (saved with the mail server's error, can be resent) or "
-                    + "SKIPPED with skipReason NOT_IN_DEBT, MEMBER_NOT_FOUND or ERROR (nothing saved). A debt to "
+                    + "SKIPPED with skipReason NOT_IN_DEBT, MEMBER_NOT_FOUND, NO_EMAIL or ERROR (nothing saved). A debt to "
                     + "another city counts as NOT_IN_DEBT. One bad address "
                     + "does not stop the others. Balances never change. Ids listed twice are invoiced once. "
                     + "Needs the X-XSRF-TOKEN header.")
@@ -151,7 +151,7 @@ public class AdminInvoiceController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "403", description = "Already sent (147), member has no debt any more (146), "
+            @ApiResponse(responseCode = "403", description = "Already sent (147), member has no debt any more (146) or no email (168), "
                     + "not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "No such invoice (101), payee name or IBAN not set (131)",

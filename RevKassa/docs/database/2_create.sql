@@ -19,16 +19,21 @@ CREATE TABLE membership_level (
     name       text        NOT NULL,
     sort_order integer     NOT NULL,
     active     boolean     NOT NULL DEFAULT true,
+    -- Laekuri reeglid (B56): kas maksab liikmemaksu; osa repardist protsentides, null = pole repartide nimekirjas
+    pays_dues      boolean NOT NULL DEFAULT false,
+    repart_percent integer,
     created_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT membership_level_pk PRIMARY KEY (id)
+    CONSTRAINT membership_level_pk PRIMARY KEY (id),
+    CONSTRAINT ck_membership_level_repart_percent CHECK (repart_percent BETWEEN 1 AND 100)
 );
 
 -- Table: member
 CREATE TABLE member (
     id             bigint      GENERATED ALWAYS AS IDENTITY,
-    email          text        NOT NULL,
+    -- E-post ja PIN võivad puududa: selline liige ei saa sisse logida ega kirju (B56)
+    email          text,
     display_name   text        NOT NULL,
-    pin_hmac       text        NOT NULL,
+    pin_hmac       text,
     password_hash  text,
     role           text        NOT NULL,
     active         boolean     NOT NULL DEFAULT true,
@@ -36,11 +41,30 @@ CREATE TABLE member (
     flat_fee_club  boolean     NOT NULL DEFAULT false,
     level_id       bigint      NOT NULL,
     home_city_id   bigint      NOT NULL,
+    -- Laekuri andmed (B56). "Perenimi, Eesnimi" nagu registris; null = pole registriga seotud
+    register_name       text,
+    main_unit           text,
+    convent_city_id     bigint,
+    residence_city_id   bigint,
+    -- resigned võib olla tõene ka ilma kuupäevata (kuupäev teadmata)
+    resigned            boolean     NOT NULL DEFAULT false,
+    resigned_on         date,
+    deceased            boolean     NOT NULL DEFAULT false,
+    -- viimane päev, mil vabastus kehtib; tähtajatu = 9999-12-31
+    dues_exempt_until   date,
+    repart_exempt_until date,
+    treasurer_agreement text,
+    treasurer_comment   text,
+    disciplined         boolean     NOT NULL DEFAULT false,
     pin_changed_at timestamptz,
     created_at     timestamptz NOT NULL DEFAULT now(),
     version        bigint      NOT NULL DEFAULT 0,
     CONSTRAINT member_pk PRIMARY KEY (id),
-    CONSTRAINT ck_member_role CHECK (role IN ('MEMBER', 'ADMIN'))
+    CONSTRAINT ck_member_role CHECK (role IN ('MEMBER', 'ADMIN')),
+    CONSTRAINT ck_member_main_unit CHECK (main_unit IN ('ACTIVE', 'ALUMNI')),
+    CONSTRAINT ck_member_resigned CHECK (resigned OR resigned_on IS NULL),
+    -- E-postita liige ei saa sisse logida, admin peab saama
+    CONSTRAINT ck_member_admin_email CHECK (role <> 'ADMIN' OR email IS NOT NULL)
 );
 
 -- Table: member_balance (liikme saldo linna kaupa; vahemälu account_entry ridade summast, rea puudumine = 0)
@@ -486,6 +510,8 @@ CREATE TABLE stock_movement (
 -- foreign keys
 ALTER TABLE member ADD CONSTRAINT fk_member_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
 ALTER TABLE member ADD CONSTRAINT fk_member_home_city_id FOREIGN KEY (home_city_id) REFERENCES city (id);
+ALTER TABLE member ADD CONSTRAINT fk_member_convent_city_id FOREIGN KEY (convent_city_id) REFERENCES city (id);
+ALTER TABLE member ADD CONSTRAINT fk_member_residence_city_id FOREIGN KEY (residence_city_id) REFERENCES city (id);
 
 ALTER TABLE product ADD CONSTRAINT fk_product_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 
@@ -580,6 +606,9 @@ ALTER TABLE image_library ADD CONSTRAINT fk_image_library_created_by FOREIGN KEY
 -- indexes
 CREATE UNIQUE INDEX ux_city_name ON city (lower(name));
 CREATE INDEX ix_member_home_city_id ON member (home_city_id);
+CREATE INDEX ix_member_convent_city_id ON member (convent_city_id);
+CREATE INDEX ix_member_residence_city_id ON member (residence_city_id);
+CREATE UNIQUE INDEX ux_member_register_name ON member (lower(register_name));
 CREATE UNIQUE INDEX ux_member_email ON member (lower(email));
 CREATE UNIQUE INDEX ux_member_pin_hmac ON member (pin_hmac);
 CREATE INDEX ix_product_city_id ON product (city_id);
@@ -637,6 +666,14 @@ INSERT INTO membership_level (name, sort_order) VALUES ('Noorliige', 2);
 INSERT INTO membership_level (name, sort_order) VALUES ('Vilistlane', 3);
 INSERT INTO membership_level (name, sort_order) VALUES ('Toetajaliige', 4);
 INSERT INTO membership_level (name, sort_order) VALUES ('Auliige', 5);
+-- initial data: laekuri tabeli staatused (B56)
+INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('ksv!', 6, true, 100);
+INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('b!vil!', 7, true, 100);
+INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('lihtl!', 8, false, 50);
+INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('reb!', 9, false, null);
+INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('vil!', 10, false, null);
+INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('lihtvil!', 11, false, null);
+INSERT INTO membership_level (name, sort_order, pays_dues, repart_percent) VALUES ('küll!', 12, false, null);
 -- initial data: täisliikmed peavad valvet (B47)
 INSERT INTO valve_level (city_id, level_id) SELECT c.id, l.id FROM city c CROSS JOIN membership_level l WHERE l.name = 'Täisliige';
 

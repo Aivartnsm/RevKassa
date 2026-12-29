@@ -56,7 +56,8 @@ public class AdminMemberController {
     @GetMapping
     @RequiresPermission({AdminPageEnum.MEMBERS, AdminPageEnum.PAYMENTS, AdminPageEnum.EVENTS, AdminPageEnum.LOGS})
     @Operation(summary = "All members, active and inactive, by name",
-            description = "balanceCents is in the given city. Admin password session only. passwordSet = false: the member has not used the invite link yet.")
+            description = "balanceCents is in the given city. Admin password session only. passwordSet = false: the member has not used the invite link yet. "
+                    + "treasurer is null for a reader without the right to the members page.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
@@ -68,8 +69,9 @@ public class AdminMemberController {
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
-    public List<AdminMemberDto> getMembers(@Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId) {
-        return memberService.getMembers(cityId);
+    public List<AdminMemberDto> getMembers(@Parameter(description = CityParam.DESCRIPTION) @RequestParam(required = false) Long cityId,
+                                           @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return memberService.getMembers(cityId, principal);
     }
 
     @PostMapping
@@ -77,14 +79,16 @@ public class AdminMemberController {
     @Operation(summary = "Add a member: emails an invite link to set a password and returns the new PIN once",
             description = "The member is active and gets the first active membership level. Show the PIN to the admin "
                     + "now: it cannot be read again (only reset). If the email cannot be sent, nothing is saved (503). "
+                    + "Without an email nothing is sent and pin is null: the member cannot log in. "
                     + "Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Created, invite sent"),
-            @ApiResponse(responseCode = "400", description = "Invalid fields, e.g. email missing or malformed (errorCode 103)",
+            @ApiResponse(responseCode = "400", description = "Invalid fields, e.g. email malformed (errorCode 103)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "403", description = "Email already used by another member (133), "
+            @ApiResponse(responseCode = "403", description = "Email (133) or register name (169) already used by another member, "
+                    + "an admin without an email (168), a deactivated level or city (138, 164), "
                     + "not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "503", description = "Mail server failed, nothing was saved; try again (123)",
@@ -102,7 +106,8 @@ public class AdminMemberController {
     @Operation(summary = "Change a member: name, email, role, active, fee exemption",
             description = "Send back the version you loaded; if someone saved in between, 409 and nothing changes. "
                     + "A deactivated member is logged out at their next request; a member who loses the admin role "
-                    + "loses their admin session. A new email closes the links sent to the old one. "
+                    + "loses their admin session. A new or removed email closes the links sent to the old one. "
+                    + "treasurer left out: that data stays as it is. "
                     + "Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Updated, with the new version"),
@@ -110,7 +115,8 @@ public class AdminMemberController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "403", description = "Email already used by another member (133), "
+            @ApiResponse(responseCode = "403", description = "Email (133) or register name (169) already used by another member, "
+                    + "an admin without an email (168), a deactivated level or city (138, 164), "
                     + "this would leave no active admin (134), not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "No such member or city (101)",
@@ -137,7 +143,7 @@ public class AdminMemberController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "403", description = "Member not active (112), not an admin password session "
+            @ApiResponse(responseCode = "403", description = "Member not active (112) or without an email (168), not an admin password session "
                     + "or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "No such member (101)",

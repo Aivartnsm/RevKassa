@@ -33,7 +33,7 @@
               {{ candidate.displayName }}
               <StatusPill v-if="!candidate.active" label="endine liige" tone="muted" />
             </span>
-            <span class="text-muted candidate-meta">{{ candidate.email }} · {{ lastInvoiceText(candidate) }}</span>
+            <span class="text-muted candidate-meta">{{ candidate.email || 'E-post puudub' }} · {{ lastInvoiceText(candidate) }}</span>
           </span>
         </label>
         <span class="candidate-actions">
@@ -104,6 +104,7 @@ const PAYMENT_DETAILS_NOT_SET = 131
 const SKIP_REASONS = {
   NOT_IN_DEBT: 'Jäetud vahele: võlga enam pole.',
   MEMBER_NOT_FOUND: 'Jäetud vahele: liiget ei leitud.',
+  NO_EMAIL: 'Jäetud vahele: liikmel pole e-posti aadressi.',
   ERROR: 'Ootamatu viga, midagi ei salvestatud – saada uuesti.'
 }
 

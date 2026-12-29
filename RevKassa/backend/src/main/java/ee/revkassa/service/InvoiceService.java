@@ -114,6 +114,7 @@ public class InvoiceService {
         if (balanceCents >= 0) {
             throw new ForbiddenException(Error.MEMBER_NOT_IN_DEBT);
         }
+        validateHasEmail(member);
         // Not saved: the same email the member would get now, with the next free number
         Invoice invoice = createInvoice(city, member, balanceCents, null);
         MailMessage email = toMailMessage(composeEmail(invoice, organisation));
@@ -157,6 +158,7 @@ public class InvoiceService {
         Organisation organisation = getConfiguredOrganisation(invoice.getCity());
         validateNotSent(invoice);
         validateStillInDebt(invoice);
+        validateHasEmail(invoice.getMember());
         invoice.setEmailTo(invoice.getMember().getEmail());
         send(invoice, organisation);
         recordInAuditLog(invoice, adminId, true);
@@ -179,7 +181,7 @@ public class InvoiceService {
             dto.setLastInvoiceAt(latestInvoice.getCreatedAt());
             dto.setLastInvoiceStatus(latestInvoice.getStatus());
         }
-        dto.setDefaultSelected(!recentlyInvoiced.contains(member.getId()));
+        dto.setDefaultSelected(member.getEmail() != null && !recentlyInvoiced.contains(member.getId()));
         return dto;
     }
 
@@ -205,6 +207,9 @@ public class InvoiceService {
         long balanceCents = findBalanceIn(city, member.get());
         if (balanceCents >= 0) {
             return skipped(memberId, InvoiceSkipReasonEnum.NOT_IN_DEBT);
+        }
+        if (member.get().getEmail() == null) {
+            return skipped(memberId, InvoiceSkipReasonEnum.NO_EMAIL);
         }
         Invoice invoice = createInvoice(city, member.get(), balanceCents, admin);
         send(invoice, organisation);
@@ -330,6 +335,12 @@ public class InvoiceService {
     }
 
     // ---- shared ----
+
+    private static void validateHasEmail(Member member) {
+        if (member.getEmail() == null) {
+            throw new ForbiddenException(Error.EMAIL_MISSING);
+        }
+    }
 
     private long findBalanceIn(City city, Member member) {
         return memberBalanceRepository.findBalanceCents(member.getId(), city.getId());

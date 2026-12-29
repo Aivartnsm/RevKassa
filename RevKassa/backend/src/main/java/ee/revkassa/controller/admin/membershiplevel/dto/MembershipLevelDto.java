@@ -14,6 +14,7 @@ public class MembershipLevelDto implements Serializable {
     private String name;
     private Integer sortOrder;
     private Boolean active;
+    private LevelTreasurerDto treasurer;
     private Long memberCount;
     private Boolean deletable;
 }

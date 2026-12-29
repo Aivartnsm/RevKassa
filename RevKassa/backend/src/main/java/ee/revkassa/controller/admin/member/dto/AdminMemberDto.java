@@ -15,6 +15,7 @@ import java.util.List;
 public class AdminMemberDto implements Serializable {
     private Long memberId;
     private String displayName;
+    // null = cannot log in with a password and gets no emails
     private String email;
     private MemberRoleEnum role;
     private Boolean active;
@@ -29,6 +30,8 @@ public class AdminMemberDto implements Serializable {
     private Long balanceCents;
     // The roles an admin gave them (B54), by name; not the built-in role above
     private List<MemberRoleDto> roles;
+    // null when the reader has no right to the "Liikmed" page
+    private MemberTreasurerDto treasurer;
     private Boolean passwordSet;
     private OffsetDateTime createdAt;
     private Long version;

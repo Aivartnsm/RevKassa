@@ -833,7 +833,7 @@ Eesmärk: laekur saab "Laekuri andmebaas 3.0" asemel kasutada rakendust ja näeb
 Järjekord: B56–B61, siis B65 ja B66 (paralleelne kasutus tabeliga saab alata), siis ülejäänud. Iga task lisab muudatusskripti ja
 uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testidesse ega repositooriumi ei panda.
 
-- [ ] **B56 · Liikme laekuri andmed ja tasemed** (M)
+- [x] **B56 · Liikme laekuri andmed ja tasemed** (M)
   `member`: `register_name` ("Perenimi, Eesnimi", unikaalne, selle järgi sorteeritakse), `main_unit` (`ACTIVE` | `ALUMNI` |
   null), `konvent_city_id`, `residence_city_id` (mõlemad valikulised), `resigned_on` + `resigned` (kuupäev võib olla teadmata),
   `deceased`, `dues_exempt_until`, `repart_exempt_until` (tähtajatu = 9999-12-31), `treasurer_agreement`, `treasurer_comment`,
@@ -843,6 +843,14 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   Liikme loomine ja muutmine tunneb uusi välju; e-postita loomine ei saada kutset. `fee_exempt` jääb kuni B61-ni.
   Valmis, kui: testid katavad e-postita liikme (sisselogimine, kutse, arve), vabastuse viimase päeva ja tegevkonvendi /
   vilistlaskogu kuuluvuse (tabel 9).
+  Tehtud (29.12.2026), skript `2026-12-29_liikme-laekuri-andmed.sql`. Uued väljad on päringus ja vastuses objektis `treasurer`:
+  puudub = ei muutu, olemas = asendatakse kõik (nii ei kustuta senine vorm enne F60 midagi). Tasemel samamoodi
+  `treasurer: {paysDues, repartPercent}`. Skript lisab puuduvad staatused tasemeteks: `ksv!`, `b!vil!`, `lihtl!`, `reb!`, `vil!`,
+  `lihtvil!`, `küll!`; vanad tasemed jäävad alles. E-postita loomine ei anna ka PIN-i, admin saab selle hiljem anda (siis saab liige
+  tahvlis sisse). Adminil peab e-post olema (168). E-postita võlgnik on arvete nimekirjas valimata ja jäetakse vahele (`NO_EMAIL`).
+  `treasurer` on liikmete nimekirjas ainult sellel, kellel on `MEMBERS` õigus. Reeglid on `Member` meetodites `belongsTo`,
+  `isDuesExemptOn`, `isRepartExemptOn`. Liikmete leht on endiselt kuvatava nime järjekorras, `register_name` järgi sorteerivad
+  laekuri lehed.
 
 - [ ] **B57 · Nõuded ja laekumised: tabelid ja arvutus** (L) — pärast B56
   `claim`: `member_id`, `city_id`, `position` (unikaalne, kasvav; määrab katmise järjekorra), `amount_cents` (0 ja negatiivne

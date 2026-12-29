@@ -297,7 +297,7 @@ AI abiline (valikuline)
 | `GET /api/admin/payments?cityId=&status=PENDING` | admin | linna kinnitamist ootavad maksed |
 | `POST /api/admin/payments/{id}/confirm`, `/reject` | admin | otsusta makse üle |
 | `POST /api/admin/payments?cityId=` | admin | `{memberId, amountCents, reference}` → makse sellele linnale kohe `CONFIRMED` |
-| `GET/POST/PUT /api/admin/members?cityId=` | admin | liikmed ja rollid; `balanceCents` valitud linnas |
+| `GET/POST/PUT /api/admin/members?cityId=` | admin | liikmed ja rollid; `balanceCents` valitud linnas; laekuri andmed objektis `treasurer` (puudub = ei muutu; lugemiseks `MEMBERS` õigus); e-post võib puududa: siis ei teki PIN-i ega kutset (B56) |
 | `GET /api/admin/members/{id}/purchases?cityId=` | admin | liikme ostud, uuemad ees (tagasivõtmine: `POST /api/purchases/{id}/undo`) |
 | `POST /api/admin/members/{id}/pin` | admin | määra või lähtesta liikme PIN |
 | `POST /api/admin/members/{id}/invite` | admin | saada uus parooli määramise link (vanad tühistatakse) |
@@ -314,7 +314,7 @@ AI abiline (valikuline)
 | `POST /api/admin/invoices?cityId=` | admin | `{memberIds:[...]}` → saadab, tulemus liikme kaupa |
 | `GET /api/admin/invoices?cityId=&memberId=&page=` | admin | linna arved (kõik või ühe liikme), uuemad ees, 20 lehel |
 | `POST /api/admin/invoices/{id}/resend` | admin | ebaõnnestunud kirja uus katse |
-| `GET/POST/PUT /api/admin/levels` | admin | liikmetasemed (nimi, järjekord, aktiivne) |
+| `GET/POST/PUT /api/admin/levels` | admin | liikmetasemed (nimi, järjekord, aktiivne, `treasurer: {paysDues, repartPercent}`) |
 | `DELETE /api/admin/levels/{id}` | admin | kustuta kasutamata tase (kasutusel olev → ainult kasutusest maha) |
 | `GET/POST/PUT /api/admin/cities` | admin | linnad (nimi, aktiivne; ei kustutata, vähemalt üks aktiivne); liikme vormis `homeCityId` (B51) |
 | `GET/POST /api/admin/roles` | admin | rollid: `{name, cityId?, permissions:[{page, level: VIEW\|EDIT}]}` (`cityId` puudub = kõik linnad), vastuses ka `memberCount` ja `version` (B54) |

@@ -48,10 +48,14 @@ public class PasswordLinkService {
      * the member's previous link still works.
      *
      * @param createdBy the admin who sends an invite, null when the member asked for a reset
+     * @throws ForbiddenException when the member has no email address
      * @throws ee.revkassa.infrastructure.mail.MailSendFailedException when the email could not be sent
      */
     @Transactional
     public void send(Member member, PasswordTokenPurposeEnum purpose, Member createdBy) {
+        if (member.getEmail() == null) {
+            throw new ForbiddenException(Error.EMAIL_MISSING);
+        }
         OffsetDateTime now = OffsetDateTime.now(clock);
         closeOpenLinks(member, now);
         String token = tokenService.createToken();

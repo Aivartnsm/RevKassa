@@ -7,13 +7,17 @@ import ee.revkassa.controller.admin.member.dto.MemberCreatedDto;
 import ee.revkassa.controller.admin.member.dto.MemberPinDto;
 import ee.revkassa.controller.admin.member.dto.MemberRoleDto;
 import ee.revkassa.controller.admin.member.dto.MemberRolesUpdateRequestDto;
+import ee.revkassa.controller.admin.member.dto.MemberTreasurerRequestDto;
 import ee.revkassa.controller.admin.member.dto.MemberUpdateRequestDto;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.infrastructure.security.AdminRightsService;
+import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.infrastructure.security.PinService;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.city.City;
+import ee.revkassa.persistence.member.MainUnitEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberMapper;
 import ee.revkassa.persistence.member.MemberRepository;
@@ -27,6 +31,8 @@ import ee.revkassa.persistence.memberrole.MemberRoleRepository;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.persistence.membershiplevel.MembershipLevelRepository;
 import ee.revkassa.persistence.passwordtoken.PasswordTokenPurposeEnum;
+import ee.revkassa.persistence.role.AdminPageEnum;
+import ee.revkassa.persistence.role.PermissionLevelEnum;
 import ee.revkassa.persistence.role.Role;
 import ee.revkassa.persistence.role.RoleRepository;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +42,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -45,7 +52,7 @@ import java.util.stream.Collectors;
 
 /**
  * Admin actions on members, also by members whose role opens the "Liikmed" page. Members are never deleted (the ledger refers to them): an admin deactivates one instead.
- * The admin never sees or sets a password: a new member gets an invite link by email. A PIN is shown to the admin
+ * The admin never sees or sets a password: a new member gets an invite link by email. A member without an email (B56) gets neither invite nor PIN. A PIN is shown to the admin
  * once, when it is made, and never logged. The balance shown is the one in the city the admin
  * works in; it changes only through the ledger (adjustments here).
  */
@@ -61,6 +68,7 @@ public class MemberService {
     private final MemberRoleRepository memberRoleRepository;
     private final RoleRepository roleRepository;
     private final CityResolver cityResolver;
+    private final AdminRightsService adminRightsService;
     private final PinService pinService;
     private final PasswordLinkService passwordLinkService;
     private final AccountService accountService;
@@ -68,16 +76,20 @@ public class MemberService {
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public List<AdminMemberDto> getMembers(Long cityId) {
+    public List<AdminMemberDto> getMembers(Long cityId, MemberPrincipal reader) {
         City city = cityResolver.getAdminCity(cityId);
         Map<Long, Long> balances = memberBalanceRepository.findCityBalances(city.getId()).stream()
                 .collect(Collectors.toMap(MemberAmount::memberId, MemberAmount::balanceCents));
         Map<Long, List<AssignedRole>> roles = memberRoleRepository.findAllAssigned().stream()
                 .collect(Collectors.groupingBy(AssignedRole::memberId));
-        return memberRepository.findAllMembers().stream()
+        List<AdminMemberDto> members = memberRepository.findAllMembers().stream()
                 .map(member -> toAdminMemberDto(member, balances.getOrDefault(member.getId(), 0L),
                         roles.getOrDefault(member.getId(), List.of())))
                 .toList();
+        if (!maySeeTreasurerData(reader)) {
+            members.forEach(member -> member.setTreasurer(null));
+        }
+        return members;
     }
 
     /**
@@ -88,20 +100,26 @@ public class MemberService {
     public MemberCreatedDto createMember(MemberCreateRequestDto request, Long adminId) {
         Member admin = getValidMemberBy(adminId);
         validateMayGiveRole(request.getRole(), adminId);
-        validateEmailFree(request.getEmail(), null);
-        String pin = pinService.generateUniquePin();
+        String email = blankToNull(request.getEmail());
+        validateEmail(email, request.getRole(), null);
+        String pin = email == null ? null : pinService.generateUniquePin();
         MembershipLevel level = request.getLevelId() == null ? getFirstActiveLevel() : getValidActiveLevelBy(request.getLevelId());
         City homeCity = request.getHomeCityId() == null
                 ? cityResolver.getFirstActiveCity() : cityResolver.getValidActiveCityBy(request.getHomeCityId());
-        Member member = memberRepository.save(createMember(request, pin, level, homeCity));
-        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_CREATED).member(member).details(new AuditDetails()
+        Member member = createMember(request, email, pin, level, homeCity);
+        AuditDetails details = new AuditDetails()
                 .add("e-post", member.getEmail())
                 .add("roll", roleText(member.getRole()))
                 .add("tase", level.getName())
                 .add("kodulinn", homeCity.getName())
                 .add("liikmemaksust vabastatud", member.getFeeExempt())
-                .add("35€ klubi", member.getFlatFeeClub())));
-        passwordLinkService.send(member, PasswordTokenPurposeEnum.INVITE, admin);
+                .add("35€ klubi", member.getFlatFeeClub());
+        applyTreasurerData(request.getTreasurer(), member, details);
+        memberRepository.save(member);
+        auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_CREATED).member(member).details(details));
+        if (email != null) {
+            passwordLinkService.send(member, PasswordTokenPurposeEnum.INVITE, admin);
+        }
         log.info("Member created: memberId={}, role={}, adminId={}", member.getId(), member.getRole(), adminId);
         return new MemberCreatedDto(toAdminMemberDto(member, 0, List.of()), pin);
     }
@@ -113,16 +131,19 @@ public class MemberService {
         validateMayManage(member, adminId);
         validateMayGiveRole(request.getRole(), adminId);
         validateVersion(member, request.getVersion());
-        validateEmailFree(request.getEmail(), memberId);
+        String email = blankToNull(request.getEmail());
+        validateEmail(email, request.getRole(), memberId);
         validateAnActiveAdminRemains(member, request);
         MembershipLevel level = getValidLevelForMemberBy(request.getLevelId(), member);
         City homeCity = getValidHomeCityForMemberBy(request.getHomeCityId(), member);
-        boolean emailChanged = !member.getEmail().equalsIgnoreCase(request.getEmail());
-        AuditDetails changes = describeChanges(member, request, level, homeCity);
+        boolean emailChanged = !isSameEmail(member.getEmail(), email);
+        AuditDetails changes = describeChanges(member, request, email, level, homeCity);
+        applyTreasurerData(request.getTreasurer(), member, changes);
         memberMapper.updateMember(request, member);
         if (request.getFlatFeeClub() != null) {
             member.setFlatFeeClub(request.getFlatFeeClub());
         }
+        member.setEmail(email);
         member.setDisplayName(request.getDisplayName().strip());
         member.setLevel(level);
         member.setHomeCity(homeCity);
@@ -228,12 +249,12 @@ public class MemberService {
     }
 
     // Read before the change is applied; only the fields that change are listed
-    private static AuditDetails describeChanges(Member member, MemberUpdateRequestDto request, MembershipLevel level,
-                                                City homeCity) {
+    private static AuditDetails describeChanges(Member member, MemberUpdateRequestDto request, String email,
+                                                MembershipLevel level, City homeCity) {
         Boolean flatFeeClub = request.getFlatFeeClub() != null ? request.getFlatFeeClub() : member.getFlatFeeClub();
         return new AuditDetails()
                 .change("nimi", member.getDisplayName(), request.getDisplayName().strip())
-                .change("e-post", member.getEmail(), request.getEmail())
+                .change("e-post", member.getEmail(), email)
                 .change("roll", roleText(member.getRole()), roleText(request.getRole()))
                 .change("aktiivne", member.getActive(), request.getActive())
                 .change("liikmemaksust vabastatud", member.getFeeExempt(), request.getFeeExempt())
@@ -246,6 +267,104 @@ public class MemberService {
         return role == MemberRoleEnum.ADMIN ? "admin" : "liige";
     }
 
+    // null keeps the data as it is. The changes are added to the log line
+    private void applyTreasurerData(MemberTreasurerRequestDto request, Member member, AuditDetails changes) {
+        if (request == null) {
+            return;
+        }
+        String registerName = blankToNull(request.getRegisterName());
+        String agreement = blankToNull(request.getAgreement());
+        String comment = blankToNull(request.getComment());
+        validateRegisterNameFree(registerName, member.getId());
+        City conventCity = getValidOptionalCityBy(request.getConventCityId(), member.getConventCity());
+        City residenceCity = getValidOptionalCityBy(request.getResidenceCityId(), member.getResidenceCity());
+        changes.change("nimi registris", member.getRegisterName(), registerName)
+                .change("üksus", unitText(member.getMainUnit()), unitText(request.getMainUnit()))
+                .change("konvent", cityName(member.getConventCity()), cityName(conventCity))
+                .change("elukoht", cityName(member.getResidenceCity()), cityName(residenceCity))
+                .change("välja arvatud", member.getResigned(), request.getResigned())
+                .change("välja arvatud alates", AuditDetails.date(member.getResignedOn()), AuditDetails.date(request.getResignedOn()))
+                .change("surnud", member.getDeceased(), request.getDeceased())
+                .change("liikmemaksu vabastus kuni", exemptionText(member.getDuesExemptUntil()), exemptionText(request.getDuesExemptUntil()))
+                .change("reparti vabastus kuni", exemptionText(member.getRepartExemptUntil()), exemptionText(request.getRepartExemptUntil()))
+                .change("kokkulepe", member.getTreasurerAgreement(), agreement)
+                .change("laekuri kommentaar", member.getTreasurerComment(), comment)
+                .change("juhtsitud", member.getDisciplined(), request.getDisciplined());
+        member.setRegisterName(registerName);
+        member.setMainUnit(request.getMainUnit());
+        member.setConventCity(conventCity);
+        member.setResidenceCity(residenceCity);
+        member.setResigned(request.getResigned());
+        member.setResignedOn(request.getResignedOn());
+        member.setDeceased(request.getDeceased());
+        member.setDuesExemptUntil(request.getDuesExemptUntil());
+        member.setRepartExemptUntil(request.getRepartExemptUntil());
+        member.setTreasurerAgreement(agreement);
+        member.setTreasurerComment(comment);
+        member.setDisciplined(request.getDisciplined());
+    }
+
+    // Case does not matter, like the unique index on lower(register_name)
+    private void validateRegisterNameFree(String registerName, Long ownMemberId) {
+        if (registerName == null) {
+            return;
+        }
+        memberRepository.findByRegisterName(registerName)
+                .filter(other -> !other.getId().equals(ownMemberId))
+                .ifPresent(other -> {
+                    throw new ForbiddenException(Error.REGISTER_NAME_TAKEN);
+                });
+    }
+
+    // null = none; a deactivated city stays allowed for a member who already has it
+    private City getValidOptionalCityBy(Long cityId, City current) {
+        if (cityId == null) {
+            return null;
+        }
+        if (current != null && cityId.equals(current.getId())) {
+            return current;
+        }
+        return cityResolver.getValidActiveCityBy(cityId);
+    }
+
+    private static String unitText(MainUnitEnum unit) {
+        return switch (unit) {
+            case ACTIVE -> "tegevkonvent";
+            case ALUMNI -> "vilistlaskogu";
+            case null -> null;
+        };
+    }
+
+    private static String cityName(City city) {
+        return city == null ? null : city.getName();
+    }
+
+    private static String exemptionText(LocalDate until) {
+        return Member.UNLIMITED.equals(until) ? "tähtajatu" : AuditDetails.date(until);
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
+    }
+
+    private static boolean isSameEmail(String email, String other) {
+        return email == null ? other == null : email.equalsIgnoreCase(other);
+    }
+
+    // The list also serves other admin pages, which only need names: comments and exemptions are for "Liikmed"
+    private boolean maySeeTreasurerData(MemberPrincipal reader) {
+        return adminRightsService.rightsOf(reader).allowInSomeCity(List.of(AdminPageEnum.MEMBERS), PermissionLevelEnum.VIEW);
+    }
+
+    // An admin without an email could not log in, and the last one would lock everybody out
+    private void validateEmail(String email, MemberRoleEnum role, Long ownMemberId) {
+        if (email != null) {
+            validateEmailFree(email, ownMemberId);
+        } else if (role == MemberRoleEnum.ADMIN) {
+            throw new ForbiddenException(Error.EMAIL_MISSING);
+        }
+    }
+
     // Case does not matter: the email is the login name and the unique index is on lower(email)
     private void validateEmailFree(String email, Long ownMemberId) {
         memberRepository.findByEmail(email)
@@ -255,15 +374,19 @@ public class MemberService {
                 });
     }
 
-    private Member createMember(MemberCreateRequestDto request, String pin, MembershipLevel level, City homeCity) {
+    private Member createMember(MemberCreateRequestDto request, String email, String pin, MembershipLevel level,
+                                City homeCity) {
         Member member = memberMapper.toMember(request);
+        member.setEmail(email);
         member.setDisplayName(request.getDisplayName().strip());
-        member.setPinHmac(pinService.hash(pin));
         member.setActive(true);
         member.setLevel(level);
         member.setHomeCity(homeCity);
         OffsetDateTime now = OffsetDateTime.now(clock);
-        member.setPinChangedAt(now);
+        if (pin != null) {
+            member.setPinHmac(pinService.hash(pin));
+            member.setPinChangedAt(now);
+        }
         member.setCreatedAt(now);
         return member;
     }

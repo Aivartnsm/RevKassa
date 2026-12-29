@@ -1,5 +1,6 @@
 package ee.revkassa.controller.admin.membershiplevel.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -17,4 +18,8 @@ public class MembershipLevelCreateRequestDto implements Serializable {
     @NotBlank
     @Size(max = MAX_NAME_LENGTH)
     private String name;
+
+    // Left out = pays no membership fee and is not on repart lists
+    @Valid
+    private LevelTreasurerDto treasurer;
 }

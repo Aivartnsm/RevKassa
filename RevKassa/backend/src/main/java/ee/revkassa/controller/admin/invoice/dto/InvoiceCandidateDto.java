@@ -10,6 +10,7 @@ import java.time.OffsetDateTime;
 public class InvoiceCandidateDto implements Serializable {
     private Long memberId;
     private String displayName;
+    // null = the member has none and cannot be invoiced
     private String email;
     // A deactivated member's debt is still owed
     private Boolean active;
@@ -18,6 +19,6 @@ public class InvoiceCandidateDto implements Serializable {
     // The newest invoice, whatever its status; null if never invoiced
     private OffsetDateTime lastInvoiceAt;
     private InvoiceStatusEnum lastInvoiceStatus;
-    // Ticked by default unless an invoice reached the member in the last 7 days; the admin may still send
+    // Ticked by default unless an invoice reached the member in the last 7 days or there is no email; the admin may still send
     private Boolean defaultSelected;
 }

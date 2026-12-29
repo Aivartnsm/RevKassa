@@ -69,6 +69,8 @@ public enum Error {
     ROLE_NAME_TAKEN("A role with this name already exists.", 165),
     ROLE_PAGE_REPEATED("A page can be in a role only once.", 166),
     PERMISSION_DENIED("Your roles do not allow this.", 167),
+    EMAIL_MISSING("This member has no email address.", 168),
+    REGISTER_NAME_TAKEN("This register name already belongs to another member.", 169),
     UNEXPECTED_ERROR("Something went wrong, try again", 500);
 
     private final String message;

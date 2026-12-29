@@ -2,6 +2,7 @@ package ee.revkassa.service;
 
 import ee.revkassa.infrastructure.config.ClockConfig;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
@@ -21,6 +22,7 @@ public final class AuditDetails {
     private static final int MAX_VALUE_LENGTH = 120;
     private static final int MAX_LENGTH = 2000;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     private final List<String> parts = new ArrayList<>();
 
@@ -76,6 +78,11 @@ public final class AuditDetails {
     // "24.12.2026 18:00" in club time
     public static String time(OffsetDateTime time) {
         return time == null ? EMPTY : time.atZoneSameInstant(ClockConfig.APP_ZONE).format(TIME);
+    }
+
+    // "31.12.2026"; null stays null, so an empty date reads like any other empty value
+    public static String date(LocalDate date) {
+        return date == null ? null : date.format(DATE);
     }
 
     public static String euro(Long cents) {

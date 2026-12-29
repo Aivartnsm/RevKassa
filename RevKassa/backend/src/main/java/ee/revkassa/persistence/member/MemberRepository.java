@@ -20,6 +20,10 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("select m from Member m where lower(m.email) = lower(:email)")
     Optional<Member> findByEmail(String email);
 
+    // The register does not tell upper and lower case apart
+    @Query("select m from Member m where lower(m.registerName) = lower(:registerName)")
+    Optional<Member> findByRegisterName(String registerName);
+
     @Query("select (count(m) > 0) from Member m where m.id = :id and m.active = true")
     boolean isActiveMember(Long id);
 
@@ -38,7 +42,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("select m from Member m where m.role = ee.revkassa.persistence.member.MemberRoleEnum.ADMIN and m.active = true order by m.id")
     List<Member> findActiveAdminsForUpdate();
 
-    @Query("select m from Member m join fetch m.level join fetch m.homeCity order by lower(m.displayName), m.id")
+    @Query("select m from Member m join fetch m.level join fetch m.homeCity "
+            + "left join fetch m.conventCity left join fetch m.residenceCity order by lower(m.displayName), m.id")
     List<Member> findAllMembers();
 
     @Query("select m from Member m join fetch m.level where m.id in :ids")

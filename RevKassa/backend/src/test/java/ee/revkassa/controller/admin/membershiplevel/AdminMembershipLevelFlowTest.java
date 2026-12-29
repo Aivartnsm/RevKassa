@@ -343,6 +343,40 @@ class AdminMembershipLevelFlowTest {
         assertThat(entityManager.find(MembershipLevel.class, levelId)).isNotNull();
     }
 
+    // ---- the treasurer's rules (B56) ----
+
+    @Test
+    void treasurerRules_areSaved_andKeptWhenLeftOut() throws Exception {
+        String json = sendJson(post("/api/admin/levels"), adminSession,
+                "{\"name\":\"Maksev" + suffix + "\",\"treasurer\":{\"paysDues\":true,\"repartPercent\":50}}")
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.treasurer.paysDues").value(true))
+                .andExpect(jsonPath("$.treasurer.repartPercent").value(50))
+                .andReturn().getResponse().getContentAsString();
+        long levelId = ((Number) JsonPath.read(json, "$.levelId")).longValue();
+
+        update(levelId, "Maksev" + suffix, 50, true)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.treasurer.paysDues").value(true))
+                .andExpect(jsonPath("$.treasurer.repartPercent").value(50));
+
+        sendJson(put("/api/admin/levels/" + levelId), adminSession, "{\"name\":\"Maksev" + suffix
+                + "\",\"sortOrder\":50,\"active\":true,\"treasurer\":{\"paysDues\":false,\"repartPercent\":null}}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.treasurer.paysDues").value(false))
+                .andExpect(jsonPath("$.treasurer.repartPercent").isEmpty());
+    }
+
+    @Test
+    void repartPercent_outOfRange_returns400() throws Exception {
+        for (int percent : new int[]{0, 101}) {
+            sendJson(post("/api/admin/levels"), adminSession,
+                    "{\"name\":\"Vale" + suffix + "\",\"treasurer\":{\"paysDues\":true,\"repartPercent\":" + percent + "}}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errorCode").value(103));
+        }
+    }
+
     // ---- helpers ----
 
     private long create(String name) throws Exception {

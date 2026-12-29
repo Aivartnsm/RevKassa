@@ -105,6 +105,46 @@ class AdminInvoiceFlowTest {
         fakeMailer.clear();
     }
 
+    // ---- without an email (B56) ----
+
+    @Test
+    void memberWithoutEmail_isACandidateButCannotBeInvoiced() throws Exception {
+        Member debtor = debtor("Postita Võlgnik", 700);
+        Member other = debtor("Postiga Võlgnik", 800);
+        entityManager.find(Member.class, debtor.getId()).setEmail(null);
+        forget();
+
+        String json = candidates().andReturn().getResponse().getContentAsString();
+        assertThat(candidate(json, debtor, "email")).isNull();
+        assertThat(candidate(json, debtor, "defaultSelected")).isEqualTo(false);
+        preview(debtor.getId().toString())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value(168));
+        send(debtor.getId(), other.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].status").value("SKIPPED"))
+                .andExpect(jsonPath("$[0].skipReason").value("NO_EMAIL"))
+                .andExpect(jsonPath("$[1].status").value("SENT"));
+
+        assertThat(invoicesOf(debtor)).isEmpty();
+        assertThat(fakeMailer.sent()).extracting(MailMessage::to).containsExactly(other.getEmail());
+    }
+
+    @Test
+    void resend_afterTheEmailWasRemoved_returns403AndSendsNothing() throws Exception {
+        Member debtor = debtor("Kadunud Post", 700);
+        fakeMailer.failNextSend();
+        Long invoiceId = invoiceIdOf(send(debtor.getId()));
+        entityManager.find(Member.class, debtor.getId()).setEmail(null);
+        forget();
+
+        resend(invoiceId)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.errorCode").value(168));
+
+        assertThat(fakeMailer.sent()).isEmpty();
+    }
+
     // ---- sending ----
 
     @Test

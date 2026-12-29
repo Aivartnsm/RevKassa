@@ -50,4 +50,11 @@ class DatabaseSchemaTests {
 		assertThat(levels).startsWith("Täisliige", "Noorliige", "Vilistlane", "Toetajaliige", "Auliige");
 	}
 
+	@Test
+	void treasurerStatusesAreLevelsWithTheirRules() {
+		assertThat(jdbcTemplate.queryForList("select name || ' ' || pays_dues || ' ' || coalesce(repart_percent, 0) from membership_level "
+				+ "where name in ('ksv!', 'b!vil!', 'lihtl!', 'reb!') order by sort_order", String.class))
+				.containsExactly("ksv! true 100", "b!vil! true 100", "lihtl! false 50", "reb! false 0");
+	}
+
 }

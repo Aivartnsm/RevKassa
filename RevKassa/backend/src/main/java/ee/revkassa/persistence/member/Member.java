@@ -9,6 +9,7 @@ import lombok.Setter;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.DynamicUpdate;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
 // Only changed columns are written. Balances are not here: they are per city, in MemberBalance
@@ -18,21 +19,25 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(name = "member")
 public class Member {
+
+    // How an exemption without an end is stored
+    public static final LocalDate UNLIMITED = LocalDate.of(9999, 12, 31);
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id", nullable = false)
     private Long id;
 
-    @NotNull
-    @Column(name = "email", nullable = false, length = Integer.MAX_VALUE)
+    // null = cannot log in with a password and gets no emails; an admin always has one
+    @Column(name = "email", length = Integer.MAX_VALUE)
     private String email;
 
     @NotNull
     @Column(name = "display_name", nullable = false, length = Integer.MAX_VALUE)
     private String displayName;
 
-    @NotNull
-    @Column(name = "pin_hmac", nullable = false, length = Integer.MAX_VALUE)
+    // null = no PIN, cannot log in on a tablet
+    @Column(name = "pin_hmac", length = Integer.MAX_VALUE)
     private String pinHmac;
 
     @Column(name = "password_hash", length = Integer.MAX_VALUE)
@@ -81,5 +86,74 @@ public class Member {
     @JoinColumn(name = "home_city_id", nullable = false)
     private City homeCity;
 
+    // ---- the treasurer's data (B56), rules in docs/LAEKURI-TABEL.md ----
 
+    // "Perenimi, Eesnimi" as in the register, unique regardless of case; the treasurer's lists are sorted by it
+    @Column(name = "register_name", length = Integer.MAX_VALUE)
+    private String registerName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "main_unit", length = Integer.MAX_VALUE)
+    private MainUnitEnum mainUnit;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "convent_city_id")
+    private City conventCity;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "residence_city_id")
+    private City residenceCity;
+
+    // May be true without a date: the date is not always known
+    @NotNull
+    @ColumnDefault("false")
+    @Column(name = "resigned", nullable = false)
+    private Boolean resigned = false;
+
+    @Column(name = "resigned_on")
+    private LocalDate resignedOn;
+
+    @NotNull
+    @ColumnDefault("false")
+    @Column(name = "deceased", nullable = false)
+    private Boolean deceased = false;
+
+    // The last day the exemption holds; UNLIMITED = no end
+    @Column(name = "dues_exempt_until")
+    private LocalDate duesExemptUntil;
+
+    @Column(name = "repart_exempt_until")
+    private LocalDate repartExemptUntil;
+
+    @Column(name = "treasurer_agreement", length = Integer.MAX_VALUE)
+    private String treasurerAgreement;
+
+    @Column(name = "treasurer_comment", length = Integer.MAX_VALUE)
+    private String treasurerComment;
+
+    // "Juhtsitud": pays no membership fee
+    @NotNull
+    @ColumnDefault("false")
+    @Column(name = "disciplined", nullable = false)
+    private Boolean disciplined = false;
+
+    /**
+     * Belongs to the unit now: alive, of that unit and not resigned (LAEKURI-TABEL.md 9).
+     */
+    public boolean belongsTo(MainUnitEnum unit) {
+        return mainUnit == unit && !deceased && !resigned;
+    }
+
+    public boolean isDuesExemptOn(LocalDate date) {
+        return isExemptOn(duesExemptUntil, date);
+    }
+
+    public boolean isRepartExemptOn(LocalDate date) {
+        return isExemptOn(repartExemptUntil, date);
+    }
+
+    // The last day still counts
+    private static boolean isExemptOn(LocalDate until, LocalDate date) {
+        return until != null && !date.isAfter(until);
+    }
 }

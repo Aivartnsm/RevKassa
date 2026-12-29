@@ -1,6 +1,7 @@
 package ee.revkassa.controller.admin.member.dto;
 
 import ee.revkassa.persistence.member.MemberRoleEnum;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -20,7 +21,7 @@ public class MemberUpdateRequestDto implements Serializable {
     @Size(max = MemberCreateRequestDto.MAX_NAME_LENGTH)
     private String displayName;
 
-    @NotBlank
+    // Empty or null = none; an admin must have one
     @Email
     @Size(max = MemberCreateRequestDto.MAX_EMAIL_LENGTH)
     private String email;
@@ -45,6 +46,10 @@ public class MemberUpdateRequestDto implements Serializable {
     // null = unchanged. An inactive city only if it already is the member's home city
     @Positive
     private Long homeCityId;
+
+    // null = unchanged; otherwise all of it is replaced
+    @Valid
+    private MemberTreasurerRequestDto treasurer;
 
     // The version the admin loaded; an older one means someone else saved in between (409)
     @NotNull

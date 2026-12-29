@@ -41,8 +41,9 @@ public class PinService {
         return memberRepository.findByPinHmac(hash(pin));
     }
 
+    // pinHmac is null for a member without a PIN: nothing matches
     public boolean matches(String pin, String pinHmac) {
-        return MessageDigest.isEqual(hash(pin).getBytes(StandardCharsets.UTF_8), pinHmac.getBytes(StandardCharsets.UTF_8));
+        return pinHmac != null && MessageDigest.isEqual(hash(pin).getBytes(StandardCharsets.UTF_8), pinHmac.getBytes(StandardCharsets.UTF_8));
     }
 
     public boolean isTaken(String pin) {

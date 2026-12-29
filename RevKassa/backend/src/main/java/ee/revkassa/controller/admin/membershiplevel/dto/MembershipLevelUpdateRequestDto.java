@@ -1,5 +1,6 @@
 package ee.revkassa.controller.admin.membershiplevel.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -26,4 +27,8 @@ public class MembershipLevelUpdateRequestDto implements Serializable {
 
     @NotNull
     private Boolean active;
+
+    // null = unchanged
+    @Valid
+    private LevelTreasurerDto treasurer;
 }

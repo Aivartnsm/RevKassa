@@ -66,6 +66,8 @@ const MESSAGES_BY_ERROR_CODE = {
   165: 'Selle nimega roll on juba olemas.',
   166: 'Iga leht saab rollis olla ainult üks kord.',
   167: 'Sinu rollid ei luba seda.',
+  168: 'Liikmel pole e-posti aadressi.',
+  169: 'See nimi registris on juba teisel liikmel.',
   500: GENERIC_ERROR_MESSAGE
 }
 

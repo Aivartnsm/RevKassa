@@ -1,5 +1,6 @@
 package ee.revkassa.service;
 
+import ee.revkassa.controller.admin.membershiplevel.dto.LevelTreasurerDto;
 import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelCreateRequestDto;
 import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelDto;
 import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelUpdateRequestDto;
@@ -55,8 +56,10 @@ public class MembershipLevelService {
     public MembershipLevelDto createLevel(MembershipLevelCreateRequestDto request, Long adminId) {
         String name = request.getName().strip();
         validateNameFree(name, null);
-        MembershipLevel level = membershipLevelRepository.save(createLevel(name));
-        recordInAuditLog(AuditActionEnum.LEVEL_CREATED, level, adminId, new AuditDetails());
+        MembershipLevel level = membershipLevelRepository.save(createLevel(name, request.getTreasurer()));
+        recordInAuditLog(AuditActionEnum.LEVEL_CREATED, level, adminId, new AuditDetails()
+                .add("maksab liikmemaksu", level.getPaysDues())
+                .add("reparti osa %", level.getRepartPercent()));
         log.info("Membership level created: levelId={}, adminId={}", level.getId(), adminId);
         return toMembershipLevelDto(level, 0L, true);
     }
@@ -73,6 +76,11 @@ public class MembershipLevelService {
                 .change("nimi", level.getName(), name)
                 .change("järjekord", level.getSortOrder(), request.getSortOrder())
                 .change("aktiivne", level.getActive(), request.getActive());
+        if (request.getTreasurer() != null) {
+            changes.change("maksab liikmemaksu", level.getPaysDues(), request.getTreasurer().getPaysDues())
+                    .change("reparti osa %", level.getRepartPercent(), request.getTreasurer().getRepartPercent());
+            applyTreasurerRules(request.getTreasurer(), level);
+        }
         membershipLevelMapper.updateMembershipLevel(request, level);
         level.setName(name);
         recordInAuditLog(AuditActionEnum.LEVEL_UPDATED, level, adminId, changes);
@@ -123,12 +131,20 @@ public class MembershipLevelService {
                 });
     }
 
-    private MembershipLevel createLevel(String name) {
+    private static void applyTreasurerRules(LevelTreasurerDto treasurer, MembershipLevel level) {
+        level.setPaysDues(treasurer.getPaysDues());
+        level.setRepartPercent(treasurer.getRepartPercent());
+    }
+
+    private MembershipLevel createLevel(String name, LevelTreasurerDto treasurer) {
         MembershipLevel level = new MembershipLevel();
         level.setName(name);
         level.setSortOrder(membershipLevelRepository.findMaxSortOrder() + 1);
         level.setActive(true);
         level.setCreatedAt(OffsetDateTime.now(clock));
+        if (treasurer != null) {
+            applyTreasurerRules(treasurer, level);
+        }
         return level;
     }
 

@@ -31,6 +31,16 @@ public class MembershipLevel {
     @Column(name = "active", nullable = false)
     private Boolean active;
 
+    // Members of this level pay the monthly membership fee (B56)
+    @NotNull
+    @ColumnDefault("false")
+    @Column(name = "pays_dues", nullable = false)
+    private Boolean paysDues = false;
+
+    // Their share of a repart in percent; null = not on repart lists
+    @Column(name = "repart_percent")
+    private Integer repartPercent;
+
     @NotNull
     @ColumnDefault("now()")
     @Column(name = "created_at", nullable = false)

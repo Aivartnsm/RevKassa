@@ -239,7 +239,6 @@ class AdminMemberFlowTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "{\"displayName\":\"Nimi\",\"role\":\"MEMBER\",\"feeExempt\":false}",
             "{\"displayName\":\"Nimi\",\"email\":\"  \",\"role\":\"MEMBER\",\"feeExempt\":false}",
             "{\"displayName\":\"Nimi\",\"email\":\"pole-e-post\",\"role\":\"MEMBER\",\"feeExempt\":false}",
             "{\"displayName\":\" \",\"email\":\"a@example.org\",\"role\":\"MEMBER\",\"feeExempt\":false}",

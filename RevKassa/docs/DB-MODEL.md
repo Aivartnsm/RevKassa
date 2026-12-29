@@ -64,9 +64,9 @@ erDiagram
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
-| email | text not null | unikaalne `lower(email)` järgi; parooliga sisselogimine, parooli lingid, arved |
+| email | text | unikaalne `lower(email)` järgi; parooliga sisselogimine, parooli lingid, arved. null = ei saa parooliga sisse ega kirju; `ADMIN`-il kohustuslik (B56) |
 | display_name | text not null | näidatakse pärast sisselogimist |
-| pin_hmac | text not null | unikaalne; HMAC-SHA256(serveri võti, 6-kohaline PIN), hex |
+| pin_hmac | text | unikaalne; HMAC-SHA256(serveri võti, 6-kohaline PIN), hex; null = PIN-i pole (B56) |
 | password_hash | text | bcrypt; null = liige pole parooli veel lingi kaudu määranud (sisse saab ainult PIN-iga tahvlis) |
 | role | text not null | sisseehitatud roll: `MEMBER` \| `ADMIN` (admin tohib kõike); admini loodud rollid on tabelis `role` |
 | active | boolean not null default true | mitteaktiivne liige ei saa sisse logida |
@@ -74,6 +74,18 @@ erDiagram
 | flat_fee_club | boolean not null default false | "35€ klubi": kuutasu on taseme tasu asemel `club_fee`, ürituste osalustasu alati 0 € |
 | level_id | bigint not null FK membership_level | liikmetase; määrab kuu- ja ürituse tasud |
 | home_city_id | bigint not null FK city | kodulinn (B51) |
+| register_name | text | "Perenimi, Eesnimi", unikaalne `lower(register_name)` järgi; laekuri lehtede järjekord (B56) |
+| main_unit | text | `ACTIVE` (tegevkonvent) \| `ALUMNI` (vilistlaskogu) \| null |
+| convent_city_id | bigint FK city | konvent |
+| residence_city_id | bigint FK city | elukoht, repartide jaoks |
+| resigned | boolean not null default false | välja arvatud; kuupäev võib olla teadmata |
+| resigned_on | date | ainult siis, kui `resigned` |
+| deceased | boolean not null default false | |
+| dues_exempt_until | date | liikmemaksu vabastuse viimane päev (kaasa arvatud); 9999-12-31 = tähtajatu |
+| repart_exempt_until | date | kohustusliku reparti vabastuse viimane päev, samamoodi |
+| treasurer_agreement | text | kokkulepe laekuriga |
+| treasurer_comment | text | laekuri kommentaar |
+| disciplined | boolean not null default false | juhtsitud: liikmemaksu ei maksa |
 | pin_changed_at | timestamptz | |
 | created_at | timestamptz not null | |
 | version | bigint not null default 0 | optimistlik lukk |
@@ -338,10 +350,12 @@ Arve on maksenõude kirje; see ei muuda kunagi saldot.
 | name | text not null | unikaalne `lower(name)` järgi, nt "Täisliige" |
 | sort_order | integer not null | järjekord nimekirjades ja tasutabelites |
 | active | boolean not null default true | kasutusest maha võetud tasemel jäävad liikmed alles, aga seda ei pakuta |
+| pays_dues | boolean not null default false | maksab laekuri liikmemaksu (B56) |
+| repart_percent | integer | osa repardist, 1–100; null = pole repartide nimekirjas |
 | created_at | timestamptz not null | |
 
-`2_create.sql` loob viis taset: Täisliige, Noorliige, Vilistlane, Toetajaliige, Auliige
-(ümbernimetatavad). Taset, millele viitab liige või osaleja, ei saa kustutada, ainult kasutusest maha võtta.
+`2_create.sql` loob tasemed Täisliige, Noorliige, Vilistlane, Toetajaliige, Auliige ning laekuri tabeli staatused
+`ksv!`, `b!vil!` (liikmemaks, repart 100), `lihtl!` (repart 50), `reb!`, `vil!`, `lihtvil!`, `küll!` (kõik ümbernimetatavad). Taset, millele viitab liige või osaleja, ei saa kustutada, ainult kasutusest maha võtta.
 
 ### event
 | veerg | tüüp | märkused |
