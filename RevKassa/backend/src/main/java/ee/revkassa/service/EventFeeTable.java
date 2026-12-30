@@ -37,7 +37,7 @@ final class EventFeeTable {
         return amountIn(periodStartOn(day), levelId);
     }
 
-    // What this member pays when joining on this day: their level's fee, or 0 in the "35€ klubi"
+    // What this member pays when joining on this day: their level's fee, or 0 in the "30-klubi"
     long feeFor(Member member, LocalDate day) {
         return member.getFlatFeeClub() ? 0 : feeOn(day, member.getLevel().getId());
     }

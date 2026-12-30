@@ -7,6 +7,8 @@ export const ADMIN_PAGE_GROUPS = [
     label: 'Finants',
     pages: [
       { page: 'PAYMENTS', label: 'Maksed', routeName: 'admin-payments' },
+      { page: 'CLAIMS', label: 'Nõuded', routeName: 'admin-claims' },
+      { page: 'RECEIPTS', label: 'Laekumised', routeName: 'admin-receipts' },
       { page: 'CASH', label: 'Kassa', routeName: 'admin-cash' },
       { page: 'INVOICES', label: 'Arved', routeName: 'admin-invoices' },
       { page: 'FEES', label: 'Liikmemaks', routeName: 'admin-fees' },

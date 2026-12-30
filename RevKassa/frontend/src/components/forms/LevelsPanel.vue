@@ -7,7 +7,7 @@
     </div>
     <p class="text-muted hint">
       Tasemed määravad ürituste osalustasu ja selle, kes maksab liikmemaksu. Kasutusel olevat taset ei saa kustutada, ainult peita – selle
-      liikmed jäävad tasemele alles.
+      liikmed jäävad tasemele alles. Repart: kui suure osa tasemega liige maksab.
     </p>
 
     <ol class="level-list">
@@ -25,6 +25,22 @@
                 @click="toggleActive(level)">{{ level.active ? 'Kasutusel' : 'Peidetud' }}</button>
         <button v-if="level.deletable" type="button" class="btn-link delete-link" :disabled="isBusy"
                 :aria-label="'Kustuta tase: ' + level.name" @click="remove(level)">Kustuta</button>
+        <div class="level-rules">
+          <label class="dues-field">
+            <input type="checkbox" :checked="level.treasurer.paysDues" :disabled="isBusy" :aria-label="'Maksab liikmemaksu: ' + level.name"
+                   @change="saveRules(level, { paysDues: $event.target.checked })">
+            Maksab liikmemaksu
+          </label>
+          <label class="repart-field">
+            Reparti osa
+            <select class="input-compact" :value="level.treasurer.repartPercent || ''" :disabled="isBusy"
+                    :aria-label="'Reparti osa: ' + level.name"
+                    @change="saveRules(level, { repartPercent: Number($event.target.value) || null })">
+              <option v-for="percent in repartPercentsFor(level)" :key="percent" :value="percent">{{ percent }}%</option>
+              <option value="">Ei osale</option>
+            </select>
+          </label>
+        </div>
       </li>
     </ol>
 
@@ -43,6 +59,8 @@
 import AdminLevelService from '@/api-services/AdminLevelService'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { plural } from '@/utils/format'
+
+const REPART_PERCENTS = [100, 50]
 
 export default {
   name: 'LevelsPanel',
@@ -81,6 +99,16 @@ export default {
     },
     toggleActive(level) {
       this.run(AdminLevelService.updateLevel(level.levelId, { name: level.name, sortOrder: level.sortOrder, active: !level.active }))
+    },
+    // changes: { paysDues } or { repartPercent }; the server takes both together
+    saveRules(level, changes) {
+      this.run(AdminLevelService.updateLevel(level.levelId,
+        { name: level.name, sortOrder: level.sortOrder, active: level.active, treasurer: { ...level.treasurer, ...changes } }))
+    },
+    // The server allows any share: another saved one is shown too
+    repartPercentsFor(level) {
+      const saved = level.treasurer.repartPercent
+      return saved === null || REPART_PERCENTS.includes(saved) ? REPART_PERCENTS : [...REPART_PERCENTS, saved]
     },
     // The whole order is written as 1, 2, 3 …, so equal or gappy sort orders are tidied up on the way
     move(index, direction) {
@@ -179,6 +207,30 @@ export default {
 .level-count {
   min-width: 70px;
   font-size: 14px;
+}
+
+.level-rules {
+  flex: 1 1 100%;
+  padding: 0 0 8px 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  border-bottom: 1px solid var(--color-line);
+}
+
+.dues-field,
+.repart-field {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dues-field input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--color-primary);
 }
 
 .icon-button {

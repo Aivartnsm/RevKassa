@@ -32,7 +32,7 @@ public class MemberUpdateRequestDto implements Serializable {
     @NotNull
     private Boolean active;
 
-    // "35€ klubi"; null = unchanged
+    // "30-klubi"; null = unchanged
     private Boolean flatFeeClub;
 
     // An inactive level only if the member already has it

@@ -276,6 +276,20 @@ class MemberTreasurerDataFlowTest {
         assertThat(json).contains("\"memberId\":" + member.getId()).doesNotContain("Helista", registerName);
     }
 
+    @Test
+    void list_tellsWhoIsFormerAlsoWithoutTheMembersPage() throws Exception {
+        String path = "$[?(@.memberId == " + member.getId() + ")].former";
+        MockHttpSession claimsSession = sessionWithPage(AdminPageEnum.CLAIMS);
+        send(get("/api/admin/members"), claimsSession).andExpect(jsonPath(path).value(false));
+
+        update(member, member.getEmail(), "{\"resigned\":true,\"deceased\":false,\"disciplined\":false}").andExpect(status().isOk());
+        send(get("/api/admin/members"), claimsSession).andExpect(jsonPath(path).value(true));
+
+        update(member, member.getEmail(), "{\"resigned\":false,\"deceased\":true,\"disciplined\":false}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.former").value(true));
+        send(get("/api/admin/members"), claimsSession).andExpect(jsonPath(path).value(true));
+    }
+
     // ---- helpers ----
 
     private String fullData() {

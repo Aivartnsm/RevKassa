@@ -42,6 +42,7 @@ public interface MemberMapper {
     @Mapping(target = "balanceCents", ignore = true)
     @Mapping(target = "roles", ignore = true)
     @Mapping(source = "member", target = "treasurer")
+    @Mapping(target = "former", expression = "java(member.getResigned() || member.getDeceased())")
     @Mapping(target = "passwordSet", expression = "java(member.getPasswordHash() != null)")
     @Mapping(source = "createdAt", target = "createdAt")
     @Mapping(source = "version", target = "version")

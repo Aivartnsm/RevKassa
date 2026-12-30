@@ -58,7 +58,7 @@ public class AdminMemberController {
             AdminPageEnum.CLAIMS, AdminPageEnum.RECEIPTS})
     @Operation(summary = "All members, active and inactive, by name",
             description = "balanceCents is in the given city. Admin password session only. passwordSet = false: the member has not used the invite link yet. "
-                    + "treasurer is null for a reader without the right to the members page.")
+                    + "treasurer is null for a reader without the right to the members page; former (resigned or deceased) is always there.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "OK"),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
@@ -104,7 +104,7 @@ public class AdminMemberController {
 
     @PutMapping("/{memberId}")
     @RequiresPermission(AdminPageEnum.MEMBERS)
-    @Operation(summary = "Change a member: name, email, role, active, fee exemption",
+    @Operation(summary = "Change a member: name, email, role, active, level, home city, treasurer's data",
             description = "Send back the version you loaded; if someone saved in between, 409 and nothing changes. "
                     + "A deactivated member is logged out at their next request; a member who loses the admin role "
                     + "loses their admin session. A new or removed email closes the links sent to the old one. "

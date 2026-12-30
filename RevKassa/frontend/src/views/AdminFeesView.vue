@@ -12,7 +12,10 @@
       Rakendus ise enam kuutasu ei võta.
     </p>
 
-    <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
+    <p v-if="successMessage" class="form-success" role="status">
+      {{ successMessage }}
+      <router-link v-if="addedSource && canViewClaims" :to="{ name: 'admin-claims', query: { source: addedSource } }">Vaata nõudeid</router-link>
+    </p>
     <p v-if="pageError" class="alert-danger" role="alert">{{ pageError }}</p>
 
     <form v-if="isSettingsOpen" class="panel settings-form" novalidate @submit.prevent="saveSettings">
@@ -115,6 +118,7 @@ export default {
     return {
       canEdit: canEdit('FEES'),
       canViewInvoices: canView('INVOICES'),
+      canViewClaims: canView('CLAIMS'),
       date: currentMonth() + '-01',
       dues: null,
       // Unticked members stay out also when the list is loaded again
@@ -124,6 +128,8 @@ export default {
       loadNumber: 0,
       pageError: '',
       successMessage: '',
+      // The source of the claims just added, for the link to them
+      addedSource: '',
       isConfirmOpen: false,
       isAdding: false,
       isSettingsOpen: false,
@@ -201,6 +207,7 @@ export default {
           const added = response.data
           this.successMessage = 'Lisatud ' + plural(added.addedCount, 'uus nõue', 'uut nõuet') + ', kokku ' + formatEuro(added.totalCents)
             + ' (allikas "' + added.source + '").'
+          this.addedSource = added.source
           this.leftOutIds = []
           this.loadDues()
         })
@@ -263,6 +270,7 @@ export default {
     clearMessages() {
       this.pageError = ''
       this.successMessage = ''
+      this.addedSource = ''
     },
     isValidAmount(text) {
       const cents = parseEuroInput(text)

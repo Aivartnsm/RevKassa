@@ -10,11 +10,11 @@ export default {
       type: String,
       required: true
     },
-    // neutral, muted, brand (green), danger
+    // neutral, muted, brand (green), warning (gold), danger
     tone: {
       type: String,
       default: 'neutral',
-      validator: value => ['neutral', 'muted', 'brand', 'danger'].includes(value)
+      validator: value => ['neutral', 'muted', 'brand', 'warning', 'danger'].includes(value)
     }
   }
 }
@@ -43,6 +43,11 @@ export default {
 .status-pill--brand {
   background: var(--color-primary);
   color: var(--color-text);
+}
+
+.status-pill--warning {
+  background: var(--color-gold);
+  color: #1E1604;
 }
 
 .status-pill--danger {

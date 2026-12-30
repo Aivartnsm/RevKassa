@@ -4,6 +4,8 @@ const HTTP_CONFLICT = 409
 const INVALID_DATA_IN_FIELDS = 103
 const EMAIL_TAKEN = 133
 const LAST_ADMIN = 134
+const EMAIL_MISSING = 168
+const REGISTER_NAME_TAKEN = 169
 
 // What to show after a failed create or update: { isConflict, field, message }
 export function memberErrorFor(error) {
@@ -19,6 +21,12 @@ export function memberErrorFor(error) {
   }
   if (apiError.errorCode === LAST_ADMIN) {
     return { isConflict: false, field: '', message: 'Vähemalt üks aktiivne admin peab jääma.' }
+  }
+  if (apiError.errorCode === EMAIL_MISSING) {
+    return { isConflict: false, field: 'email', message: 'Adminil peab e-post olema: muidu ei saa ta sisse logida.' }
+  }
+  if (apiError.errorCode === REGISTER_NAME_TAKEN) {
+    return { isConflict: false, field: 'registerName', message: 'See nimi registris on juba teisel liikmel.' }
   }
   if (apiError.errorCode === INVALID_DATA_IN_FIELDS && apiError.fieldErrors && apiError.fieldErrors.email) {
     return { isConflict: false, field: 'email', message: 'Kontrolli e-posti aadressi.' }

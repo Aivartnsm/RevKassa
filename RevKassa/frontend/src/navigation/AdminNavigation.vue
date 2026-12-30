@@ -125,6 +125,8 @@ export default {
           iconPaths: ['M3 7h18v12H3z', 'M3 11h18', 'M16 15h2'],
           links: [
             { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
+            { label: 'Nõuded', routeName: 'admin-claims', activeOn: ['admin-claims'] },
+            { label: 'Laekumised', routeName: 'admin-receipts', activeOn: ['admin-receipts'] },
             { label: 'Kassa', routeName: 'admin-cash', activeOn: ['admin-cash'] },
             { label: 'Arved', routeName: 'admin-invoices', activeOn: ['admin-invoices'] },
             { label: 'Liikmemaks', routeName: 'admin-fees', activeOn: ['admin-fees'] },

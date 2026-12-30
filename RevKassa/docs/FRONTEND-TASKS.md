@@ -527,20 +527,63 @@ Laekur teeb sama tööd mis tabelis "Laekuri andmebaas 3.0". Veerud, reeglid ja 
 rolliga saab valida ka "Kõik linnad" (ainult siis on numbrid samad mis tabelis). Uued lehed lähevad `utils/adminPages.js`-i ja
 rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefonis ühe veeruga read.
 
-- [ ] **F60 · Liikme andmed laekuri jaoks** (M) — vajab B56
+- [x] **F60 · Liikme andmed laekuri jaoks** (M) — vajab B56
   Liikme vormis rühm "Laekur": nimi registris, üksus, konvent, elukoht, välja arvatud (kuupäev võib puududa), vabastuste lõpp
   (või tähtajatu), 30-klubi, juhtsitud, kokkulepe. "35€ klubi" nimetatakse kõikjal 30-klubiks. E-postita liige: "E-post puudub: ei saa
   sisse logida ega kirju". Liikmetaseme juures "maksab liikmemaksu" ja "reparti osa (100% / 50% / ei osale)".
+  Otsused (eelvaade 30.12.2026):
+  - "Välja arvatud" või "Surnud" märkimine paneb vormis oleku mitteaktiivseks ja ütleb seda; enne salvestamist saab tagasi muuta
+    (nt kes käib endiselt külas). Server seda ei nõua.
+  - Liikmete leht peidab vaikimisi välja arvatud ja surnud; lüliti "Näita ka välja arvatud ja surnud" koos arvuga. Otsing kuvatava
+    nime ja registri nime järgi.
+  - Rühm "Laekur" on samas vormis sama salvestusnupuga (uue liikme juures kokku pandud), koos laekuri kommentaariga, sest
+    `treasurer` asendatakse tervikuna. Vabastus: pole / kuni kuupäevani (viimane päev kaasa arvatud) / tähtajatu (9999-12-31).
+    Ainult vaatamisõigusega näeb andmeid tekstina.
+  - E-postita liige: kutse nuppu pole ja loomise teade ei räägi kutsest; admin saab anda PIN-i, millega saab tahvlis sisse, ja
+    vihje ütleb seda. Adminil peab e-post olema (168).
+  - Tasemete paneelis (ainult admin) "Maksab liikmemaksu" ja "Reparti osa". Logi uutes ridades "35€ klubi" → "30-klubi".
+  - Andmebaasi skripti pole vaja.
+  Tehtud 30.12.2026: `MemberTreasurerFields` (vormi rühm), `utils/memberTreasurer.js` (vorm ↔ päring, kontroll, otsing),
+  `LevelsPanel` read "Maksab liikmemaksu" ja "Reparti osa". Serveris muutus ainult logi tekst.
 
-- [ ] **F61 · Nõuded** (L) — vajab B58
+- [x] **F61 · Nõuded** (L) — vajab B58
   Vaated Kõik · Tasumata · Täidetud tabeli veergudega. "Lisa nõue": liige otsinguga, summa (0 ja miinus lubatud), mis, kuupäev
   (tähtaeg tuleb ise + 21 päeva, muudetav), allikas, kommentaar; mitu liiget korraga sama nõudega. Muutmine ja kinnitusega
   kustutamine reas. Staatused värviga, üle tähtaja jääk punane.
+  Otsused (eelvaade 30.12.2026):
+  - Leht näitab ja lisab menüüs valitud linna nõudeid, nagu Liikmemaks ja Maksed. Muutmisel saab nõude teise linna viia, kui seal on
+    ka muutmisõigus; siis kaob see sellest nimekirjast ja teade ütleb seda.
+  - Mitu liiget: otsinguga ühekaupa või terve tase korraga, üleliigsed saab eemaldada. Tase lisab valitud kodulinna liikmed, välja
+    arvatud ja surnud jäävad välja, mitteaktiivsed mitte (nagu liikmemaksul); teisi saab lisada otsinguga. Igaüks saab kogu summa,
+    seda ei jagata. Nupul on arv ja kokku: "Lisa 12 nõuet · 180,00 €"; kõik või mitte midagi, kuni 200.
+  - Server: `GET members` ütleb ka ilma `MEMBERS` õiguseta, kas liige on välja arvatud või surnud (üks tõeväärtus, ilma muude
+    laekuri andmeteta), sest `treasurer` on sellele lugejale null. Muud serveri muudatust ega skripti pole.
+  - Tähtaeg järgib kuupäeva (+21 päeva), kuni seda käsitsi muudetakse. Vorm jääb pärast lisamist avatuks, kuupäev ja "mis" alles.
+  - Filtrid: liige, kuu, staatus, allikas, tekst; sorteerimine veeru päisest; 50 rida korraga ja "Laadi veel". Märkus: baari ostud on
+    jäägis arvestatud, aga nimekirjas pole.
+  - Leht on menüüs Finantsi all ja rollide vormis (`CLAIMS`). Liikmemaksu lisamise teatest tuleb link uutele nõuetele.
+  Tehtud 30.12.2026: `AdminClaimsView`, `ClaimsList` (laual tabel, telefonis kaardid), `ClaimForm`, `MemberPicker` (sobib ka F62-le),
+  `utils/claims.js`, `utils/memberPicker.js`; `StatusPill` sai kuldse tooni. Server: `AdminMemberDto.former`.
 
-- [ ] **F62 · Laekumised** (M) — vajab B58
+- [x] **F62 · Laekumised** (M) — vajab B58
   Tabeli veerud koos kumulatiivse laekumise, ettemaksu ja staatusega. "Lisa laekumine": liige, summa (miinus = tagasimakse), mis,
   kuupäev, allikas nimekirjast, tehinguliik. Vorm jääb pärast salvestamist avatuks ning kuupäev ja allikas alles, et
   pangaväljavõtet saaks rida-realt sisestada. Allikate haldus (nimi, rühm aruandes).
+  Otsused (eelvaade 30.12.2026):
+  - Topelt sisestamine: Maksete lehel kinnitatud makse on juba laekumine. Kui samal liikmel (või teadmata maksjal) on selles linnas
+    sama summaga laekumine kuni 7 päeva enne või pärast, näitab vorm seda ja küsib "Lisa ikkagi?"; lisada saab. Kontroll on vormis
+    olemasoleva päringuga. Kinnitatud makse kuupäev on kinnitamise päev, seega hilja kinnitatut see ei leia, ja Maksete leht ise
+    ei hoiata; laekumise päev tuleb B64-s.
+  - Avatud vormi kõrval on jooksev kokkuvõte "Sisestatud 12 laekumist · 340,00 €"; vormi sulgemine nullib selle.
+  - Leht järgib menüüs valitud linna; filtrid, sorteerimine, muutmine reas, kustutamine ja teise linna viimine nagu Nõuded (F61).
+  - Vorm: üks laekumine korraga; pärast salvestamist jäävad kuupäev ja allikas ning fookus läheb liikme otsingusse. Maksja puudumine
+    tuleb ise märkida ("Maksja teadmata"); siis ei muutu kellegi saldo, kuni liige lisatakse muutmisel.
+  - Allikas valitakse aktiivsete seast (muutmisel ka senine), tehinguliik on vaba tekst.
+  - Paneel "Allikad" (muutmisõigus): lisamine, rühm (Swed Tartu / Swed Tallinn / Muu), välja lülitamine; kasutatut ei saa
+    ümber nimetada (172). Ühine kõigile linnadele.
+  - Leht on menüüs Nõuete kõrval ja rollide vormis (`RECEIPTS`). Serveri muudatust ega skripti pole vaja.
+  Tehtud 30.12.2026: `AdminReceiptsView`, `ReceiptForm`, `ReceiptSourcesPanel`, `ReceiptsList`, `utils/receipts.js`. Nõuete ja
+  laekumiste ühine tabel ja telefonikaardid on nüüd `RecordsTable`-is.
 
 - [ ] **F63 · Võlad** (M) — vajab B59
   Viis arvu ja IBAN-id üleval; nimekiri vasakul, valitud liikme lahtised nõuded paremal (telefonis liikme all). Võlg punane, ettemaks

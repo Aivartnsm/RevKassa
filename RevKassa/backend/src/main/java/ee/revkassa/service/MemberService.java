@@ -112,7 +112,7 @@ public class MemberService {
                 .add("roll", roleText(member.getRole()))
                 .add("tase", level.getName())
                 .add("kodulinn", homeCity.getName())
-                .add("35€ klubi", member.getFlatFeeClub());
+                .add("30-klubi", member.getFlatFeeClub());
         applyTreasurerData(request.getTreasurer(), member, details);
         memberRepository.save(member);
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_CREATED).member(member).details(details));
@@ -256,7 +256,7 @@ public class MemberService {
                 .change("e-post", member.getEmail(), email)
                 .change("roll", roleText(member.getRole()), roleText(request.getRole()))
                 .change("aktiivne", member.getActive(), request.getActive())
-                .change("35€ klubi", member.getFlatFeeClub(), flatFeeClub)
+                .change("30-klubi", member.getFlatFeeClub(), flatFeeClub)
                 .change("tase", member.getLevel().getName(), level.getName())
                 .change("kodulinn", member.getHomeCity().getName(), homeCity.getName());
     }

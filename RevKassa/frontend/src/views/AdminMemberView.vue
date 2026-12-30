@@ -9,7 +9,8 @@
       <div>
         <h1>{{ member.displayName }}</h1>
         <p class="text-muted">
-          {{ roleLabel(member.role) }} · {{ member.levelName }} · {{ member.homeCityName }} · {{ member.active ? 'Aktiivne' : 'Mitteaktiivne' }} · {{ member.email }}
+          {{ roleLabel(member.role) }} · {{ member.levelName }} · {{ member.homeCityName }} · {{ member.active ? 'Aktiivne' : 'Mitteaktiivne' }} · {{ member.email || 'e-post puudub' }}
+          {{ formerLabel ? '· ' + formerLabel : '' }}
           <template v-if="!canManage">
             {{ member.flatFeeClub ? '· 30-klubi' : '' }}
           </template>
@@ -31,16 +32,27 @@
       <p v-if="canEdit && !canManage" class="card text-muted">Sellel liikmel on admini õigusi: tema andmeid, PIN-i ja parooli linki saab muuta ainult admin.</p>
       <div v-if="canManage" class="quick-actions">
         <button type="button" class="btn btn-secondary" :disabled="isBusy" @click="resetPin">Uus PIN</button>
-        <button v-if="member.active" type="button" class="btn btn-secondary" :disabled="isBusy" @click="sendInvite">
+        <button v-if="member.active && member.email" type="button" class="btn btn-secondary" :disabled="isBusy" @click="sendInvite">
           {{ member.passwordSet ? 'Saada parooli link' : 'Saada kutse uuesti' }}
         </button>
-        <span v-if="!member.passwordSet" class="text-muted password-note">Parool määramata: liige logib sisse ainult PIN-iga.</span>
+        <span v-if="!member.email" class="text-muted password-note">E-post puudub: liige saab sisse ainult tahvlis, kui tal on PIN.</span>
+        <span v-else-if="!member.passwordSet" class="text-muted password-note">Parool määramata: liige logib sisse ainult PIN-iga.</span>
       </div>
 
       <section v-if="canManage" class="card section" aria-labelledby="edit-title">
         <h2 id="edit-title">Muuda andmeid</h2>
         <MemberForm :member="member" :levels="levels" :cities="cities" :can-cancel="false" save-label="Salvesta andmed" :is-saving="isBusy"
                     :error-message="editError.message" :server-invalid-field="editError.field" @event-save="updateMember" />
+      </section>
+
+      <section v-else-if="treasurerFacts.length > 0" class="card section" aria-labelledby="treasurer-title">
+        <h2 id="treasurer-title">Laekur</h2>
+        <dl class="facts">
+          <div v-for="fact in treasurerFacts" :key="fact.label" class="fact">
+            <dt class="text-muted">{{ fact.label }}</dt>
+            <dd>{{ fact.text }}</dd>
+          </div>
+        </dl>
       </section>
 
       <section v-if="isAdmin" class="card section" aria-labelledby="roles-title">
@@ -131,6 +143,7 @@ import { adminCityLabel } from '@/utils/adminCity'
 import { canEdit, canManageMember, canView, isAdmin } from '@/utils/adminRights'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro, parseSignedEuroInput } from '@/utils/format'
+import { formerLabel, treasurerFacts } from '@/utils/memberTreasurer'
 import { memberErrorFor, purchaseLinesText, ROLE_LABELS } from '@/utils/members'
 
 const INVALID_DATA_IN_FIELDS = 103
@@ -173,6 +186,13 @@ export default {
     },
     canManage() {
       return canManageMember(this.member)
+    },
+    formerLabel() {
+      return formerLabel(this.member)
+    },
+    // For someone who may only look; the others see them in the form
+    treasurerFacts() {
+      return treasurerFacts(this.member.treasurer)
     },
     // The balance, purchases and invoices are those of the city chosen in the menu
     cityLabel() {
@@ -406,6 +426,30 @@ export default {
 
 .section h2 {
   font-size: 20px;
+}
+
+.facts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.fact dt {
+  flex: 0 0 190px;
+}
+
+.fact dd {
+  flex: 1 1 200px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .hint {

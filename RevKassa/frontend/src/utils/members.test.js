@@ -12,6 +12,14 @@ describe('memberErrorFor', () => {
     expect(memberErrorFor(apiError(403, { errorCode: 133 }))).toEqual({ isConflict: false, field: 'email', message: 'See e-post on juba teisel liikmel.' })
   })
 
+  it('registerNameTaken_pointsToTheRegisterNameField', () => {
+    expect(memberErrorFor(apiError(403, { errorCode: 169 })).field).toBe('registerName')
+  })
+
+  it('adminWithoutEmail_pointsToTheEmailField', () => {
+    expect(memberErrorFor(apiError(403, { errorCode: 168 })).field).toBe('email')
+  })
+
   it('lastAdmin_hasItsOwnMessage', () => {
     expect(memberErrorFor(apiError(403, { errorCode: 134 })).message).toBe('Vähemalt üks aktiivne admin peab jääma.')
   })

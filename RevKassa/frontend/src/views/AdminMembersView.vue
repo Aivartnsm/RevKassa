@@ -25,8 +25,20 @@
 
     <p v-if="isLoading && members.length === 0" class="text-muted" role="status">Laen liikmeid…</p>
     <template v-else>
+      <div class="filters">
+        <label class="field search-field">
+          Otsi nime järgi
+          <input v-model="searchText" class="input-compact" type="search" placeholder="nt Kuusk">
+        </label>
+        <label v-if="hasFormerMembers" class="former-switch">
+          <input v-model="showsFormer" type="checkbox">
+          Näita ka välja arvatud ja surnud ({{ formerCount }})
+        </label>
+      </div>
+      <p v-if="shownMembers.length === 0" class="text-muted" role="status">Ühtegi liiget ei leitud.</p>
+
       <!-- Desktop: table with the quick actions -->
-      <div class="table-card members-desktop">
+      <div v-if="shownMembers.length > 0" class="table-card members-desktop">
         <table class="data-table">
           <thead>
             <tr>
@@ -40,11 +52,11 @@
             </tr>
           </thead>
           <tbody>
-            <tr v-for="member in members" :key="member.memberId" :class="{ 'row-inactive': !member.active }">
+            <tr v-for="member in shownMembers" :key="member.memberId" :class="{ 'row-inactive': !member.active }">
               <td class="member-name">{{ member.displayName }}</td>
               <td>
-                <span class="text-muted">{{ member.email }}</span>
-                <span v-if="!member.passwordSet && member.active" class="password-missing">
+                <span class="text-muted">{{ member.email || 'E-post puudub' }}</span>
+                <span v-if="needsPassword(member)" class="password-missing">
                   <StatusPill label="Parool määramata" tone="muted" />
                   <button v-if="canManage(member)" type="button" class="btn-link link-button" :disabled="busyId === member.memberId"
                           :aria-label="'Saada parooli link uuesti: ' + member.displayName" @click="sendInvite(member)">Saada link uuesti</button>
@@ -58,6 +70,7 @@
               <td class="num" :class="balanceClass(member)">{{ formatEuro(member.balanceCents) }}</td>
               <td>
                 <StatusPill :label="member.active ? 'Aktiivne' : 'Mitteaktiivne'" :tone="member.active ? 'neutral' : 'muted'" />
+                <StatusPill v-if="formerLabel(member)" :label="formerLabel(member)" tone="muted" />
               </td>
               <td class="row-actions">
                 <button v-if="canManage(member)" type="button" class="btn btn-secondary btn-small" :disabled="busyId === member.memberId"
@@ -73,13 +86,14 @@
       <!-- Phone: one row per member, the detail page has the rest -->
       <p v-if="cityLabel" class="text-muted balance-city">Saldo{{ cityLabel }}</p>
       <ul class="members-phone">
-        <li v-for="member in members" :key="member.memberId">
+        <li v-for="member in shownMembers" :key="member.memberId">
           <router-link :to="{ name: 'admin-member', params: { id: member.memberId } }" class="member-row">
             <span class="member-row-main">
               <span class="member-name">{{ member.displayName }}</span>
               <span class="text-muted member-row-meta">
                 {{ member.levelName }} · {{ roleLabel(member.role) }} · {{ member.active ? 'Aktiivne' : 'Mitteaktiivne' }}
-                <template v-if="!member.passwordSet && member.active"> · parool määramata</template>
+                <template v-if="formerLabel(member)"> · {{ formerLabel(member) }}</template>
+                <template v-if="needsPassword(member)"> · parool määramata</template>
               </span>
             </span>
             <span class="member-row-balance" :class="balanceClass(member)">{{ formatEuro(member.balanceCents) }}</span>
@@ -105,6 +119,7 @@ import { adminCityLabel } from '@/utils/adminCity'
 import { canEdit, canManageMember, isAdmin } from '@/utils/adminRights'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
+import { formerLabel, searchMembers } from '@/utils/memberTreasurer'
 import { memberErrorFor, ROLE_LABELS } from '@/utils/members'
 
 export default {
@@ -116,6 +131,8 @@ export default {
       // Only an admin changes the levels
       isAdmin: isAdmin(),
       members: [],
+      searchText: '',
+      showsFormer: false,
       levels: [],
       cities: [],
       isLoading: false,
@@ -133,6 +150,19 @@ export default {
     }
   },
   computed: {
+    foundMembers() {
+      return searchMembers(this.members, this.searchText)
+    },
+    // Resigned and deceased members are hidden unless asked for
+    shownMembers() {
+      return this.showsFormer ? this.foundMembers : this.foundMembers.filter(member => !formerLabel(member))
+    },
+    hasFormerMembers() {
+      return this.members.some(member => formerLabel(member))
+    },
+    formerCount() {
+      return this.foundMembers.filter(member => formerLabel(member)).length
+    },
     // Members have a balance in each city; this list shows the one chosen in the menu
     cityLabel() {
       return adminCityLabel(this.cities)
@@ -165,6 +195,10 @@ export default {
           const created = response.data.member
           this.members = [...this.members, created].sort((first, second) => first.displayName.localeCompare(second.displayName, 'et'))
           this.isFormOpen = false
+          if (response.data.pin === null) {
+            this.successMessage = 'Liige lisatud: ' + created.displayName + '. E-post puudub, seega kutset ei saadetud ja PIN-i pole.'
+            return
+          }
           this.shownPin = { memberName: created.displayName, pin: response.data.pin, message: 'Kutse saadetud aadressile ' + created.email + '.' }
         })
         .catch(error => this.formError = memberErrorFor(error))
@@ -195,6 +229,12 @@ export default {
     },
     formatEuro(cents) {
       return formatEuro(cents)
+    },
+    formerLabel(member) {
+      return formerLabel(member)
+    },
+    needsPassword(member) {
+      return Boolean(member.email) && !member.passwordSet && member.active
     },
     canManage(member) {
       return canManageMember(member)
@@ -239,8 +279,37 @@ export default {
   gap: 12px;
 }
 
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 24px;
+}
+
+.search-field {
+  flex: 0 1 320px;
+}
+
+.search-field .input-compact {
+  width: 100%;
+}
+
+.former-switch {
+  min-height: var(--touch-min);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.former-switch input {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  accent-color: var(--color-primary);
+}
+
 .data-table {
-  min-width: 1000px;
+  min-width: 960px;
 }
 
 .member-name {

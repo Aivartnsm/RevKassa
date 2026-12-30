@@ -19,7 +19,7 @@ public class AdminMemberDto implements Serializable {
     private String email;
     private MemberRoleEnum role;
     private Boolean active;
-    // "35€ klubi": the club fee instead of the level's fee, events free
+    // "30-klubi": the club fee instead of the level's fee, events free
     private Boolean flatFeeClub;
     private Long levelId;
     private String levelName;
@@ -31,6 +31,8 @@ public class AdminMemberDto implements Serializable {
     private List<MemberRoleDto> roles;
     // null when the reader has no right to the "Liikmed" page
     private MemberTreasurerDto treasurer;
+    // Resigned or deceased; also told to a reader who does not get treasurer, who must not add claims to them unknowingly
+    private Boolean former;
     private Boolean passwordSet;
     private OffsetDateTime createdAt;
     private Long version;
