@@ -7,7 +7,7 @@ import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.product.Product;
-import ee.revkassa.service.MembershipChargeService;
+import ee.revkassa.service.AccountService;
 import ee.revkassa.service.StockMove;
 import ee.revkassa.service.StockService;
 import ee.revkassa.testdata.FakeMailer;
@@ -72,7 +72,7 @@ class CityBalanceFlowTest {
     @Autowired
     private DeviceService deviceService;
     @Autowired
-    private MembershipChargeService membershipChargeService;
+    private AccountService accountService;
     @Autowired
     private FakeMailer fakeMailer;
     @Autowired
@@ -209,8 +209,7 @@ class CityBalanceFlowTest {
     @Test
     void monthlyFeeAndItsWaiver_stayInTheCityItWasChargedIn() throws Exception {
         YearMonth month = YearMonth.now(clock).plusMonths(1);
-        saveFee(home, month, 700);
-        membershipChargeService.chargeMember(member.getId(), month);
+        TestData.oldFee(entityManager, accountService, member.getId(), month, 700);
         assertThat(balanceIn(home)).isEqualTo(-700);
 
         moveMemberTo(other);
@@ -264,7 +263,7 @@ class CityBalanceFlowTest {
         send(in(home, get("/api/admin/members")), adminSession).andExpect(jsonPath(balance).value(500));
         Member saved = entityManager.find(Member.class, member.getId());
         sendJson(in(other, put("/api/admin/members/" + member.getId())), adminSession, "{\"email\":\"" + saved.getEmail()
-                + "\",\"displayName\":\"Uus Nimi\",\"role\":\"MEMBER\",\"active\":true,\"feeExempt\":false,\"levelId\":"
+                + "\",\"displayName\":\"Uus Nimi\",\"role\":\"MEMBER\",\"active\":true,\"levelId\":"
                 + saved.getLevel().getId() + ",\"version\":" + saved.getVersion() + "}")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.balanceCents").value(-1200));
     }
@@ -361,11 +360,6 @@ class CityBalanceFlowTest {
         return entityManager.createQuery("select coalesce(sum(b.balanceCents), 0) from MemberBalance b "
                         + "where b.id.memberId = :memberId and b.id.cityId = :cityId", Long.class)
                 .setParameter("memberId", member.getId()).setParameter("cityId", city.getId()).getSingleResult();
-    }
-
-    private void saveFee(City city, YearMonth month, long amountCents) throws Exception {
-        sendJson(in(city, post("/api/admin/fees")), adminSession, "{\"validFrom\":\"" + month + "\",\"fees\":[{\"levelId\":"
-                + member.getLevel().getId() + ",\"amountCents\":" + amountCents + "}]}").andExpect(status().isOk());
     }
 
     private Long onlyPurchaseId() {

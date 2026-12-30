@@ -101,4 +101,14 @@ public interface ReceiptRepository extends JpaRepository<Receipt, Long> {
             limit :limit offset :offset""")
     List<ReceiptRow> findRows(Long receiptId, Long memberId, Long cityId, boolean withBar, boolean unknownPayerOnly, String status,
                               LocalDate from, LocalDate until, String source, String pattern, String sort, boolean descending, int limit, long offset);
+
+    // Unknown payers' too; a source that is not in the list counts as OTHER
+    @Query(nativeQuery = true, value = """
+            select to_char(r.receipt_date, 'YYYY-MM') as "month", coalesce(g.report_group, 'OTHER') as "sourceGroup",
+                   cast(sum(r.amount_cents) as bigint) as "receivedCents"
+            from receipt r
+            left join receipt_source g on lower(g.name) = lower(r.source)
+            where r.deleted_at is null and (cast(:cityId as bigint) is null or r.city_id = :cityId)
+            group by to_char(r.receipt_date, 'YYYY-MM'), coalesce(g.report_group, 'OTHER')""")
+    List<ReceiptMonthRow> findMonths(Long cityId);
 }

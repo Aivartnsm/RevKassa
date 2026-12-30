@@ -5,21 +5,6 @@ const INVALID_DATA_IN_FIELDS = 103
 const EMAIL_TAKEN = 133
 const LAST_ADMIN = 134
 
-// PUT body from a loaded member; changes overrides fields (e.g. { feeExempt: true }). The loaded version goes along.
-export function toMemberUpdateRequest(member, changes = {}) {
-  return {
-    displayName: member.displayName,
-    email: member.email,
-    role: member.role,
-    active: member.active,
-    feeExempt: member.feeExempt,
-    flatFeeClub: member.flatFeeClub,
-    levelId: member.levelId,
-    version: member.version,
-    ...changes
-  }
-}
-
 // What to show after a failed create or update: { isConflict, field, message }
 export function memberErrorFor(error) {
   if (!error.response) {

@@ -33,6 +33,7 @@ public enum AuditActionEnum {
 
     LEVEL_FEES_SAVED(AuditCategoryEnum.FEE),
     CLUB_FEE_SAVED(AuditCategoryEnum.FEE),
+    DUES_SETTINGS_SAVED(AuditCategoryEnum.FEE),
     MEMBERSHIP_CHARGED(AuditCategoryEnum.FEE),
     MEMBERSHIP_CHARGE_WAIVED(AuditCategoryEnum.FEE),
 

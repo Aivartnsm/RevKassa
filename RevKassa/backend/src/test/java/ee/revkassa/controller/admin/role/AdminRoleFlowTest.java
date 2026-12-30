@@ -254,7 +254,7 @@ class AdminRoleFlowTest {
         Member saved = entityManager.find(Member.class, member.getId());
 
         sendJson(put("/api/admin/members/" + member.getId()), adminSession, "{\"email\":\"" + saved.getEmail()
-                + "\",\"displayName\":\"Uus Nimi\",\"role\":\"MEMBER\",\"active\":true,\"feeExempt\":false,\"levelId\":"
+                + "\",\"displayName\":\"Uus Nimi\",\"role\":\"MEMBER\",\"active\":true,\"levelId\":"
                 + saved.getLevel().getId() + ",\"version\":" + saved.getVersion() + "}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.roles[0].name").value("Püsiv" + suffix));

@@ -11,7 +11,7 @@
         <p class="text-muted">
           {{ roleLabel(member.role) }} · {{ member.levelName }} · {{ member.homeCityName }} · {{ member.active ? 'Aktiivne' : 'Mitteaktiivne' }} · {{ member.email }}
           <template v-if="!canManage">
-            {{ member.feeExempt ? '· Vabastatud liikmemaksust' : '' }} {{ member.flatFeeClub ? '· 35€ klubi' : '' }}
+            {{ member.flatFeeClub ? '· 30-klubi' : '' }}
           </template>
         </p>
       </div>

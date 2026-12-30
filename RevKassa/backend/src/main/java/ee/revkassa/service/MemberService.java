@@ -112,7 +112,6 @@ public class MemberService {
                 .add("roll", roleText(member.getRole()))
                 .add("tase", level.getName())
                 .add("kodulinn", homeCity.getName())
-                .add("liikmemaksust vabastatud", member.getFeeExempt())
                 .add("35€ klubi", member.getFlatFeeClub());
         applyTreasurerData(request.getTreasurer(), member, details);
         memberRepository.save(member);
@@ -153,8 +152,8 @@ public class MemberService {
         }
         memberRepository.flush();
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBER_UPDATED).member(member).details(changes));
-        log.info("Member updated: memberId={}, role={}, active={}, feeExempt={}, levelId={}, emailChanged={}, adminId={}",
-                memberId, member.getRole(), member.getActive(), member.getFeeExempt(), level.getId(), emailChanged, adminId);
+        log.info("Member updated: memberId={}, role={}, active={}, levelId={}, emailChanged={}, adminId={}",
+                memberId, member.getRole(), member.getActive(), level.getId(), emailChanged, adminId);
         return toAdminMemberDto(member, memberBalanceRepository.findBalanceCents(memberId, city.getId()),
                 memberRoleRepository.findAssigned(memberId));
     }
@@ -257,7 +256,6 @@ public class MemberService {
                 .change("e-post", member.getEmail(), email)
                 .change("roll", roleText(member.getRole()), roleText(request.getRole()))
                 .change("aktiivne", member.getActive(), request.getActive())
-                .change("liikmemaksust vabastatud", member.getFeeExempt(), request.getFeeExempt())
                 .change("35€ klubi", member.getFlatFeeClub(), flatFeeClub)
                 .change("tase", member.getLevel().getName(), level.getName())
                 .change("kodulinn", member.getHomeCity().getName(), homeCity.getName());

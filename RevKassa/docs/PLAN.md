@@ -2,7 +2,7 @@
 
 Väike iseteeninduslik baarikassa ühele organisatsioonile: liige võtab õlle, märgib selle ise
 üles ja summa läheb tema arvele. Adminid hoiavad laoseisu ja hinnad korras ning kinnitavad, kui
-liige on oma võla tasunud. Igakuine liikmemaks läheb samale saldole ja adminid saavad
+liige on oma võla tasunud. Liikmemaks, mille laekur lisab, läheb samale saldole ja adminid saavad
 võlglastele e-postiga maksenõude saata. Lisaks korraldavad adminid üritusi: osalejad,
 osalustasu liikmetaseme järgi ja ürituse eelarve, valikulise AI abilisega eelarve ja
 retseptide jaoks.
@@ -39,9 +39,8 @@ Sees:
 - Admin: tooted ja hinnad, tarned, inventuur, ootel maksed, liikmed, saldod.
 - Külalistel kontot pole: liige ostab külalisele oma arvele ja vastutab tasumise eest. Üks
   hinnakiri kõigile.
-- **Igakuine liikmemaks** liikmetaseme järgi (nt Noorliige maksab vähem). Admin muudab tasusid
-  (ajalugu säilib), tasu läheb igal kuul automaatselt iga liikme saldole. Adminid näevad, kellelt
-  igal kuul tasu võeti, ja saavad tasu tühistada.
+- **Liikmemaks** (B61): laekur vaatab nimekirja üle ja lisab tasud ühe nupuga nõuetena; rakendus ise midagi ei võta.
+  Summad (liikmemaks ja 30-klubi) määratakse linna kaupa. Varem automaatselt võetud tasud on näha ja tühistatavad.
 - **Arve e-kirjad:** admin saab admini paneelist saata negatiivse saldoga liikmetele
   maksenõude e-postiga. Iga saadetud kiri salvestatakse.
 - **Liikmetasemed:** igal liikmel on tase (alguses 5, nt Täisliige, Noorliige, Vilistlane,
@@ -108,7 +107,7 @@ Raha
 - Saldo muutub ainult `account_entry` rea kaudu, mis kirjutatakse samas transaktsioonis
   vahemällu salvestatud `member_balance.balance_cents` uuendusega.
 - Saldo on **linna kaupa**: igas linnas eraldi, makstakse selle linna IBAN-ile ja linnade saldod ei tasaarveldu. Ost ja
-  selle tagasivõtmine lähevad ostu linna, makse selle linna saldole, kelle IBAN-ile maksti, kuutasu kodulinna (võtmise
+  selle tagasivõtmine lähevad ostu linna, makse selle linna saldole, kelle IBAN-ile maksti, liikmemaks kodulinna (lisamise
   hetkel) ja ürituse tasu ürituse linna saldole.
 - Ühiku hind kopeeritakse igale ostureale, et hilisemad hinnamuutused ajalugu ümber ei kirjutaks.
   Samamoodi kopeeritakse toote ostuhind (admin määrab toote vormis, liige seda ei näe), et müügiaruande
@@ -133,25 +132,18 @@ Ladu
   näidatakse adminile kui "vajab inventuuri".
 - Inventuur: admin sisestab loetud koguse; rakendus kirjutab vahe kohta `STOCKTAKE` liikumise.
 
-Liikmemaks
-- Tasu sõltub liikme **tasemest** ja kodulinnast: igal linnal üks summa taseme kohta, salvestatud koos kuuga, millest see
-  kehtib (`membership_fee`: tase + kuu + summa). Admin muudab tasusid, salvestades ühe või mitme
-  taseme uued summad alates mingist kuust (jooksev kuu ainult siis, kui sellelt tasemelt pole selle kuu eest veel
-  tasu võetud); vanad kuud jäävad vanade summadega, nii et maksmata tasud jäävad vana summaga ja uus summa
-  lisandub alles järgmistele kuudele. Veel võtmata kuu tasu saab parandada. Taseme tasu 0 €
-  tähendab, et sellelt tasemelt tasu ei võeta (nt Auliige). Uus tase on tasuta, kuni tasu määratakse.
-- Tasu läheb liikme saldole nagu ost. "Makstud" tähendab seega, et saldo ei ole negatiivne;
-  tasumata tasud on nähtavad võlana ja neid katavad arve e-kirjad.
-- Iga kuu 1. kuupäeval võtab rakendus tasu igalt liikmelt, kes on **aktiivne, ei ole
-  tasust vabastatud** ja liitus enne seda kuud — **tema taseme tasu sel päeval** (tase ja summa
-  kopeeritakse tasureale). Taseme muutus kehtib järgmisest tasust. Töö jookseb ka iga päev ja
-  käivitumisel ning täidab ainult puuduvad tasud, nii et 1. kuupäeval maas olnud server teeb
-  need järele (ainult jooksev kuu). Liige, kes muutub kuu keskel tasustatavaks (nt taasaktiveeritud), saab
-  järgmisel hommikul terve kuu tasu; admin saab selle vajadusel tühistada. Unikaalne `(member, month)` rida teeb
-  topelttasu võimatuks.
-- Admin võib liikme tasust vabastada (nt auliikmed) ja üksiku tasu märkusega **tühistada**,
-  mis kirjutab kompenseeriva rea. Tühistatud tasu ei saa uuesti tühistada.
-- Liige näeb saldo ajaloos "Liikmemaks · oktoober 2026".
+Liikmemaks (B61, LAEKURI-TABEL.md 7)
+- Rakendus **ei võta ise kelleltki tasu**. Laekur valib kuupäeva (vaikimisi kuu 1. päev), vaatab linna nimekirja üle ja lisab
+  tasud nõuetena (`DUES`, allikas "Lisatud pp.kk" vajutamise päevaga, tähtaeg + 21 päeva): kõik või mitte midagi.
+- Nimekirjas on linna liikmed (kodulinn), kelle tase maksab liikmemaksu (`membership_level.pays_dues`), ka suletud kontoga;
+  väljaarvatud ja surnud mitte. Juhtsitud ja sel kuupäeval vabastatud (viimane päev kaasa arvatud) maksavad 0 € ja neid ei
+  lisata; 30-klubi maksab oma summa ("30 klubi liikmemaks"), teised tavalise. Rea saab enne lisamist välja jätta.
+- Summad on linna kaupa (`organisation`), algul 15 € ja 30 €; muutus kehtib edaspidi lisatavatele, ajalugu on logis.
+- Server arvutab summad lisamisel uuesti: kui nimekiri on vahepeal muutunud, ei lisata midagi (173).
+- Kui kuupäeva kuul on linnas või selle linna liikmetel liikmemaksu nõudeid juba olemas (ka vana kuutasu, käsitsi või imporditud
+  "Liikmemaks"), on teistkordseks lisamiseks vaja kinnitust (174). Topeltklõps ei võta seega tasu kaks korda.
+- Kuni B61-ni võttis rakendus kuutasu ise (`membership_charge`). Need read jäävad lehe alla; admin saab üksiku tasu märkusega
+  **tühistada**, see on lõplik. Liige näeb neid saldo ajaloos kujul "Liikmemaks · oktoober 2026".
 
 Arve e-kirjad
 - Igal liikmel on `email` (kohustuslik, sama mis sisselogimisel).
@@ -183,7 +175,7 @@ Liikmetasemed
   (`2_create.sql`); adminid haldavad neid liikmete vaates. Kasutusel olevat taset saab kasutusest
   maha võtta (uutele valikutele peidetud), aga mitte kustutada. Igal liikmel on täpselt üks
   tase; uus liige saab esimese.
-- Tasemed määravad nii igakuise liikmemaksu kui ürituste osalustasud.
+- Tasemed määravad, kes maksab liikmemaksu ja repardi osa, ning ürituste osalustasud.
 
 Üritused
 - Üritusel on nimi, algusaeg, koht, kirjeldus ja staatus: `DRAFT` (mustand, liikmed ei näe) → `PUBLISHED`
@@ -247,8 +239,7 @@ AI abiline (valikuline)
   Skeem on failides `docs/database/1_reset_database.sql`, `2_create.sql`, `3_import.sql`, mida käivitatakse
   käsitsi (IntelliJ Database konsool või `psql`); Hibernate ainult valideerib.
   Tootmises tehakse skeemimuudatus käsitsi muudatusskriptiga (`docs/database/muudatused/`).
-- E-post: `spring-boot-starter-mail` (parooli lingid ja arved); igakuine tasutöö kasutab `@Scheduled` (üks instants,
-  eraldi ajastamise teeki pole).
+- E-post: `spring-boot-starter-mail` (parooli lingid ja arved). Ajastatud töid pole (B61 eemaldas kuise tasutöö).
 - AI: Google Gen AI Java SDK (`com.google.genai:google-genai`) `EventAssistant` liidese taga;
   ilma võtmeta väljalülitatud implementatsioon, testides võlts.
 - Frontend: Vue 3 + Vite kaustas `frontend/`, Options API, Vue Router, axios (`api-services/`).
@@ -306,9 +297,10 @@ AI abiline (valikuline)
 | `POST /api/admin/devices?cityId=` | admin (parool) | `{name}` → registreeri **see** seade selle linna tahvliks, paneb küpsise `REVKASSA_DEVICE` |
 | `POST /api/admin/devices/{id}/revoke` | admin | tühista seade |
 | `POST /api/admin/members/{id}/adjustments?cityId=` | admin | valitud linna saldo käsitsi parandus märkusega |
-| `GET /api/admin/fees?cityId=` | admin | linna praegune tasu taseme kaupa ja ajalugu |
-| `POST /api/admin/fees?cityId=` | admin | `{validFrom: "2026-11", fees:[{levelId, amountCents}]}` — uued tasud alates kuust |
-| `GET /api/admin/fees/charges?cityId=&month=2026-10` | admin | kellelt selles linnas kuu tasu võeti, tühistatud |
+| `GET /api/admin/dues?cityId=&date=2027-01-01` | admin | liikmemaksude nimekiri: summa, tekst, 0 € puhul põhjus, kas kuul on juba lisatud (B61) |
+| `POST /api/admin/dues?cityId=` | admin | `{date, rows:[{memberId, amountCents}], repeatConfirmed}` → nõuded; nimekiri muutunud 409 (173), kuu juba lisatud 409 (174) |
+| `GET`/`PUT /api/admin/dues/settings?cityId=` | admin | `{duesCents, clubDuesCents, version}` — linna kaks summat |
+| `GET /api/admin/fees/charges?cityId=&month=2026-10` | admin | vanad automaatsed kuutasud selles linnas, `months` = kõik kuud; ilma kuuta viimane |
 | `POST /api/admin/fees/charges/{id}/waive` | admin | `{note}` → kompenseeriv rida |
 | `GET /api/admin/claims?view=&cityId=&memberId=&month=&status=&source=&search=&sort=&descending=&page=` | admin | nõuded, 50 lehel; `view`: `ALL` \| `OPEN` (jääk > 0, väljaarvatuteta) \| `SETTLED`; jääk, staatus ja tasumise kuupäev koos baariga, baari oste nimekirjas pole; ilma `cityId`-ta kõik linnad (B58) |
 | `POST /api/admin/claims?cityId=` | admin | `{claims:[{memberId, amountCents, description, claimDate, dueDate?, source?, note?}]}` — kuni 200, kõik või mitte midagi |
@@ -316,6 +308,10 @@ AI abiline (valikuline)
 | `GET /api/admin/receipts?…&unknownPayerOnly=` | admin | laekumised samade filtritega (ilma `view`-ta); kasutamata osa ja staatus koos baariga |
 | `POST /api/admin/receipts?cityId=`, `PUT/DELETE /api/admin/receipts/{id}` | admin | nagu nõuded; `memberId` võib puududa (maksja teadmata), `source` on aktiivne allikas nimekirjast |
 | `GET/POST /api/admin/receipt-sources`, `PUT …/{id}` | admin | laekumise allikad `{name, reportGroup, active}`, ühised kõigile linnadele; kasutatud allika nime ei saa muuta |
+| `GET /api/admin/debts?cityId=` | admin | võlgade ülevaade (B59): päise arvud, `ibans`, `members` (tegevkonvent alati, teised saldo või lahtise nõudega); väljaarvatud ja surnud ainult arvudes `formerDebtorCount`, `formerDebtCents`; `owedCents` + = võlg; ilma `cityId`-ta liikme linnad kokku |
+| `GET /api/admin/debts/{memberId}?cityId=` | admin | `{member, claims, barMonths}` — lahtised nõuded ja tasumata baar kuude kaupa; mujalt linnast liige → 404 |
+| `PUT /api/admin/debts/{memberId}/comment?cityId=` | admin | `{agreement, comment, version}` — laekuri kokkulepe ja kommentaar, ühised kõigile linnadele (vananenud → 409) |
+| `GET /api/admin/monthly-income?month=&source=&cityId=&withoutBar=` | admin | igakuised tulud (B60): `months`, `totals`, `claimNames`, `recentMonths` (20), `sources`, `claims`, eraldi `barCashCents`; `source`: `SWED_TARTU` \| `SWED_TALLINN` \| `OTHER`; kuuta = uusim kuu; `withoutBar=true` = tabeli arvutus; ilma `cityId`-ta kõik linnad |
 | `GET /api/admin/invoices/candidates?cityId=` | admin | linna negatiivse saldoga liikmed, e-post, viimane arve |
 | `GET /api/admin/invoices/preview?cityId=&memberId=` | admin | kirja pealkiri ja sisu nagu see saadetaks |
 | `POST /api/admin/invoices?cityId=` | admin | `{memberIds:[...]}` → saadab, tulemus liikme kaupa |
@@ -361,10 +357,11 @@ Puuduv õigus → 403 koodiga 167; ilma ühegi õiguseta (ka PIN-iga) → 403 ko
 |---|---|
 | `DASHBOARD` | `dashboard` |
 | `PAYMENTS` | `payments`, `GET organisation` |
-| `CASH` / `INVOICES` / `FEES` / `REPORTS` / `VALVE` / `DEVICES` | `cash` / `invoices` / `fees` / `reports` / `valve` / `devices` |
+| `CASH` / `INVOICES` / `FEES` / `REPORTS` / `VALVE` / `DEVICES` | `cash` / `invoices` / `fees`, `dues` / `reports` / `valve` / `devices` |
 | `CLAIMS` | `claims` (ilma `cityId`-ta ainult kõigi linnade rollile) |
 | `RECEIPTS` | `receipts` (sama), `receipt-sources`, ühine kõigile linnadele |
-| `DEBTS` / `MONTHLY_INCOME` | tulevad B59 / B60-ga |
+| `DEBTS` | `debts` (ilma `cityId`-ta ainult kõigi linnade rollile) |
+| `MONTHLY_INCOME` | `monthly-income` (ilma `cityId`-ta ainult kõigi linnade rollile) |
 | `PRODUCTS` | `products` (`GET` ka `DELIVERY` ja `STOCKTAKE`) |
 | `DELIVERY` / `STOCKTAKE` | `stock/deliveries` / `stock/stocktake`, `stock/write-offs` |
 | `IMAGE_LIBRARY` | `image-library`, ühine kõigile linnadele (`GET` ka `PRODUCTS`) |
@@ -385,9 +382,9 @@ Tellimus · Ost tehtud (tagasivõtmisega) · Üritused (eelseisvad, registreerum
 (saldo, ajalugu, maksest teatamine, PIN-i ja parooli muutmine). Telefoni tabiriba: Osta · Üritused · Konto · Logi välja.
 Admin: (sama parooliga sisselogimine) · Ülevaade (madal/negatiivne laoseis, ootel
 maksed, suurimad võlglased) · Tooted ja ladu · Tarne sisestamine · Inventuur · Kinnitamist
-ootavad maksed · Liikmed (k.a e-post, tasust vabastus, kutse uuesti saatmine) · Seadmed (registreeri see
-tahvel, tühista) · Linnad (lisa, nimi, aktiivne; linnavalik on menüü ülaosas) · Rollid (nimi, linn, õigused lehtede kaupa; liikmele annab liikme vaade) · Liikmemaksud (summa taseme kaupa,
-kuised tasud, tühistamine) · Arved (vali liikmed, eelvaade, saada) · Liikmetasemed (liikmete
+ootavad maksed · Liikmed (k.a e-post, kutse uuesti saatmine) · Seadmed (registreeri see
+tahvel, tühista) · Linnad (lisa, nimi, aktiivne; linnavalik on menüü ülaosas) · Rollid (nimi, linn, õigused lehtede kaupa; liikmele annab liikme vaade) · Liikmemaks (nimekiri, lisamine nõueteks,
+summad, vanad kuutasud ja nende tühistamine) · Arved (vali liikmed, eelvaade, saada) · Liikmetasemed (liikmete
 vaates) · Üritused (nimekiri, detail osalejate, tasude ja eelarvega, AI abilise paneel).
 
 ## Verstapostid
@@ -399,7 +396,7 @@ vaates) · Üritused (nimekiri, detail osalejate, tasude ja eelarvega, AI abilis
 3. **Ostmine** — ostuvaade isiklike lemmikutega, ostuteenus (saldo + ladu ühes transaktsioonis), tagasivõtmine.
 4. **Konto ja maksed** — liikme ajalugu, maksest teatamine, admini kinnitamine/tagasilükkamine, parandused.
 5. **Admini ülevaade** — ülevaateleht, liikmete haldus, lihtsad aruanded (müük toote/kuu kaupa).
-6. **Tasud ja arved** — liikmemaks ja kuine tasutöö, tühistamised, arvete saatmine ja vaade.
+6. **Tasud ja arved** — liikmemaks ja kuine tasutöö (B61-st lisab laekur), tühistamised, arvete saatmine ja vaade.
 7. **Üritused** — liikmetasemed, üritused tasemepõhiste tasudega, osalejad, eelarve.
 8. **AI abiline** (valikuline) — ürituse eelarve/retseptide abiline lüliti taga.
 9. **Väljalase** — frontend jar-faili, teenusena käivitamine, andmebaasi varukoopiad, SMTP ja AI võtmed.

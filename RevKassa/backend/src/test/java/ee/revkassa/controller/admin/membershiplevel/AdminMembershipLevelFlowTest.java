@@ -201,7 +201,7 @@ class AdminMembershipLevelFlowTest {
         update(levelId, "Mahavõetav" + suffix, 10, false).andExpect(status().isOk());
 
         assertThat(entityManager.find(Member.class, onLevel.getId()).getLevel().getId()).isEqualTo(levelId);
-        createMember("{\"displayName\":\"Uus\",\"email\":\"" + newEmail() + "\",\"role\":\"MEMBER\",\"feeExempt\":false,"
+        createMember("{\"displayName\":\"Uus\",\"email\":\"" + newEmail() + "\",\"role\":\"MEMBER\","
                 + "\"levelId\":" + levelId + "}")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(138));
@@ -235,8 +235,7 @@ class AdminMembershipLevelFlowTest {
         update(firstId, "Esimesena" + suffix, 0, true);
         moveAllOtherLevelsAfter(firstId);
 
-        String json = createMember("{\"displayName\":\"Vaikimisi\",\"email\":\"" + newEmail() + "\",\"role\":\"MEMBER\","
-                + "\"feeExempt\":false}")
+        String json = createMember("{\"displayName\":\"Vaikimisi\",\"email\":\"" + newEmail() + "\",\"role\":\"MEMBER\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.member.levelId").value(Math.toIntExact(firstId)))
                 .andReturn().getResponse().getContentAsString();
@@ -253,7 +252,7 @@ class AdminMembershipLevelFlowTest {
         update(nextId, "Järgmine" + suffix, 1, true);
         moveAllOtherLevelsAfter(retiredId, nextId);
 
-        createMember("{\"displayName\":\"Vaikimisi\",\"email\":\"" + newEmail() + "\",\"role\":\"MEMBER\",\"feeExempt\":false}")
+        createMember("{\"displayName\":\"Vaikimisi\",\"email\":\"" + newEmail() + "\",\"role\":\"MEMBER\"}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.member.levelId").value(Math.toIntExact(nextId)));
     }

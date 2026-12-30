@@ -87,7 +87,7 @@ class MemberTreasurerDataFlowTest {
     @ValueSource(strings = {"", ",\"email\":null", ",\"email\":\"\""})
     void create_withoutEmail_savesMemberWithoutPinAndSendsNothing(String email) throws Exception {
         String json = sendJson(post("/api/admin/members"),
-                "{\"displayName\":\"Postita\",\"role\":\"MEMBER\",\"feeExempt\":false" + email + "}")
+                "{\"displayName\":\"Postita\",\"role\":\"MEMBER\"" + email + "}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.pin").isEmpty())
                 .andExpect(jsonPath("$.member.email").isEmpty())
@@ -104,14 +104,14 @@ class MemberTreasurerDataFlowTest {
     @Test
     void create_twoMembersWithoutEmail_isAllowed() throws Exception {
         for (int i = 0; i < 2; i++) {
-            sendJson(post("/api/admin/members"), "{\"displayName\":\"Postita\",\"role\":\"MEMBER\",\"feeExempt\":false}")
+            sendJson(post("/api/admin/members"), "{\"displayName\":\"Postita\",\"role\":\"MEMBER\"}")
                     .andExpect(status().isCreated());
         }
     }
 
     @Test
     void adminWithoutEmail_isRefused() throws Exception {
-        sendJson(post("/api/admin/members"), "{\"displayName\":\"Admin\",\"role\":\"ADMIN\",\"feeExempt\":false}")
+        sendJson(post("/api/admin/members"), "{\"displayName\":\"Admin\",\"role\":\"ADMIN\"}")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(168));
         update(admin, null, null)
@@ -199,7 +199,7 @@ class MemberTreasurerDataFlowTest {
     @Test
     void create_savesTreasurerData() throws Exception {
         String json = sendJson(post("/api/admin/members"),
-                "{\"displayName\":\"Uus\",\"role\":\"MEMBER\",\"feeExempt\":false,\"treasurer\":" + fullData() + "}")
+                "{\"displayName\":\"Uus\",\"role\":\"MEMBER\",\"treasurer\":" + fullData() + "}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.member.treasurer.registerName").value(registerName))
                 .andReturn().getResponse().getContentAsString();
@@ -290,7 +290,7 @@ class MemberTreasurerDataFlowTest {
         Member current = reload(target);
         return sendJson(put("/api/admin/members/" + target.getId()), "{\"displayName\":\"Nimi\",\"email\":"
                 + (email == null ? "null" : "\"" + email + "\"") + ",\"role\":\"" + current.getRole()
-                + "\",\"active\":true,\"feeExempt\":false,\"version\":" + current.getVersion() + ",\"levelId\":"
+                + "\",\"active\":true,\"version\":" + current.getVersion() + ",\"levelId\":"
                 + current.getLevel().getId() + (treasurer == null ? "" : ",\"treasurer\":" + treasurer) + "}");
     }
 

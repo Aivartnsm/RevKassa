@@ -1,5 +1,6 @@
 package ee.revkassa.controller.admin.membershipfee;
 
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.accountentry.AccountEntry;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
@@ -7,11 +8,10 @@ import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
 import ee.revkassa.persistence.membershipcharge.MembershipChargeStatusEnum;
-import ee.revkassa.persistence.membershipfee.MembershipFee;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.service.ClaimData;
 import ee.revkassa.service.ClaimService;
-import ee.revkassa.service.MembershipChargeService;
+import ee.revkassa.service.AccountService;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
 import jakarta.persistence.EntityManager;
@@ -48,8 +48,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * B24: a month's fee list and waiving a fee, through the real security chain and PostgreSQL. Charges are made for a
- * month in 2099 with the real charging code, for this test's members only, so the list and totals are exact.
+ * B24: a month's fee list and waiving a fee, through the real security chain and PostgreSQL. The app charged
+ * these fees by itself until B61. Here they are in 2099, for this test's members only, so the list and totals are exact.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -64,7 +64,9 @@ class AdminMembershipChargeFlowTest {
     @Autowired
     private TestSessions testSessions;
     @Autowired
-    private MembershipChargeService membershipChargeService;
+    private AccountService accountService;
+    @Autowired
+    private TestData testData;
     @Autowired
     private ClaimService claimService;
     @Autowired
@@ -84,11 +86,10 @@ class AdminMembershipChargeFlowTest {
         admin.setDisplayName("Tühistaja Admin");
         adminSession = testSessions.passwordSession(admin);
         level = level();
-        fee(level, MONTH, 3540);
         anna = memberOn(level, "Anna Aas");
         boris = memberOn(level, "Boris Bõõs");
-        membershipChargeService.chargeMember(anna.getId(), MONTH);
-        membershipChargeService.chargeMember(boris.getId(), MONTH);
+        TestData.oldFee(entityManager, accountService, anna.getId(), MONTH, 3540);
+        TestData.oldFee(entityManager, accountService, boris.getId(), MONTH, 3540);
         forget();
     }
 
@@ -119,10 +120,35 @@ class AdminMembershipChargeFlowTest {
     }
 
     @Test
-    void list_withoutMonth_showsTheCurrentMonth() throws Exception {
+    void list_withoutMonth_showsTheNewestMonthWithFees_andNamesThemAll() throws Exception {
+        TestData.oldFee(entityManager, accountService, anna.getId(), MONTH.minusMonths(2), 3540);
+
         send(get("/api/admin/fees/charges"), adminSession)
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.month").value(YearMonth.now(clock).toString()));
+                .andExpect(jsonPath("$.month").value("2099-10"))
+                .andExpect(jsonPath("$.months[0]").value("2099-10"))
+                .andExpect(jsonPath("$.months[1]").value("2099-08"));
+    }
+
+    @Test
+    void list_cityWithoutOldFees_isTheCurrentMonthAndEmpty() throws Exception {
+        City newCity = testData.city("Tasudeta " + UUID.randomUUID(), true);
+
+        send(get("/api/admin/fees/charges").param("cityId", newCity.getId().toString()), adminSession)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.month").value(YearMonth.now(clock).toString()))
+                .andExpect(jsonPath("$.months.length()").value(0));
+    }
+
+    @Test
+    void clubFee_isMarkedInTheListAndNamedInTheHistory() throws Exception {
+        Member club = memberOn(level, "Klubi Liige");
+        club.setFlatFeeClub(true);
+        TestData.oldFee(entityManager, accountService, club.getId(), MONTH, 3500);
+
+        listMonth().andExpect(jsonPath("$.charges[?(@.memberId == " + club.getId() + ")].clubFee").value(true));
+        send(get("/api/me/entries"), testSessions.passwordSession(club))
+                .andExpect(jsonPath("$.entries[0].description").value("Klubitasu · oktoober 2099"));
     }
 
     @Test
@@ -199,17 +225,6 @@ class AdminMembershipChargeFlowTest {
 
         assertThat(entriesOf(anna)).hasSize(2);
         assertThat(entityManager.find(MembershipCharge.class, chargeId).getWaiveNote()).isEqualTo("esimene");
-        assertBalance(anna, 0);
-    }
-
-    @Test
-    void waivedMonth_isNeverChargedAgain() throws Exception {
-        waive(chargeOf(anna), "{\"note\":\"vabastus\"}");
-
-        assertThat(membershipChargeService.chargeMember(anna.getId(), MONTH)).isFalse();
-        membershipChargeService.chargeMonth(MONTH);
-
-        assertThat(entriesOf(anna)).hasSize(2);
         assertBalance(anna, 0);
     }
 
@@ -365,18 +380,6 @@ class AdminMembershipChargeFlowTest {
         newLevel.setCreatedAt(OffsetDateTime.now());
         entityManager.persist(newLevel);
         return newLevel;
-    }
-
-    private void fee(MembershipLevel feeLevel, YearMonth validFrom, long amountCents) {
-        MembershipFee fee = new MembershipFee();
-        fee.setCity(admin.getHomeCity());
-        fee.setLevel(feeLevel);
-        fee.setValidFrom(validFrom.atDay(1));
-        fee.setAmountCents(amountCents);
-        fee.setCreatedBy(admin);
-        fee.setCreatedAt(OffsetDateTime.now());
-        entityManager.persist(fee);
-        entityManager.flush();
     }
 
     private List<AccountEntry> entriesOf(Member member) {

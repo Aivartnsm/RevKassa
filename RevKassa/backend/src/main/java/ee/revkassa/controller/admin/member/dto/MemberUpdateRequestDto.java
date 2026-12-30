@@ -32,9 +32,6 @@ public class MemberUpdateRequestDto implements Serializable {
     @NotNull
     private Boolean active;
 
-    @NotNull
-    private Boolean feeExempt;
-
     // "35€ klubi"; null = unchanged
     private Boolean flatFeeClub;
 

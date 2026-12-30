@@ -1,22 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { memberErrorFor, purchaseLinesText, toMemberUpdateRequest } from './members'
-
-describe('toMemberUpdateRequest', () => {
-  const loaded = {
-    memberId: 2, displayName: 'Kaspar Kask', email: 'kaspar@example.org', role: 'MEMBER', active: true, feeExempt: false,
-    levelId: 1, levelName: 'Täisliige', balanceCents: -3240, passwordSet: true, createdAt: 'x', version: 3
-  }
-
-  it('keepsEditableFieldsAndVersionOnly', () => {
-    expect(toMemberUpdateRequest(loaded)).toEqual({
-      displayName: 'Kaspar Kask', email: 'kaspar@example.org', role: 'MEMBER', active: true, feeExempt: false, levelId: 1, version: 3
-    })
-  })
-
-  it('changesOverrideFields', () => {
-    expect(toMemberUpdateRequest(loaded, { feeExempt: true }).feeExempt).toBe(true)
-  })
-})
+import { memberErrorFor, purchaseLinesText } from './members'
 
 describe('memberErrorFor', () => {
   const apiError = (status, data) => ({ response: { status, data } })

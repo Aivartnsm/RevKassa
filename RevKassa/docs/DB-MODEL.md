@@ -74,8 +74,8 @@ erDiagram
 | password_hash | text | bcrypt; null = liige pole parooli veel lingi kaudu määranud (sisse saab ainult PIN-iga tahvlis) |
 | role | text not null | sisseehitatud roll: `MEMBER` \| `ADMIN` (admin tohib kõike); admini loodud rollid on tabelis `role` |
 | active | boolean not null default true | mitteaktiivne liige ei saa sisse logida |
-| fee_exempt | boolean not null default false | igakuist tasu ei võeta |
-| flat_fee_club | boolean not null default false | "35€ klubi": kuutasu on taseme tasu asemel `club_fee`, ürituste osalustasu alati 0 € |
+| fee_exempt | boolean not null default false | ajalugu, ei mõjuta enam midagi (B61); vabastus on `dues_exempt_until` |
+| flat_fee_club | boolean not null default false | 30-klubi: liikmemaks on linna `club_dues_cents`, ürituste osalustasu alati 0 € |
 | level_id | bigint not null FK membership_level | liikmetase; määrab kuu- ja ürituse tasud |
 | home_city_id | bigint not null FK city | kodulinn (B51) |
 | register_name | text | "Perenimi, Eesnimi", unikaalne `lower(register_name)` järgi; laekuri lehtede järjekord (B56) |
@@ -188,6 +188,8 @@ Pilt on andmebaasis, et öine varukoopia sisaldaks ka pilte. Pildi eemaldamisel 
 | updated_by | bigint FK member | admin, kes viimati muutis |
 | updated_at | timestamptz | |
 | version | bigint not null | optimistlik lukk |
+| dues_cents | bigint not null default 1500 | > 0; liikmemaks, mille laekur linna liikmetele lisab (B61) |
+| club_dues_cents | bigint not null default 3000 | > 0; sama 30-klubi liikmetele |
 
 `2_create.sql` lisab esimesele linnale rea tühjade väärtustega; admin täidab selle rakenduses. Kassa ja arvete
 numeratsioon lukustavad linna rea (`SELECT … FOR UPDATE`).
@@ -322,6 +324,8 @@ Kasutamata osa ja staatus: `ReceiptRepository.findStates` (LAEKURI-TABEL.md 2, 1
 Ainult lisatav. Linna kassa jääk = selle linna `sum(amount_cents)`; vahemälu veergu pole.
 
 ### membership_fee
+Ajalugu: kuni B61-ni võttis rakendus kuutasu ise; `membership_fee` ja `club_fee` ei mõjuta enam midagi ja uusi ridu ei teki.
+
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
@@ -342,14 +346,16 @@ kuid. Veel võtmata kuu rida võib admin asendada (vale summa parandamine). `2_c
 |---|---|---|
 | id | bigint PK | |
 | city_id | bigint not null FK city | tasu maksavad klubi liikmed, kelle kodulinn see on (B52d) |
-| amount_cents | bigint not null | ≥ 0; esimeses linnas algul 3500 (35 €), uues linnas rida pole = 0, kuni admin määrab |
+| amount_cents | bigint not null | ≥ 0 |
 | valid_from | date not null | kuu esimene päev; unikaalne `(city_id, valid_from)` |
 | created_by | bigint FK member | null = skeemiga loodud algrida |
 | created_at | timestamptz not null | |
 
-"35€ klubi" kuutasu. Kehtib viimane rida, mis on alanud; admin muudab seda liikmemaksu lehel alates kuust.
+30-klubi ("35€ klubi") kuutasu enne B61. Praegune summa on `organisation.club_dues_cents`.
 
 ### membership_charge
+Ajalugu nagu `membership_fee`: uusi ridu ei teki, vanu saab tühistada.
+
 | veerg | tüüp | märkused |
 |---|---|---|
 | id | bigint PK | |
@@ -491,7 +497,7 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 |---|---|---|
 | id | bigint PK | |
 | created_at | timestamptz not null | |
-| actor_id | bigint FK member | kes tegi; null = süsteem (nt kuutasude töö) või tundmatu (ebaõnnestunud sisselogimine) |
+| actor_id | bigint FK member | kes tegi; null = süsteem (nt vana kuutasude töö) või tundmatu (ebaõnnestunud sisselogimine) |
 | actor_name | text | tegija nimi tol hetkel; täidetud, kui `actor_id` on |
 | login_method | text | `PIN` \| `PASSWORD`; null süsteemil ja väljaspool päringut |
 | category | text not null | `AUTH` \| `ORGANISATION` \| `MEMBER` \| `BALANCE` \| `PAYMENT` \| `FEE` \| `INVOICE` \| `PRODUCT` \| `STOCK` \| `CASH` \| `EVENT` \| `LEVEL` \| `DEVICE` \| `VALVE` \| `PURCHASE` \| `CITY` \| `ROLE` \| `CLAIM` \| `RECEIPT` (CHECK) |

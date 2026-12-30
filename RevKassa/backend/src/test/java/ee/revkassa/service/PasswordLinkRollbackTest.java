@@ -87,7 +87,6 @@ class PasswordLinkRollbackTest {
         request.setDisplayName("Kirjata Liige");
         request.setEmail(NEW_MEMBER_EMAIL);
         request.setRole(MemberRoleEnum.MEMBER);
-        request.setFeeExempt(false);
         fakeMailer.failNextSend();
 
         assertThatThrownBy(() -> memberService.createMember(request, memberId))

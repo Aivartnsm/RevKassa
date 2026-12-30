@@ -6,7 +6,7 @@
       <button type="button" class="btn btn-secondary btn-small" @click="$emit('event-close')">Valmis</button>
     </div>
     <p class="text-muted hint">
-      Tasemed määravad liikmemaksu ja ürituste osalustasu. Kasutusel olevat taset ei saa kustutada, ainult peita – selle
+      Tasemed määravad ürituste osalustasu ja selle, kes maksab liikmemaksu. Kasutusel olevat taset ei saa kustutada, ainult peita – selle
       liikmed jäävad tasemele alles.
     </p>
 

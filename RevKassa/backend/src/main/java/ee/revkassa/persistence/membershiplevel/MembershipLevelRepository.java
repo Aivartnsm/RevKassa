@@ -22,18 +22,6 @@ public interface MembershipLevelRepository extends JpaRepository<MembershipLevel
     @Query("select l from MembershipLevel l where l.active = true order by l.id")
     List<MembershipLevel> findAllActiveForUpdate();
 
-    // Row locks in id order: two fee saves for the same level run one after the other, and the monthly fee job reads
-    // a level's fee only while no fee save holds its row
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select l from MembershipLevel l where l.id in :levelIds order by l.id")
-    List<MembershipLevel> findAllForUpdate(List<Long> levelIds);
-
-    // Shared row lock while the monthly fee job reads the level's fee: a fee save for the level (which holds the row
-    // for update) runs wholly before or after the charge, never in between
-    @Lock(LockModeType.PESSIMISTIC_READ)
-    @Query("select l from MembershipLevel l where l.id = :levelId")
-    Optional<MembershipLevel> findForShare(Long levelId);
-
     @Query("select l from MembershipLevel l where lower(l.name) = lower(:name)")
     Optional<MembershipLevel> findByName(String name);
 

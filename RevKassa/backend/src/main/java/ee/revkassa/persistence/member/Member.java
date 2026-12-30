@@ -53,12 +53,7 @@ public class Member {
     @Column(name = "active", nullable = false)
     private Boolean active;
 
-    @NotNull
-    @ColumnDefault("false")
-    @Column(name = "fee_exempt", nullable = false)
-    private Boolean feeExempt;
-
-    // "35€ klubi": the club fee instead of the level's monthly fee, and every event fee is 0
+    // The 30-klubi ("35€ klubi"): pays the club's membership fee, and every event fee is 0
     @NotNull
     @ColumnDefault("false")
     @Column(name = "flat_fee_club", nullable = false)

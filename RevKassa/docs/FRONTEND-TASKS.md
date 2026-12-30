@@ -550,12 +550,18 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
 - [ ] **F64 · Igakuised tulud** (M) — vajab B60
   Kuu ja allika valik, neli arvu, nõuded nime järgi, tulpgraafik 10 suurimaga (CSS, ilma teegita), viimased 20 kuud, allikate
   võrdlus, detailne nimekiri. Lüliti "Ilma baarita". Valik jääb aadressiribale.
+  Eraldi arv "Baar sularahas", mis ei kuulu nelja arvu sisse.
 
-- [ ] **F65 · Liikmemaks** (M) — vajab B61
+- [x] **F65 · Liikmemaks** (M) — vajab B61
   Senise lehe asemel: kuupäev (vaikimisi kuu 1. päev), mall nimede, summade ja selgitustega, rea saab enne lisamist välja jätta,
   kokkuvõte "28 × 15 €, 27 × 30 €". 0 € liikmed on eraldi all "Ei lisata" koos põhjusega. Pärast lisamist teade
   "Lisatud 55 uut nõuet" ja link nendele. Nupp "Lisa liikmemaksud" küsib kinnitust ja hoiatab, kui sel kuul on juba lisatud. Tasude
   summad muudetakse samal lehel.
+  Otsused (30.12.2026): ehitatakse koos B61-ga. Vanad võetud tasud jäävad lehe alla, tühistamisega. Liikmete lehelt ja liikme
+  vormist kaob vana liikmemaksust vabastamine (`feeExempt`); vabastuse lõpp ja "juhtsitud" tulevad vormi F60-s.
+  Tehtud 30.12.2026: `AdminFeesView`, `OldFeesPanel` (vanad tasud, ainult siis, kui neid on), `utils/dues.js`. "35€ klubi" on nüüd
+  kõikjal "30-klubi". Teates on arv, summa ja allikas; link nõuetele lisandub F61-ga. Linnas, kus kuu on juba lisatud, on lehel
+  hoiatus ja kinnitus on punane.
 
 - [ ] **F66 · Repart** (M) — vajab B62
   Linn, summa, seletus ja kuupäev → nimekiri. Rea saab eemaldada, summat ja teksti muuta, liikme juurde lisada (nt

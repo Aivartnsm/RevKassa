@@ -34,9 +34,6 @@ public class MemberCreateRequestDto implements Serializable {
     @NotNull
     private MemberRoleEnum role;
 
-    @NotNull
-    private Boolean feeExempt;
-
     // "35€ klubi"; false when left out
     private Boolean flatFeeClub;
 

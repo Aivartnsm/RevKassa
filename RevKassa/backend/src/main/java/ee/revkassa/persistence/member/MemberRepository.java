@@ -49,9 +49,10 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("select m from Member m join fetch m.level where m.id in :ids")
     List<Member> findWithLevels(Collection<Long> ids);
 
-    @Query("select count(m) from Member m where m.active = true and m.flatFeeClub = true "
-            + "and m.homeCity.id = :cityId")
-    long countActiveClubMembers(Long cityId);
+    // On the city's list of membership fees: a level that pays them, not resigned, alive (docs/LAEKURI-TABEL.md 7)
+    @Query("select m from Member m join fetch m.level where m.homeCity.id = :cityId and m.level.paysDues = true and m.resigned = false "
+            + "and m.deceased = false order by lower(coalesce(m.registerName, m.displayName)), m.id")
+    List<Member> findDuesPayers(Long cityId);
 
     // Active members of these levels in the event's city who have no row on the event at all: someone the admin removed (excused) stays out
     @Query("select m from Member m join fetch m.level where m.active = true and m.level.id in :levelIds "

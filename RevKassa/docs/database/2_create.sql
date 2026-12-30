@@ -179,6 +179,7 @@ CREATE TABLE member_favourite (
 );
 
 -- Table: membership_fee
+-- Ajalugu: kuni B61-ni võttis rakendus kuutasu ise; membership_fee, club_fee ja member.fee_exempt ei mõjuta enam midagi
 CREATE TABLE membership_fee (
     id           bigint      GENERATED ALWAYS AS IDENTITY,
     -- Every city sets its own fees (B52d)
@@ -285,7 +286,11 @@ CREATE TABLE organisation (
     updated_by bigint,
     updated_at timestamptz,
     version    bigint      NOT NULL DEFAULT 0,
-    CONSTRAINT organisation_pk PRIMARY KEY (id)
+    dues_cents      bigint NOT NULL DEFAULT 1500,
+    club_dues_cents bigint NOT NULL DEFAULT 3000,
+    CONSTRAINT organisation_pk PRIMARY KEY (id),
+    CONSTRAINT ck_organisation_dues_cents CHECK (dues_cents > 0),
+    CONSTRAINT ck_organisation_club_dues_cents CHECK (club_dues_cents > 0)
 );
 
 -- Table: event
@@ -748,8 +753,6 @@ CREATE INDEX ix_image_library_search_name ON image_library (search_name);
 -- initial data: viis liikmetaset (adminid saavad ümber nimetada, lisada, järjestada, maha võtta)
 -- The first city; the admin renames it and adds the others in the app
 INSERT INTO city (name) VALUES ('Tallinn');
--- The first city's club fee starts at 35 € (created_by null: set with the schema, not by an admin)
-INSERT INTO club_fee (city_id, amount_cents, valid_from) SELECT id, 3500, '2026-01-01' FROM city;
 INSERT INTO membership_level (name, sort_order) VALUES ('Täisliige', 1);
 INSERT INTO membership_level (name, sort_order) VALUES ('Noorliige', 2);
 INSERT INTO membership_level (name, sort_order) VALUES ('Vilistlane', 3);

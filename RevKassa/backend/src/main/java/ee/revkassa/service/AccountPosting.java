@@ -84,7 +84,7 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
     }
 
     /**
-     * This month's fee, charged by the app itself (no createdBy): the balance goes down by the charged amount.
+     * A monthly fee as the app charged it by itself until B61 (no createdBy); nothing makes new ones.
      */
     public static AccountPosting membershipFee(MembershipCharge charge) {
         return new AccountPosting(charge.getMember(), charge.getCity(), AccountEntryTypeEnum.MEMBERSHIP_FEE, -charge.getAmountCents(),

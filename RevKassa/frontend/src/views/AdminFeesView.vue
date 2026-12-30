@@ -4,495 +4,435 @@
       <h1>Liikmemaks</h1>
       <div class="page-actions">
         <router-link v-if="canViewInvoices" :to="{ name: 'admin-invoices' }" class="btn btn-secondary">Arved</router-link>
-        <button v-if="canEdit" type="button" class="btn btn-primary btn-header" @click="openFeeForm">Muuda tasusid</button>
+        <button v-if="canEdit && dues" type="button" class="btn btn-secondary" :aria-expanded="isSettingsOpen" @click="toggleSettings">Muuda summasid</button>
       </div>
     </div>
     <p class="text-muted intro">
-      Tasu sõltub liikmetasemest. See võetakse saldolt iga kuu 1. kuupäeval kõigilt aktiivsetelt liikmetelt, kes pole
-      vabastatud – summa vastavalt nende tasemele sel päeval (35€ klubi liikmetelt klubitasu). Vabastused ja klubi
-      liikmed märgi liikmete lehel.
+      Vaata nimekiri üle ja lisa liikmemaksud nõuetena. Nimekirjas on selle linna liikmed, kelle tase maksab liikmemaksu.
+      Rakendus ise enam kuutasu ei võta.
     </p>
 
     <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
-    <p v-if="loadError" class="alert-danger" role="alert">{{ loadError }}</p>
+    <p v-if="pageError" class="alert-danger" role="alert">{{ pageError }}</p>
 
-    <!-- New fees from a month on: one amount per active level -->
-    <form v-if="isFormOpen" class="panel fee-form" novalidate @submit.prevent="saveFees">
-      <div class="month-choice" role="group" aria-label="Alates">
-        <span class="field-label">Alates</span>
-        <button v-for="month in formMonths" :key="month" type="button" class="chip" :class="{ 'chip--active': form.validFrom === month }"
-                :aria-pressed="form.validFrom === month" @click="form.validFrom = month">{{ formatMonth(month, 'long') }}</button>
-      </div>
-      <div class="fee-inputs">
-        <label v-for="level in activeLevels" :key="level.levelId" class="field">
-          {{ level.name }} (€)
-          <input v-model="form.amounts[level.levelId]" class="input-compact" inputmode="decimal" placeholder="0,00"
-                 :aria-invalid="invalidLevelIds.includes(level.levelId)">
-        </label>
-      </div>
-      <p class="text-muted form-hint">
-        Juba võetud kuud jäävad vana summaga. 0 € tähendab, et sellelt tasemelt tasu ei võeta.
-      </p>
-      <p v-if="formError" class="form-error" role="alert">{{ formError }}</p>
+    <form v-if="isSettingsOpen" class="panel settings-form" novalidate @submit.prevent="saveSettings">
+      <label class="field">
+        Liikmemaks (€)
+        <input v-model="settingsForm.dues" class="input-compact" inputmode="decimal" :aria-invalid="invalidSettings.includes('dues')">
+      </label>
+      <label class="field">
+        30-klubi liikmemaks (€)
+        <input v-model="settingsForm.clubDues" class="input-compact" inputmode="decimal" :aria-invalid="invalidSettings.includes('clubDues')">
+      </label>
+      <p class="text-muted form-hint">Kehtib edaspidi lisatavatele nõuetele, juba lisatud nõuded ei muutu.</p>
+      <p v-if="settingsError" class="form-error form-hint" role="alert">{{ settingsError }}</p>
       <div class="form-buttons">
-        <button type="button" class="btn btn-secondary" @click="isFormOpen = false">Loobu</button>
-        <button type="submit" class="btn btn-primary btn-header" :disabled="isSaving">Salvesta tasud</button>
+        <button type="button" class="btn btn-secondary" @click="isSettingsOpen = false">Loobu</button>
+        <button type="submit" class="btn btn-primary" :disabled="isSavingSettings">Salvesta summad</button>
       </div>
     </form>
 
-    <div v-if="levels.length > 0" class="columns">
-      <div class="left-column">
-      <section class="card fee-card" aria-labelledby="current-title">
-        <h2 id="current-title">Kuutasu taseme järgi</h2>
-        <div v-for="level in levels" :key="level.levelId" class="fee-row">
-          <span>
-            <span class="level-name">{{ level.name }}</span>
-            <span v-if="!level.active" class="text-muted"> (peidetud)</span>
-            <span v-if="level.upcoming" class="upcoming">
-              Alates {{ formatMonth(level.upcoming.validFrom, 'long') }}: {{ formatEuro(level.upcoming.amountCents) }}
-            </span>
-          </span>
-          <span class="fee-amount" :class="{ 'text-muted': level.currentAmountCents === 0 }">
-            {{ level.currentAmountCents === 0 ? 'tasuta' : formatEuro(level.currentAmountCents) }}
-          </span>
-        </div>
-
-        <h3 class="history-title">Ajalugu</h3>
-        <p v-if="history.length === 0" class="text-muted">Tasusid pole veel määratud.</p>
-        <div v-for="row in history" :key="row.validFrom" class="history-row">
-          <span class="history-month">
-            alates {{ formatMonth(row.validFrom, 'long') }}
-            <StatusPill v-if="row.isUpcoming" label="tulekul" tone="brand" />
-          </span>
-          <span class="text-muted history-summary">{{ summaryOf(row) }}</span>
-        </div>
-      </section>
-
-      <ClubFeePanel />
+    <section class="card dues-card" aria-labelledby="dues-title">
+      <div class="dues-header">
+        <h2 id="dues-title">Lisatavad liikmemaksud</h2>
+        <label class="field date-field">
+          Kuupäev
+          <input v-model="date" class="input-compact" type="date" min="1990-01-01" max="2100-12-31" @change="changeDate">
+        </label>
       </div>
 
-      <section class="card charges-card" aria-labelledby="charges-title">
-        <h2 id="charges-title">Võetud tasud</h2>
-        <div class="month-choice" role="group" aria-label="Kuu">
-          <button v-for="month in chargeMonths" :key="month" type="button" class="chip" :class="{ 'chip--active': selectedMonth === month }"
-                  :aria-pressed="selectedMonth === month" @click="selectMonth(month)">{{ formatMonth(month, 'long') }}</button>
-        </div>
-        <p v-if="charges" class="text-muted charges-summary">
-          Võetud {{ charges.chargedCount }} · {{ formatEuro(charges.chargedTotalCents) }}
-          <template v-if="charges.waivedCount > 0"> · tühistatud {{ charges.waivedCount }} · {{ formatEuro(charges.waivedTotalCents) }}</template>
+      <p v-if="isLoading && !dues" class="text-muted" role="status">Laen nimekirja…</p>
+      <template v-if="dues">
+        <p v-if="dues.alreadyAddedCount > 0" class="repeat-warning" role="status">
+          Selle kuu ({{ monthText }}) liikmemaks on juba lisatud: {{ plural(dues.alreadyAddedCount, 'liige', 'liiget') }}.
         </p>
-        <p v-if="chargesError" class="alert-danger" role="alert">{{ chargesError }}</p>
-        <p v-if="charges && charges.charges.length === 0" class="text-muted">Sel kuul tasusid ei võetud.</p>
-        <div v-for="charge in charges ? charges.charges : []" :key="charge.chargeId" class="charge-row">
-          <div class="charge-main">
-            <span class="charge-name">{{ charge.memberName }}</span>
-            <span class="text-muted charge-level">{{ charge.clubFee ? '35€ klubi' : charge.levelName }}</span>
-            <span class="charge-amount">{{ formatEuro(charge.amountCents) }}</span>
-          </div>
-          <div class="charge-status">
-            <StatusPill v-if="charge.status === 'WAIVED'" label="Tühistatud" tone="muted" />
-            <StatusPill v-else label="Võetud" tone="neutral" />
-            <span v-if="charge.waiveNote" class="text-muted charge-note">{{ charge.waiveNote }} · {{ charge.waivedByName }}</span>
-            <button v-if="canEdit && charge.status === 'CHARGED' && waivingId !== charge.chargeId" type="button"
-                    class="btn btn-secondary btn-small" :aria-label="'Tühista tasu: ' + charge.memberName"
-                    @click="startWaive(charge)">Tühista</button>
-          </div>
-          <div v-if="waivingId === charge.chargeId" class="waive-box">
-            <label class="field">
-              Põhjus (kohustuslik)
-              <input v-model.trim="waiveNote" class="input-compact" maxlength="500" placeholder="nt terve kuu välismaal"
-                     aria-describedby="waive-hint" :aria-invalid="waiveError !== ''">
-              <span id="waive-hint" class="text-muted waive-hint">Liige näeb põhjust oma saldo ajaloos.</span>
-            </label>
-            <p v-if="waiveError" class="form-error" role="alert">{{ waiveError }}</p>
-            <div class="form-buttons">
-              <button type="button" class="btn btn-secondary" @click="waivingId = null">Loobu</button>
-              <button type="button" class="btn btn-danger" @click="askWaive(charge)">Tühista ja tagasta</button>
+        <p v-if="payingRows.length === 0" class="text-muted">
+          {{ dues.rows.length === 0 ? 'Selles linnas pole ühtegi liiget, kelle tase maksab liikmemaksu (nt ksv! või b!vil!).' : 'Kedagi pole lisada.' }}
+        </p>
+        <template v-else>
+          <div class="dues-summary">
+            <div>
+              <p class="summary-line">{{ selectedRows.length > 0 ? summary : 'Kedagi pole valitud' }}</p>
+              <p class="text-muted summary-note">Kokku {{ formatEuro(totalCents) }} · tähtaeg {{ formatDate(dues.dueDate) }}</p>
             </div>
+            <button v-if="canEdit" type="button" class="btn btn-primary btn-add" :disabled="selectedRows.length === 0 || isLoading"
+                    @click="isConfirmOpen = true">Lisa liikmemaksud</button>
           </div>
-        </div>
-      </section>
-    </div>
+          <ul class="dues-list" :class="{ 'dues-list--loading': isLoading }">
+            <li v-for="row in payingRows" :key="row.memberId">
+              <component :is="canEdit ? 'label' : 'div'" class="dues-row" :class="{ 'dues-row--left-out': !isSelected(row) }">
+                <input v-if="canEdit" type="checkbox" :checked="isSelected(row)" @change="toggle(row)">
+                <span class="dues-name">
+                  {{ nameOf(row) }}
+                  <span class="text-muted dues-meta">{{ row.description }} · {{ row.levelName }}{{ row.active ? '' : ' · konto suletud' }}</span>
+                </span>
+                <StatusPill v-if="row.alreadyAdded" label="Juba lisatud" tone="muted" />
+                <span class="dues-amount">{{ formatEuro(row.amountCents) }}</span>
+              </component>
+            </li>
+          </ul>
+        </template>
 
-    <ConfirmModal v-if="chargeToWaive" title="Tühistada tasu?" :is-danger="true" :is-busy="isWaiving"
-                  :text="chargeToWaive.memberName + ': ' + formatEuro(chargeToWaive.amountCents) + ' tagastatakse saldole. Tühistamine on lõplik.'"
-                  confirm-label="Tühista" @event-confirm="waive" @event-cancel="chargeToWaive = null" />
+        <template v-if="freeRows.length > 0">
+          <h3>Ei lisata ({{ freeRows.length }})</h3>
+          <ul class="dues-list">
+            <li v-for="row in freeRows" :key="row.memberId" class="dues-row">
+              <span class="dues-name">{{ nameOf(row) }}</span>
+              <span class="text-muted free-reason">{{ reasonText(row) }}</span>
+            </li>
+          </ul>
+        </template>
+      </template>
+    </section>
+
+    <OldFeesPanel @event-changed="loadDues" />
+
+    <ConfirmModal v-if="isConfirmOpen" :title="dues.alreadyAddedCount > 0 ? 'Lisada liikmemaks teist korda?' : 'Lisada liikmemaksud?'"
+                  :text="confirmText" :is-danger="dues.alreadyAddedCount > 0" :is-busy="isAdding"
+                  :confirm-label="'Lisa ' + plural(selectedRows.length, 'nõue', 'nõuet')"
+                  @event-confirm="addDues" @event-cancel="isConfirmOpen = false" />
   </main>
 </template>
 
 <script>
-import AdminFeeService from '@/api-services/AdminFeeService'
+import AdminDuesService from '@/api-services/AdminDuesService'
 import StatusPill from '@/components/common/StatusPill.vue'
-import ClubFeePanel from '@/components/forms/ClubFeePanel.vue'
+import OldFeesPanel from '@/components/forms/OldFeesPanel.vue'
 import ConfirmModal from '@/components/modals/ConfirmModal.vue'
 import { canEdit, canView } from '@/utils/adminRights'
-import { addMonths, currentMonth } from '@/utils/dateRanges'
-import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
-import { feeHistoryByMonth } from '@/utils/fees'
-import { centsToEuroInput, formatEuro, formatMonth, parseEuroInput } from '@/utils/format'
+import { currentMonth } from '@/utils/dateRanges'
+import { duesReasonText, duesSummary, duesTotalCents } from '@/utils/dues'
+import { getErrorMessageFor } from '@/utils/errorMessages'
+import { centsToEuroInput, formatDate, formatEuro, formatMonth, parseEuroInput, plural } from '@/utils/format'
 
-const FEE_MONTH_PASSED = 139
-const FEE_MONTH_ALREADY_CHARGED = 140
-const FEE_ALREADY_WAIVED = 141
-const MAX_FEE_CENTS = 1000000
+const HTTP_CONFLICT = 409
+const MAX_AMOUNT_CENTS = 1000000
 
 export default {
   name: 'AdminFeesView',
-  components: { ClubFeePanel, ConfirmModal, StatusPill },
+  components: { ConfirmModal, OldFeesPanel, StatusPill },
   data() {
-    const thisMonth = currentMonth()
     return {
       canEdit: canEdit('FEES'),
       canViewInvoices: canView('INVOICES'),
-      thisMonth: thisMonth,
-      levels: [],
-      loadError: '',
+      date: currentMonth() + '-01',
+      dues: null,
+      // Unticked members stay out also when the list is loaded again
+      leftOutIds: [],
+      isLoading: false,
+      // Counts the requests: an answer for a date that is no longer chosen is dropped
+      loadNumber: 0,
+      pageError: '',
       successMessage: '',
-      isFormOpen: false,
-      form: { validFrom: addMonths(thisMonth, 1), amounts: {} },
-      isSaving: false,
-      formError: '',
-      invalidLevelIds: [],
-      selectedMonth: thisMonth,
-      charges: null,
-      chargesError: '',
-      waivingId: null,
-      waiveNote: '',
-      waiveError: '',
-      chargeToWaive: null,
-      isWaiving: false
+      isConfirmOpen: false,
+      isAdding: false,
+      isSettingsOpen: false,
+      settingsForm: { dues: '', clubDues: '' },
+      invalidSettings: [],
+      settingsError: '',
+      isSavingSettings: false
     }
   },
   computed: {
-    activeLevels() {
-      return this.levels.filter(level => level.active)
+    payingRows() {
+      return this.dues.rows.filter(row => row.amountCents > 0)
     },
-    history() {
-      return feeHistoryByMonth(this.levels, this.thisMonth)
+    freeRows() {
+      return this.dues.rows.filter(row => row.amountCents === 0)
     },
-    // The current month may still be possible (nobody charged yet); the server says if not (140)
-    formMonths() {
-      return [0, 1, 2, 3].map(offset => addMonths(this.thisMonth, offset))
+    selectedRows() {
+      return this.payingRows.filter(row => this.isSelected(row))
     },
-    chargeMonths() {
-      return [-2, -1, 0].map(offset => addMonths(this.thisMonth, offset))
+    summary() {
+      return duesSummary(this.selectedRows)
+    },
+    totalCents() {
+      return duesTotalCents(this.selectedRows)
+    },
+    // "jaanuar 2027"
+    monthText() {
+      return formatMonth(this.dues.date.slice(0, 7), 'long')
+    },
+    confirmText() {
+      const text = this.summary + ', kokku ' + formatEuro(this.totalCents) + '. Nõuete kuupäev on ' + formatDate(this.dues.date)
+        + ' ja tähtaeg ' + formatDate(this.dues.dueDate) + '.'
+      return this.dues.alreadyAddedCount > 0
+        ? 'Selle kuu (' + this.monthText + ') liikmemaks on selles linnas juba lisatud. Kes selle juba sai, võlgneb pärast seda kaks. ' + text : text
     }
   },
   methods: {
-    loadFees() {
-      AdminFeeService.getFees()
-        .then(response => this.levels = response.data)
-        .catch(error => this.loadError = getErrorMessageFor(error))
-    },
-    loadCharges() {
-      this.chargesError = ''
-      AdminFeeService.getCharges(this.selectedMonth)
-        .then(response => this.charges = response.data)
-        .catch(error => this.chargesError = getErrorMessageFor(error))
-    },
-    // Prefilled with what each level will pay from next month: the scheduled change if there is one
-    openFeeForm() {
-      this.isFormOpen = true
-      this.successMessage = ''
-      this.formError = ''
-      this.invalidLevelIds = []
-      this.form = {
-        validFrom: addMonths(this.thisMonth, 1),
-        amounts: Object.fromEntries(this.activeLevels.map(level =>
-          [level.levelId, centsToEuroInput(level.upcoming ? level.upcoming.amountCents : level.currentAmountCents)]))
-      }
-    },
-    saveFees() {
-      this.invalidLevelIds = this.activeLevels
-        .filter(level => !this.isValidFee(this.form.amounts[level.levelId]))
-        .map(level => level.levelId)
-      if (this.invalidLevelIds.length > 0) {
-        this.formError = 'Sisesta iga taseme tasu eurodes, nt 23,40 (0 = tasu ei võeta).'
-        return
-      }
-      this.isSaving = true
-      this.formError = ''
-      const fees = this.activeLevels.map(level => ({ levelId: level.levelId, amountCents: parseEuroInput(this.form.amounts[level.levelId]) }))
-      AdminFeeService.setFees(this.form.validFrom, fees)
+    loadDues() {
+      const loadNumber = ++this.loadNumber
+      this.isLoading = true
+      return AdminDuesService.getDues(this.date)
         .then(response => {
-          this.levels = response.data
-          this.successMessage = 'Tasud salvestatud alates ' + formatMonth(this.form.validFrom, 'long') + '.'
-          this.isFormOpen = false
+          if (loadNumber === this.loadNumber) {
+            this.dues = response.data
+          }
         })
-        .catch(error => this.formError = this.feeErrorMessage(error))
-        .finally(() => this.isSaving = false)
+        .catch(error => {
+          if (loadNumber === this.loadNumber) {
+            this.dues = null
+            this.pageError = getErrorMessageFor(error)
+          }
+        })
+        .finally(() => {
+          if (loadNumber === this.loadNumber) {
+            this.isLoading = false
+          }
+        })
     },
-    selectMonth(month) {
-      this.selectedMonth = month
-      this.waivingId = null
-      this.loadCharges()
+    changeDate() {
+      this.clearMessages()
+      if (this.date === '') {
+        this.date = currentMonth() + '-01'
+      }
+      this.loadDues()
     },
-    startWaive(charge) {
-      this.waivingId = charge.chargeId
-      this.waiveNote = ''
-      this.waiveError = ''
+    addDues() {
+      this.isAdding = true
+      this.clearMessages()
+      AdminDuesService.addDues({
+        date: this.dues.date,
+        rows: this.selectedRows.map(row => ({ memberId: row.memberId, amountCents: row.amountCents })),
+        repeatConfirmed: this.dues.alreadyAddedCount > 0
+      })
+        .then(response => {
+          const added = response.data
+          this.successMessage = 'Lisatud ' + plural(added.addedCount, 'uus nõue', 'uut nõuet') + ', kokku ' + formatEuro(added.totalCents)
+            + ' (allikas "' + added.source + '").'
+          this.leftOutIds = []
+          this.loadDues()
+        })
+        .catch(error => {
+          this.pageError = getErrorMessageFor(error)
+          // The list on the screen is old, or someone else added the fees meanwhile
+          if (error.response && error.response.status === HTTP_CONFLICT) {
+            this.loadDues()
+          }
+        })
+        .finally(() => {
+          this.isAdding = false
+          this.isConfirmOpen = false
+        })
     },
-    // The note first, then a confirmation: a waiver cannot be taken back
-    askWaive(charge) {
-      if (this.waiveNote === '') {
-        this.waiveError = 'Kirjuta põhjus.'
+    toggleSettings() {
+      this.isSettingsOpen = !this.isSettingsOpen
+      this.settingsError = ''
+      this.invalidSettings = []
+      this.settingsForm = {
+        dues: centsToEuroInput(this.dues.settings.duesCents),
+        clubDues: centsToEuroInput(this.dues.settings.clubDuesCents)
+      }
+    },
+    saveSettings() {
+      this.invalidSettings = Object.keys(this.settingsForm).filter(field => !this.isValidAmount(this.settingsForm[field]))
+      if (this.invalidSettings.length > 0) {
+        this.settingsError = 'Sisesta summa eurodes, nt 15 või 15,50.'
         return
       }
-      this.chargeToWaive = charge
-    },
-    waive() {
-      this.isWaiving = true
-      const charge = this.chargeToWaive
-      AdminFeeService.waiveCharge(charge.chargeId, this.waiveNote)
+      this.isSavingSettings = true
+      this.settingsError = ''
+      this.clearMessages()
+      AdminDuesService.updateSettings({
+        duesCents: parseEuroInput(this.settingsForm.dues),
+        clubDuesCents: parseEuroInput(this.settingsForm.clubDues),
+        version: this.dues.settings.version
+      })
         .then(() => {
-          this.successMessage = charge.memberName + ': tasu tühistatud, ' + formatEuro(charge.amountCents) + ' tagastati saldole.'
-          this.waivingId = null
-          this.loadCharges()
+          this.isSettingsOpen = false
+          this.successMessage = 'Summad salvestatud.'
+          this.loadDues()
         })
-        .catch(error => this.handleWaiveError(error))
-        .finally(() => {
-          this.isWaiving = false
-          this.chargeToWaive = null
+        .catch(error => {
+          if (error.response && error.response.status === HTTP_CONFLICT) {
+            this.settingsError = 'Keegi muutis summasid või ühingu andmeid vahepeal. Vaata summad üle ja salvesta uuesti.'
+            this.loadDues()
+            return
+          }
+          this.settingsError = getErrorMessageFor(error)
         })
+        .finally(() => this.isSavingSettings = false)
+    },
+    isSelected(row) {
+      return !this.leftOutIds.includes(row.memberId)
+    },
+    toggle(row) {
+      this.leftOutIds = this.isSelected(row) ? [...this.leftOutIds, row.memberId] : this.leftOutIds.filter(id => id !== row.memberId)
+    },
+    clearMessages() {
+      this.pageError = ''
+      this.successMessage = ''
+    },
+    isValidAmount(text) {
+      const cents = parseEuroInput(text)
+      return cents !== null && cents > 0 && cents <= MAX_AMOUNT_CENTS
+    },
+    // The order of the list is by register name
+    nameOf(row) {
+      return row.registerName || row.memberName
+    },
+    reasonText(row) {
+      return duesReasonText(row)
     },
     formatEuro(cents) {
       return formatEuro(cents)
     },
-    formatMonth(yearMonth, style) {
-      return formatMonth(yearMonth, style)
+    formatDate(date) {
+      return formatDate(date)
     },
-    summaryOf(row) {
-      return row.entries.map(entry => entry.name + ' ' + (entry.amountCents === 0 ? 'tasuta' : formatEuro(entry.amountCents))).join(' · ')
-    },
-    isValidFee(text) {
-      const cents = parseEuroInput(text)
-      return cents !== null && cents <= MAX_FEE_CENTS
-    },
-    feeErrorMessage(error) {
-      const errorCode = error.response && (error.response.data || {}).errorCode
-      if (errorCode === FEE_MONTH_PASSED) {
-        return 'Möödunud kuu tasusid ei saa muuta.'
-      }
-      if (errorCode === FEE_MONTH_ALREADY_CHARGED) {
-        return 'Selle kuu tasu on sellelt tasemelt juba võetud, vali järgmine kuu.'
-      }
-      return error.response ? getErrorMessage(errorCode) : getErrorMessageFor(error)
-    },
-    handleWaiveError(error) {
-      const errorCode = error.response && (error.response.data || {}).errorCode
-      if (errorCode === FEE_ALREADY_WAIVED) {
-        this.waiveError = 'Tasu on juba tühistatud.'
-        this.waivingId = null
-        this.chargesError = 'Tasu on juba tühistatud. Nimekiri on uuendatud.'
-        this.loadCharges()
-        return
-      }
-      this.waiveError = error.response ? getErrorMessage(errorCode) : getErrorMessageFor(error)
+    plural(count, singular, pluralForm) {
+      return plural(count, singular, pluralForm)
     }
   },
   beforeMount() {
-    this.loadFees()
-    this.loadCharges()
+    this.loadDues()
   }
 }
 </script>
 
 <style scoped>
-.btn-header {
-  min-height: var(--touch-min);
-  font-size: 17px;
-}
-
 .intro {
   max-width: 860px;
 }
 
-.fee-form {
+.settings-form {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 14px;
 }
 
-.month-choice {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+.settings-form .field {
+  flex: 1 1 200px;
 }
 
-.field-label {
-  margin-right: 4px;
-  font-weight: 600;
-}
-
-.chip {
-  min-height: var(--touch-min);
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid var(--color-line-strong);
-  background: transparent;
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.chip--active {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-}
-
-.fee-inputs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
-.fee-inputs .field {
-  flex: 1 1 150px;
-}
-
-.fee-inputs .input-compact {
+.settings-form .input-compact {
   width: 100%;
 }
 
 .form-hint {
+  flex-basis: 100%;
   font-size: 14px;
 }
 
 .form-buttons {
+  flex-basis: 100%;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-.columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.left-column {
+.dues-card {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  min-width: 0;
+  gap: 14px;
 }
 
-.fee-card,
-.charges-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.fee-card h2,
-.charges-card h2 {
+.dues-card h2 {
   font-size: 19px;
 }
 
-.fee-row,
-.history-row {
-  padding: 8px 0;
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  border-top: 1px solid var(--color-line);
-}
-
-.level-name,
-.fee-amount {
-  font-weight: 600;
-}
-
-.upcoming {
-  display: block;
-  font-size: 14px;
-  color: var(--color-accent);
-}
-
-.history-title {
-  margin-top: 8px;
+.dues-card h3 {
   font-size: 16px;
 }
 
-.history-row {
-  flex-direction: column;
-  gap: 2px;
-}
-
-.history-month {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-
-.history-summary,
-.charges-summary {
-  font-size: 14px;
-}
-
-.charge-row {
-  padding: 10px 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  border-top: 1px solid var(--color-line);
-}
-
-.charge-main,
-.charge-status {
+.dues-header,
+.dues-summary {
   display: flex;
   flex-wrap: wrap;
+  justify-content: space-between;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
 }
 
-.charge-name {
-  font-weight: 600;
+.date-field {
+  min-width: 180px;
 }
 
-.charge-level {
-  font-size: 14px;
-}
-
-.charge-amount {
-  margin-left: auto;
-  font-weight: 700;
-}
-
-.charge-note {
-  font-size: 14px;
-}
-
-.charge-status .btn-small {
-  margin-left: auto;
-}
-
-.btn-small {
-  min-height: 40px;
-  padding: 0 14px;
-}
-
-.waive-box {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.waive-box .input-compact {
+.date-field .input-compact {
   width: 100%;
 }
 
-.waive-hint {
-  font-size: 13px;
+.repeat-warning {
+  padding: 10px 14px;
+  border: 1px solid var(--color-accent);
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.summary-line {
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.summary-note {
+  font-size: 14px;
+}
+
+.btn-add {
+  min-height: var(--touch-min);
+  font-size: 17px;
+}
+
+.dues-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dues-list--loading {
+  opacity: 0.6;
+}
+
+.dues-row {
+  min-height: var(--touch-min);
+  padding: 8px 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--color-line);
+}
+
+.dues-row input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  accent-color: var(--color-primary);
+}
+
+.dues-row--left-out .dues-name,
+.dues-row--left-out .dues-amount {
+  color: var(--color-text-muted);
+  text-decoration: line-through;
+}
+
+.dues-name {
+  min-width: 0;
+  flex: 1;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dues-meta {
+  display: block;
+  font-size: 14px;
   font-weight: 400;
 }
 
-@media (max-width: 1023px) {
-  .columns {
-    grid-template-columns: 1fr;
+.dues-amount {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.free-reason {
+  font-size: 14px;
+  text-align: right;
+}
+
+@media (max-width: 599px) {
+  .btn-add,
+  .date-field {
+    width: 100%;
   }
 }
 </style>

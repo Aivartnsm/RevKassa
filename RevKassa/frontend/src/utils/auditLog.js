@@ -41,6 +41,7 @@ const ACTION_LABELS = {
   PAYMENT_ENTERED: 'Sisestas makse',
   LEVEL_FEES_SAVED: 'Muutis liikmemakse',
   CLUB_FEE_SAVED: 'Muutis klubitasu',
+  DUES_SETTINGS_SAVED: 'Muutis liikmemaksu summasid',
   MEMBERSHIP_CHARGED: 'Võttis kuutasu',
   MEMBERSHIP_CHARGE_WAIVED: 'Tühistas kuutasu',
   INVOICE_SENT: 'Saatis arve',

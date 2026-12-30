@@ -5,7 +5,6 @@ import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.memberbalance.MemberBalanceRepository;
-import ee.revkassa.persistence.membershipfee.MembershipFee;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.testdata.TestData;
 import jakarta.persistence.EntityManager;
@@ -32,9 +31,8 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * B23: the same member charged from parallel runs with real commits (no test transaction), as when the startup run and
- * the 06:00 run overlap: one charge, one ledger row. B24: the same fee waived by parallel requests: one waiver. Charges only this test's member (never a whole month, which would
- * commit charges for the dev data's members) and removes its own rows afterwards.
+ * B24: the same old fee waived by parallel requests with real commits (no test transaction): one waiver, one ledger row.
+ * Removes its own rows afterwards.
  */
 @SpringBootTest
 @Import(TestData.class)
@@ -46,6 +44,8 @@ class MembershipChargeConcurrencyTest {
 
     @Autowired
     private MembershipChargeService membershipChargeService;
+    @Autowired
+    private AccountService accountService;
     @Autowired
     private MemberBalanceRepository memberBalanceRepository;
     @Autowired
@@ -59,7 +59,7 @@ class MembershipChargeConcurrencyTest {
     private Long levelId;
 
     @BeforeEach
-    void createMemberOnPricedLevel() {
+    void createMember() {
         transactionTemplate.executeWithoutResult(status -> {
             MembershipLevel level = new MembershipLevel();
             level.setName("Paralleeltase " + UUID.randomUUID());
@@ -70,14 +70,6 @@ class MembershipChargeConcurrencyTest {
             Member member = testData.member("parallel-charge-" + UUID.randomUUID() + "@example.org",
                     "parallel-charge-hmac-" + UUID.randomUUID());
             member.setLevel(level);
-            MembershipFee fee = new MembershipFee();
-            fee.setCity(member.getHomeCity());
-            fee.setLevel(level);
-            fee.setValidFrom(MONTH.atDay(1));
-            fee.setAmountCents(FEE_CENTS);
-            fee.setCreatedBy(member);
-            fee.setCreatedAt(OffsetDateTime.now());
-            entityManager.persist(fee);
             memberId = member.getId();
             levelId = level.getId();
         });
@@ -90,7 +82,6 @@ class MembershipChargeConcurrencyTest {
             delete("delete from Claim x where x.member.id = :id", memberId);
             delete("delete from Receipt x where x.member.id = :id", memberId);
             delete("delete from MembershipCharge c where c.member.id = :id", memberId);
-            delete("delete from MembershipFee f where f.level.id = :id", levelId);
             delete("delete from AuditLog a where a.actor.id = :id", memberId);
             delete("delete from Member m where m.id = :id", memberId);
             delete("delete from MembershipLevel l where l.id = :id", levelId);
@@ -98,21 +89,9 @@ class MembershipChargeConcurrencyTest {
     }
 
     @Test
-    void sameMemberChargedFromParallelRuns_isChargedOnce() throws Exception {
-        List<Boolean> results = runAtOnce(() -> membershipChargeService.chargeMember(memberId, MONTH));
-
-        assertThat(results).containsOnlyOnce(true);
-        assertThat(count("select count(c) from MembershipCharge c where c.member.id = :id")).isOne();
-        assertThat(count("select count(e) from AccountEntry e where e.member.id = :id")).isOne();
-        assertThat(memberBalanceRepository.findMemberBalances(memberId).getFirst().balanceCents()).isEqualTo(-FEE_CENTS);
-    }
-
-    @Test
     void sameFeeWaivedInParallel_isWaivedOnce() throws Exception {
-        membershipChargeService.chargeMember(memberId, MONTH);
-        Long chargeId = transactionTemplate.execute(status -> entityManager
-                .createQuery("select c.id from MembershipCharge c where c.member.id = :id", Long.class)
-                .setParameter("id", memberId).getSingleResult());
+        Long chargeId = transactionTemplate.execute(status ->
+                TestData.oldFee(entityManager, accountService, memberId, MONTH, FEE_CENTS).getId());
         ChargeWaiveRequestDto request = new ChargeWaiveRequestDto();
         request.setNote("Paralleelne tühistus");
 

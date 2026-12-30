@@ -894,22 +894,41 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   alles (`ClaimRecorder.leftOf`). Liikmete nimekiri (`GET members`) on avatud ka `CLAIMS` ja `RECEIPTS` lehele (liikme valik).
   Rollide vormis tulevad uued lehed nähtavale koos oma vaatega (F61–F64).
 
-- [ ] **B59 · Võlgade ülevaade** (M) — pärast B57
+- [x] **B59 · Võlgade ülevaade** (M) — pärast B57
   `GET /api/admin/debts`: päise arvud ja nimekiri (tabel 5); `GET /api/admin/debts/{memberId}`: lahtised nõuded ja saldo;
   `PUT …/comment`: laekuri kommentaar ja kokkulepe (`DEBTS` muutmisõigus, logitakse). Linnaga: liikmed, kelle kodulinn see on või
   kellel on seal nõudeid või laekumisi. Kõik linnad: liikme linnade summa, tasumata nõuded kokku.
   Baar on saldos sees ja detailis kuude kaupa ühe reana ("Baar 12-2026"); tähtaega sellel pole, seega "üle tähtaja" baari ei loe.
   Valmis, kui: testid katavad, kes on nimekirjas (võlata tegevliige jah, võlata vilistlane ei, väljaarvatud vilistlane ei),
   päise arvud ja selle, et tähtaeg täna ei ole veel üle.
+  Otsused (eelvaade 30.12.2026): põhiüksuseta liige on nimekirjas sama reegliga nagu vilistlane (saldo ei ole 0 või on lahtine
+  nõue). Väljaarvatud ja surnud liikmed jäävad nimekirjast ja viiest päise arvust välja, aga vastuses on eraldi, mitu neist on
+  võlgu ja kui palju. "Lahtisi nõudeid" loeb ainult nõudeid, mitte baari (sama arv mis Nõuete vaates "Tasumata"); ainult baari
+  võlgneval liikmel on see 0. Linna nimekirja toob liikme ka baariost selles linnas. Kommentaar ja kokkulepe on liikmel ühised
+  kõigile linnadele; ühe linna laekur muudab neid ainult oma linna liikmetel, `version` ja 409 nagu mujal.
+  Tehtud 30.12.2026, andmebaas ei muutunud. "Oma linna liige" = kodulinn või read selles linnas, ka siis, kui võlg on just tasutud
+  või liige on välja arvatud (detail avaneb, kommentaari saab muuta); muu liige annab 404. Baar on detailis eraldi loendis
+  `barMonths` (`month` "2026-12"), teksti "Baar 12-2026" paneb kokku frontend. Kommentaari muutus on logis tegevusena "Muutis
+  liiget". Kõigi linnade vaates on IBAN-id aktiivsetelt linnadelt.
 
-- [ ] **B60 · Igakuised tulud** (M) — pärast B57
+- [x] **B60 · Igakuised tulud** (M) — pärast B57
   `GET /api/admin/monthly-income?month=&source=`: valitavad kuud, neli arvu, nõude nime järgi koos osakaaluga, viimased 20 kuud,
   allikate võrdlus ja detailne nimekiri (tabel 6).
   Baariostud on nõude nimega "Baar"; valik "ilma baarita" annab tabeli numbrid. Osakaal on 0, kui summa on 0.
   Valmis, kui: testid katavad nõude allika leidmise (viimane laekumine tasumise kuupäevaks, "Muu"), "Kuluaruanne Tartu"
   arvestuse, kuu, kus ettemaks katab hilisema nõude, 0 € nõuded arvus ja nimeta laekumise laekumiste summas.
+  Otsused (eelvaade 30.12.2026): päringus on ka `cityId` (puudub = kõik linnad, ainult kõigi linnade rollile) ja `withoutBar`.
+  Tasutud baar on rühmitatud: ühe liikme ühe kuu ostud, mis said tasutud samal päeval, on üks rida ("Baar 12-2026") ja loevad
+  arvus 1. Kohapeal sularahas makstud ostud on eraldi arv kuu kohta ("Baar sularahas", ostu kuu Tallinna aja järgi, tagasi
+  võetud ostudeta); seda ei liideta nelja arvu, nimede ega allikate summadesse, see järgib linna, aga mitte allika valikut.
+  Kuud nagu tabelis: ainult need, mil mõni nõue täielikult tasuti; "viimased 20" on neist uuemad 20 ja järgib linna ja baari
+  valikut, aga mitte kuud ega allikat. Kuuta päring = uusim kuu. Nõude allikas tuleb liikme laekumistest samas linnas, rühm
+  `receipt_source` tabelist. Väljaarvatud liikmed ja teadmata maksja laekumised loevad nagu tabelis.
+  Tehtud 30.12.2026, andmebaas ei muutunud. Baari rida: `claimId` ja `claimDate` tühjad, `description` "Baar", `claimMonth` ostu
+  kuu. Nõuded rühmitatakse nime järgi täpselt (suur- ja väiketäht loeb, nagu tabeli `QUERY`). `source` võib olla ka `OTHER`.
+  Kui ühtegi tasutud nõuet pole, on kuuta päringu vastus jooksev kuu nullidega. `share` on murdosa (0.25 = 25%).
 
-- [ ] **B61 · Liikmemaksu nõuded nupuga** (M) — pärast B58
+- [x] **B61 · Liikmemaksu nõuded nupuga** (M) — pärast B58
   Seaded linna kaupa: kuutasu (15 €) ja 30-klubi tasu (30 €). `GET /api/admin/dues?date=` annab malli (tabel 7) kodulinna
   liikmetest, ka 0 € read koos põhjusega; `POST` lisab kinnitatud read nõuetesse (`DUES`, "Lisatud pp.kk" vajutamise päevaga),
   kõik või mitte midagi. **0 € ridu ei lisata**; kui lisada pole midagi, on vastus viga. Kui valitud kuupäeva
@@ -918,6 +937,18 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   `membership_fee`, `club_fee` ja `fee_exempt` ei mõjuta enam midagi ja nende muutmise API eemaldatakse.
   Valmis, kui: testid katavad iga malli rea, 0 € rea väljajätmise, üle 56 liikme, kehtiva ja lõppenud vabastuse ning
   selle, et käivitumine ei võta kelleltki tasu.
+  Otsused (eelvaade 30.12.2026): **ehitatakse koos F65-ga** ühe sammuna. Suletud kontoga (mitteaktiivne) maksva staatusega liige
+  saab tasu nagu teised, loeb ainult staatus; väljaarvatud ja surnud liikmed pole nimekirjas. Üks linn korraga (kodulinn).
+  `GET /api/admin/dues?cityId=&date=`; `POST` saab kuupäeva ja read `{memberId, amountCents}`, server arvutab summad uuesti ja annab
+  409, kui nimekiri on vahepeal muutunud. Kui kuul on linnas liikmemaksud juba olemas (ka vana töö `DUES` nõuded), keeldub `POST`,
+  kuni päringus on kinnitus: topeltklõps ei võta tasu kaks korda. `GET/PUT /api/admin/dues/settings?cityId=`: kaks summat linna kaupa,
+  algul 15 € ja 30 € (muudatusskript), muutmine logitakse, ajalugu ei hoita. Õigus `FEES`. Vanad `membership_charge` read jäävad
+  nähtavaks ja tühistatavaks; tasude ja klubitasu muutmine ning `fee_exempt` kaovad.
+  Tehtud 30.12.2026, skript `2026-12-30_liikmemaksu-summad.sql` (**käivita enne uue versiooni käivitamist**). Summad on tabelis
+  `organisation` (`dues_cents`, `club_dues_cents`, > 0), seega on `version` ühine ühingu andmetega. "Juba lisatud" loeb kuu `DUES`
+  nõudeid ja ka käsitsi või imporditud nõudeid tekstiga "Liikmemaks" / "30 klubi liikmemaks", nii linnas kui selle linna
+  liikmetel. Uued vead 173 (nimekiri muutunud) ja 174 (kuu juba lisatud); 139 ja 140 kadusid. `GET fees/charges` ilma kuuta annab
+  viimase tasudega kuu ja `months`. Veerg `member.fee_exempt` ning tabelid `membership_fee` ja `club_fee` jäävad alles, rakendus neid ei kasuta.
 
 - [ ] **B62 · Repart** (M) — pärast B58
   `GET /api/admin/reparts/preview?cityId=&amountCents=&description=&date=` annab nimekirja (tabel 8, elukoha järgi);

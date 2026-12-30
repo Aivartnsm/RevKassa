@@ -233,7 +233,7 @@ export default {
     },
     // The fee a member would get if added today: their level in the price period in force today
     feeFor(member) {
-      // "35€ klubi" members take part for free
+      // 30-klubi members take part for free
       return member.flatFeeClub ? 0 : feeInPeriod(periodOn(this.event.feePeriods, todayInTallinn()), member.levelId)
     },
     run(request, onSuccess, onFailure = () => {}) {

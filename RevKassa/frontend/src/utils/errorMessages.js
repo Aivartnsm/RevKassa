@@ -37,8 +37,6 @@ const MESSAGES_BY_ERROR_CODE = {
   136: 'Tase on kasutusel, võta see kasutusest maha.',
   137: 'Vähemalt üks tase peab jääma aktiivseks.',
   138: 'See tase on kasutusest maha võetud.',
-  139: 'Liikmemaksu saab määrata alates jooksvast kuust.',
-  140: 'Selle kuu liikmemaks on sellele tasemele juba arvestatud.',
   141: 'See tasu on juba tühistatud.',
   142: 'Alguskuupäev ei tohi olla lõpukuupäevast hilisem.',
   143: 'Praegune PIN-kood on vale.',
@@ -71,6 +69,8 @@ const MESSAGES_BY_ERROR_CODE = {
   170: 'Seda laekumise allikat pole nimekirjas või see on välja lülitatud.',
   171: 'Selle nimega laekumise allikas on juba olemas.',
   172: 'Selle allikaga on juba laekumisi, nime ei saa muuta. Lülita see välja ja lisa uus.',
+  173: 'Liikmemaksude nimekiri on vahepeal muutunud. Vaata see üle ja lisa uuesti.',
+  174: 'Selle kuu liikmemaks on selles linnas juba lisatud. Vaata nimekiri üle.',
   500: GENERIC_ERROR_MESSAGE
 }
 

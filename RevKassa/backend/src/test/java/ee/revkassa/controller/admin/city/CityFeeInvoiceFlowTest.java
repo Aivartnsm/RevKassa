@@ -5,10 +5,8 @@ import ee.revkassa.persistence.auditlog.AuditLog;
 import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
-import ee.revkassa.persistence.membershipcharge.MembershipCharge;
 import ee.revkassa.service.AccountPosting;
 import ee.revkassa.service.AccountService;
-import ee.revkassa.service.MembershipChargeService;
 import ee.revkassa.testdata.FakeMailer;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
@@ -41,8 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * B52d: every city sets its own monthly fees and sends its own invoices. A member pays the fees of their home city,
- * and an invoice carries its city's payee and IBAN. Real security chain and PostgreSQL.
+ * B52d: every city sends its own invoices, and an old monthly fee stays in the city it was charged in. An invoice carries its city's payee and IBAN. Real security chain and PostgreSQL.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -58,8 +55,6 @@ class CityFeeInvoiceFlowTest {
     @Autowired
     private TestSessions testSessions;
     @Autowired
-    private MembershipChargeService membershipChargeService;
-    @Autowired
     private AccountService accountService;
     @Autowired
     private FakeMailer fakeMailer;
@@ -74,7 +69,7 @@ class CityFeeInvoiceFlowTest {
     private City other;
     private Member homeMember;
     private Member otherMember;
-    // Next month: members made here joined before it, and nobody is charged for it yet
+    // The dev data has no fees for it
     private YearMonth month;
 
     // Two members on the same level, one in each city; the other city is new, so it has no fees or invoices
@@ -93,98 +88,18 @@ class CityFeeInvoiceFlowTest {
         fakeMailer.clear();
     }
 
-    // ---- fees ----
+    // ---- old monthly fees ----
 
     @Test
-    void savingFees_changesOnlyThatCityAndIsLoggedThere() throws Exception {
-        saveLevelFee(home, 500).andExpect(status().isOk());
-
-        saveLevelFee(other, 900).andExpect(status().isOk());
-
-        assertThat(lastLogEntry().getCity().getId()).isEqualTo(other.getId());
-        assertThat(upcomingLevelFeesIn(home)).containsExactly(500);
-        assertThat(upcomingLevelFeesIn(other)).containsExactly(900);
-    }
-
-    @Test
-    void monthlyFee_isTheHomeCitys() throws Exception {
-        saveLevelFee(home, 500);
-        saveLevelFee(other, 900);
-
-        charge(homeMember);
-        charge(otherMember);
-
-        assertThat(chargeOf(homeMember).getAmountCents()).isEqualTo(500);
-        assertThat(chargeOf(otherMember).getAmountCents()).isEqualTo(900);
-        assertThat(chargeOf(otherMember).getCity().getId()).isEqualTo(other.getId());
-        assertThat(lastLogEntry().getCity().getId()).isEqualTo(other.getId());
-        assertThat(chargedMemberIdsIn(home)).contains(id(homeMember)).doesNotContain(id(otherMember));
-        assertThat(chargedMemberIdsIn(other)).containsExactly(id(otherMember));
-    }
-
-    @Test
-    void newCity_chargesNothingUntilItsFeeIsSet() throws Exception {
-        saveLevelFee(home, 500);
-
-        assertThat(charge(otherMember)).isFalse();
-
-        saveLevelFee(other, 900);
-        assertThat(charge(otherMember)).isTrue();
-    }
-
-    @Test
-    void movedMember_isNotChargedAgainAndTheFeeStaysInTheOldCity() throws Exception {
-        saveLevelFee(home, 500);
-        saveLevelFee(other, 900);
-        charge(homeMember);
+    void movedMembersOldFee_staysInTheCityItWasChargedIn() throws Exception {
+        long chargeId = TestData.oldFee(entityManager, accountService, homeMember.getId(), month, 500).getId();
 
         moveTo(other, homeMember);
 
-        assertThat(charge(homeMember)).isFalse();
         assertThat(chargedMemberIdsIn(home)).contains(id(homeMember));
         assertThat(chargedMemberIdsIn(other)).isEmpty();
-        sendJson(post("/api/admin/fees/charges/" + chargeOf(homeMember).getId() + "/waive"), "{\"note\":\"kolis\"}")
-                .andExpect(status().isOk());
+        sendJson(post("/api/admin/fees/charges/" + chargeId + "/waive"), "{\"note\":\"kolis\"}").andExpect(status().isOk());
         assertThat(lastLogEntry().getCity().getId()).isEqualTo(home.getId());
-    }
-
-    @Test
-    void chargedMonth_locksTheFeeOnlyInThatCity() throws Exception {
-        saveLevelFee(home, 500);
-        charge(homeMember);
-
-        saveLevelFee(home, 600).andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value(140));
-        saveLevelFee(other, 900).andExpect(status().isOk());
-    }
-
-    @Test
-    void clubFee_isTheHomeCitysAndCountsItsMembers() throws Exception {
-        joinClub(homeMember);
-        joinClub(otherMember);
-        saveClubFee(home, 3500).andExpect(status().isOk());
-
-        // The new city has no club fee yet, whatever its level fee
-        saveLevelFee(other, 900);
-        assertThat(charge(otherMember)).isFalse();
-        saveClubFee(other, 2000).andExpect(status().isOk())
-                .andExpect(jsonPath("$.memberCount").value(1))
-                .andExpect(jsonPath("$.history.length()").value(1));
-        assertThat(lastLogEntry().getCity().getId()).isEqualTo(other.getId());
-
-        charge(homeMember);
-        charge(otherMember);
-        assertThat(chargeOf(homeMember).getAmountCents()).isEqualTo(3500);
-        assertThat(chargeOf(otherMember).getAmountCents()).isEqualTo(2000);
-    }
-
-    @Test
-    void chargedClubMonth_locksTheClubFeeOnlyInThatCity() throws Exception {
-        joinClub(homeMember);
-        saveClubFee(home, 3500);
-        charge(homeMember);
-
-        saveClubFee(home, 4000).andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value(140));
-        saveClubFee(other, 2000).andExpect(status().isOk());
     }
 
     // ---- invoices ----
@@ -271,7 +186,7 @@ class CityFeeInvoiceFlowTest {
     // ---- unknown city ----
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/admin/fees", "/api/admin/fees/club", "/api/admin/fees/charges", "/api/admin/invoices",
+    @ValueSource(strings = {"/api/admin/dues", "/api/admin/dues/settings", "/api/admin/fees/charges", "/api/admin/invoices",
             "/api/admin/invoices/candidates", "/api/admin/invoices/preview?memberId=1"})
     void adminPages_unknownCity_return404(String path) throws Exception {
         send(get(path).param("cityId", String.valueOf(Long.MAX_VALUE)))
@@ -280,13 +195,11 @@ class CityFeeInvoiceFlowTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"fees|{\"validFrom\":\"MONTH\",\"fees\":[{\"levelId\":LEVEL,\"amountCents\":1}]}",
-            "fees/club|{\"validFrom\":\"MONTH\",\"amountCents\":1}", "invoices|{\"memberIds\":[1]}"})
+    @ValueSource(strings = {"dues|{\"date\":\"2099-01-01\",\"rows\":[{\"memberId\":1,\"amountCents\":1}]}", "invoices|{\"memberIds\":[1]}"})
     void adminChanges_unknownCity_return404(String pathAndBody) throws Exception {
         String[] parts = pathAndBody.split("\\|");
-        String body = parts[1].replace("MONTH", month.toString()).replace("LEVEL", homeMember.getLevel().getId().toString());
 
-        sendJson(post("/api/admin/" + parts[0]).param("cityId", String.valueOf(Long.MAX_VALUE)), body)
+        sendJson(post("/api/admin/" + parts[0]).param("cityId", String.valueOf(Long.MAX_VALUE)), parts[1])
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value(101));
     }
@@ -305,41 +218,10 @@ class CityFeeInvoiceFlowTest {
         forget();
     }
 
-    private void joinClub(Member member) {
-        entityManager.find(Member.class, member.getId()).setFlatFeeClub(true);
-        forget();
-    }
-
     private void setPaymentDetails(City city, String name, String iban) {
         entityManager.createQuery("update Organisation o set o.name = :name, o.iban = :iban where o.city.id = :id")
                 .setParameter("name", name).setParameter("iban", iban).setParameter("id", city.getId()).executeUpdate();
         forget();
-    }
-
-    private ResultActions saveLevelFee(City city, long amountCents) throws Exception {
-        return sendJson(in(city, post("/api/admin/fees")), "{\"validFrom\":\"" + month + "\",\"fees\":[{\"levelId\":"
-                + homeMember.getLevel().getId() + ",\"amountCents\":" + amountCents + "}]}");
-    }
-
-    private ResultActions saveClubFee(City city, long amountCents) throws Exception {
-        return sendJson(in(city, post("/api/admin/fees/club")),
-                "{\"validFrom\":\"" + month + "\",\"amountCents\":" + amountCents + "}");
-    }
-
-    private List<Integer> upcomingLevelFeesIn(City city) throws Exception {
-        return idsIn(in(city, get("/api/admin/fees")),
-                "$[?(@.levelId == " + homeMember.getLevel().getId() + ")].upcoming.amountCents");
-    }
-
-    private boolean charge(Member member) {
-        boolean charged = membershipChargeService.chargeMember(member.getId(), month);
-        forget();
-        return charged;
-    }
-
-    private MembershipCharge chargeOf(Member member) {
-        return entityManager.createQuery("select c from MembershipCharge c where c.member.id = :id", MembershipCharge.class)
-                .setParameter("id", member.getId()).getSingleResult();
     }
 
     private List<Integer> chargedMemberIdsIn(City city) throws Exception {

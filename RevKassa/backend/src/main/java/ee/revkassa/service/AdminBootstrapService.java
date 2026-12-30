@@ -100,7 +100,6 @@ public class AdminBootstrapService {
         admin.setPasswordHash(passwordEncoder.encode(adminPassword));
         admin.setRole(MemberRoleEnum.ADMIN);
         admin.setActive(true);
-        admin.setFeeExempt(false);
         admin.setLevel(getFirstActiveLevel());
         admin.setHomeCity(getFirstActiveCity());
         admin.setCreatedAt(OffsetDateTime.now(clock));

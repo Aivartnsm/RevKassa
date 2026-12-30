@@ -3,15 +3,20 @@ package ee.revkassa.testdata;
 import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
+import ee.revkassa.persistence.membershipcharge.MembershipCharge;
+import ee.revkassa.persistence.membershipcharge.MembershipChargeStatusEnum;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.persistence.product.Product;
 import ee.revkassa.persistence.trusteddevice.TrustedDevice;
+import ee.revkassa.service.AccountPosting;
+import ee.revkassa.service.AccountService;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.boot.test.context.TestComponent;
 
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 
 /**
  * Creates the rows a test needs itself, so tests do not depend on docs/database/3_import.sql contents.
@@ -30,11 +35,28 @@ public class TestData {
         member.setPinHmac(pinHmac);
         member.setRole(MemberRoleEnum.MEMBER);
         member.setActive(true);
-        member.setFeeExempt(false);
         member.setLevel(firstLevel());
         member.setHomeCity(firstCity());
         member.setCreatedAt(OffsetDateTime.now());
         return persist(member);
+    }
+
+    // A monthly fee as the app charged it by itself until B61, with its claim and ledger row
+    public static MembershipCharge oldFee(EntityManager entityManager, AccountService accountService, Long memberId, YearMonth month, long amountCents) {
+        Member member = entityManager.find(Member.class, memberId);
+        MembershipCharge charge = new MembershipCharge();
+        charge.setMember(member);
+        charge.setCity(member.getHomeCity());
+        charge.setMonth(month.atDay(1));
+        charge.setLevel(member.getLevel());
+        charge.setAmountCents(amountCents);
+        charge.setClubFee(member.getFlatFeeClub());
+        charge.setStatus(MembershipChargeStatusEnum.CHARGED);
+        charge.setCreatedAt(OffsetDateTime.now());
+        entityManager.persist(charge);
+        accountService.post(AccountPosting.membershipFee(charge));
+        entityManager.flush();
+        return charge;
     }
 
     // The balance in the member's home city, read fresh from the database

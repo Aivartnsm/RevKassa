@@ -144,14 +144,13 @@ class AdminMemberFlowTest {
 
     @Test
     void create_returnsNewPinOnceAndStoresOnlyItsHmac() throws Exception {
-        String json = create("  Uus Liige ", newEmail, "MEMBER", true)
+        String json = create("  Uus Liige ", newEmail, "MEMBER")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.pin").value(matchesPattern("\\d{6}")))
                 .andExpect(jsonPath("$.member.displayName").value("Uus Liige"))
                 .andExpect(jsonPath("$.member.email").value(newEmail))
                 .andExpect(jsonPath("$.member.role").value("MEMBER"))
                 .andExpect(jsonPath("$.member.active").value(true))
-                .andExpect(jsonPath("$.member.feeExempt").value(true))
                 .andExpect(jsonPath("$.member.balanceCents").value(0))
                 .andExpect(jsonPath("$.member.passwordSet").value(false))
                 .andReturn().getResponse().getContentAsString();
@@ -168,7 +167,7 @@ class AdminMemberFlowTest {
         MembershipLevel junior = level("Noorem", true);
 
         String json = sendJson(post("/api/admin/members"), adminSession,
-                        "{\"displayName\":\"Tasemega\",\"email\":\"" + newEmail + "\",\"role\":\"MEMBER\",\"feeExempt\":false,"
+                        "{\"displayName\":\"Tasemega\",\"email\":\"" + newEmail + "\",\"role\":\"MEMBER\","
                                 + "\"levelId\":" + junior.getId() + "}")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.member.levelId").value(Math.toIntExact(junior.getId())))
@@ -184,7 +183,7 @@ class AdminMemberFlowTest {
         MembershipLevel retired = level("Mahavõetud", false);
 
         sendJson(post("/api/admin/members"), adminSession,
-                "{\"displayName\":\"Nimi\",\"email\":\"" + newEmail + "\",\"role\":\"MEMBER\",\"feeExempt\":false,"
+                "{\"displayName\":\"Nimi\",\"email\":\"" + newEmail + "\",\"role\":\"MEMBER\","
                         + "\"levelId\":" + retired.getId() + "}")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(138));
@@ -195,14 +194,14 @@ class AdminMemberFlowTest {
     @Test
     void create_withUnknownLevel_returns404() throws Exception {
         sendJson(post("/api/admin/members"), adminSession,
-                "{\"displayName\":\"Nimi\",\"email\":\"" + newEmail + "\",\"role\":\"MEMBER\",\"feeExempt\":false,"
+                "{\"displayName\":\"Nimi\",\"email\":\"" + newEmail + "\",\"role\":\"MEMBER\","
                         + "\"levelId\":" + Long.MAX_VALUE + "}")
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void create_emailsInviteLinkToTheNewMember() throws Exception {
-        String json = create("Kutsutav", newEmail, "MEMBER", false).andReturn().getResponse().getContentAsString();
+        String json = create("Kutsutav", newEmail, "MEMBER").andReturn().getResponse().getContentAsString();
 
         MailMessage email = fakeMailer.last();
         assertThat(email.to()).isEqualTo(newEmail);
@@ -216,21 +215,21 @@ class AdminMemberFlowTest {
 
     @Test
     void create_doesNotLogThePin(CapturedOutput output) throws Exception {
-        String json = create("Logimata", newEmail, "MEMBER", false).andReturn().getResponse().getContentAsString();
+        String json = create("Logimata", newEmail, "MEMBER").andReturn().getResponse().getContentAsString();
 
         assertThat(output.getOut()).contains("Member created").doesNotContain((String) JsonPath.read(json, "$.pin"));
     }
 
     @Test
     void create_asAdmin_createsAnAdmin() throws Exception {
-        create("Uus Admin", newEmail, "ADMIN", false)
+        create("Uus Admin", newEmail, "ADMIN")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.member.role").value("ADMIN"));
     }
 
     @Test
     void create_emailTakenInOtherCase_returns403AndSendsNothing() throws Exception {
-        create("Teine", member.getEmail().toUpperCase(), "MEMBER", false)
+        create("Teine", member.getEmail().toUpperCase(), "MEMBER")
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(133));
 
@@ -239,11 +238,10 @@ class AdminMemberFlowTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-            "{\"displayName\":\"Nimi\",\"email\":\"  \",\"role\":\"MEMBER\",\"feeExempt\":false}",
-            "{\"displayName\":\"Nimi\",\"email\":\"pole-e-post\",\"role\":\"MEMBER\",\"feeExempt\":false}",
-            "{\"displayName\":\" \",\"email\":\"a@example.org\",\"role\":\"MEMBER\",\"feeExempt\":false}",
-            "{\"displayName\":\"Nimi\",\"email\":\"a@example.org\",\"feeExempt\":false}",
-            "{\"displayName\":\"Nimi\",\"email\":\"a@example.org\",\"role\":\"MEMBER\"}"
+            "{\"displayName\":\"Nimi\",\"email\":\"  \",\"role\":\"MEMBER\"}",
+            "{\"displayName\":\"Nimi\",\"email\":\"pole-e-post\",\"role\":\"MEMBER\"}",
+            "{\"displayName\":\" \",\"email\":\"a@example.org\",\"role\":\"MEMBER\"}",
+            "{\"displayName\":\"Nimi\",\"email\":\"a@example.org\"}"
     })
     void create_invalidFields_returns400(String body) throws Exception {
         sendJson(post("/api/admin/members"), adminSession, body)
@@ -253,7 +251,7 @@ class AdminMemberFlowTest {
 
     @Test
     void create_unknownRole_returns400() throws Exception {
-        create("Nimi", newEmail, "OWNER", false)
+        create("Nimi", newEmail, "OWNER")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errorCode").value(104));
     }
@@ -263,14 +261,14 @@ class AdminMemberFlowTest {
     void create_mailServerFails_returns503() throws Exception {
         fakeMailer.failNextSend();
 
-        create("Kirjata", newEmail, "MEMBER", false)
+        create("Kirjata", newEmail, "MEMBER")
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.errorCode").value(123));
     }
 
     @Test
     void create_byMember_returns403AndCreatesNothing() throws Exception {
-        sendJson(post("/api/admin/members"), memberSession, createBody("Kuri", newEmail, "ADMIN", false))
+        sendJson(post("/api/admin/members"), memberSession, createBody("Kuri", newEmail, "ADMIN"))
                 .andExpect(status().isForbidden());
 
         assertThat(memberCountWithEmail(newEmail)).isZero();
@@ -280,23 +278,21 @@ class AdminMemberFlowTest {
 
     @Test
     void update_changesFieldsAndVersion() throws Exception {
-        update(member.getId(), " Uus Nimi ", newEmail, "MEMBER", true, true, versionOf(member))
+        update(member.getId(), " Uus Nimi ", newEmail, "MEMBER", true, versionOf(member))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.displayName").value("Uus Nimi"))
                 .andExpect(jsonPath("$.email").value(newEmail))
-                .andExpect(jsonPath("$.feeExempt").value(true))
                 .andExpect(jsonPath("$.version").value(versionOf(member)));
 
         Member saved = entityManager.find(Member.class, member.getId());
         assertThat(saved.getDisplayName()).isEqualTo("Uus Nimi");
-        assertThat(saved.getFeeExempt()).isTrue();
     }
 
     @Test
     void update_changesLevel() throws Exception {
         MembershipLevel junior = level("Noorem", true);
 
-        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", true, false, versionOf(member), junior.getId())
+        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", true, versionOf(member), junior.getId())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.levelId").value(Math.toIntExact(junior.getId())))
                 .andExpect(jsonPath("$.levelName").value(junior.getName()));
@@ -308,7 +304,7 @@ class AdminMemberFlowTest {
     void update_toInactiveLevel_returns403() throws Exception {
         MembershipLevel retired = level("Mahavõetud", false);
 
-        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", true, false, versionOf(member), retired.getId())
+        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", true, versionOf(member), retired.getId())
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(138));
     }
@@ -319,7 +315,7 @@ class AdminMemberFlowTest {
         entityManager.find(Member.class, member.getId()).setLevel(entityManager.find(MembershipLevel.class, retired.getId()));
         forget();
 
-        update(member.getId(), "Uus Nimi", member.getEmail(), "MEMBER", true, false, versionOf(member), retired.getId())
+        update(member.getId(), "Uus Nimi", member.getEmail(), "MEMBER", true, versionOf(member), retired.getId())
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.levelId").value(Math.toIntExact(retired.getId())));
     }
@@ -328,7 +324,7 @@ class AdminMemberFlowTest {
     void update_withoutLevel_returns400() throws Exception {
         sendJson(put("/api/admin/members/" + member.getId()), adminSession,
                 "{\"displayName\":\"Nimi\",\"email\":\"" + member.getEmail() + "\",\"role\":\"MEMBER\",\"active\":true,"
-                        + "\"feeExempt\":false,\"version\":" + versionOf(member) + "}")
+                        + "\"version\":" + versionOf(member) + "}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.levelId").exists());
     }
@@ -338,7 +334,7 @@ class AdminMemberFlowTest {
         adjust(member.getId(), "{\"amountCents\":-1500,\"note\":\"vana võlg\"}");
         long versionBeforeAdjustment = versionOf(member);
 
-        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", true, false, versionBeforeAdjustment)
+        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", true, versionBeforeAdjustment)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balanceCents").value(-1500));
 
@@ -348,9 +344,9 @@ class AdminMemberFlowTest {
     @Test
     void update_staleVersion_returns409AndChangesNothing() throws Exception {
         long loadedVersion = versionOf(member);
-        update(member.getId(), "Esimene", member.getEmail(), "MEMBER", true, false, loadedVersion);
+        update(member.getId(), "Esimene", member.getEmail(), "MEMBER", true, loadedVersion);
 
-        update(member.getId(), "Teine", member.getEmail(), "MEMBER", true, false, loadedVersion)
+        update(member.getId(), "Teine", member.getEmail(), "MEMBER", true, loadedVersion)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.errorCode").value(105));
 
@@ -359,14 +355,14 @@ class AdminMemberFlowTest {
 
     @Test
     void update_emailOfAnotherMember_returns403() throws Exception {
-        update(member.getId(), "Nimi", admin.getEmail().toUpperCase(), "MEMBER", true, false, versionOf(member))
+        update(member.getId(), "Nimi", admin.getEmail().toUpperCase(), "MEMBER", true, versionOf(member))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(133));
     }
 
     @Test
     void update_ownEmailInOtherCase_isAllowed() throws Exception {
-        update(member.getId(), "Nimi", member.getEmail().toUpperCase(), "MEMBER", true, false, versionOf(member))
+        update(member.getId(), "Nimi", member.getEmail().toUpperCase(), "MEMBER", true, versionOf(member))
                 .andExpect(status().isOk());
     }
 
@@ -374,14 +370,14 @@ class AdminMemberFlowTest {
     void update_newEmail_closesLinksSentToTheOldOne() throws Exception {
         send(post("/api/admin/members/" + member.getId() + "/invite"), adminSession).andExpect(status().isNoContent());
 
-        update(member.getId(), "Nimi", newEmail, "MEMBER", true, false, versionOf(member)).andExpect(status().isOk());
+        update(member.getId(), "Nimi", newEmail, "MEMBER", true, versionOf(member)).andExpect(status().isOk());
 
         assertThat(openLinksOf(member.getId())).isEmpty();
     }
 
     @Test
     void update_deactivate_endsTheMembersSession() throws Exception {
-        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", false, false, versionOf(member))
+        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", false, versionOf(member))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(false));
 
@@ -396,7 +392,7 @@ class AdminMemberFlowTest {
         MockHttpSession otherAdminSession = testSessions.passwordSession(otherAdmin);
         forget();
 
-        update(otherAdmin.getId(), "Endine Admin", otherAdmin.getEmail(), "MEMBER", true, false, versionOf(otherAdmin))
+        update(otherAdmin.getId(), "Endine Admin", otherAdmin.getEmail(), "MEMBER", true, versionOf(otherAdmin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("MEMBER"));
 
@@ -408,7 +404,7 @@ class AdminMemberFlowTest {
 
     @Test
     void update_adminDemotesThemselvesWhileAnotherAdminExists_isAllowed() throws Exception {
-        update(admin.getId(), "Haldaja", admin.getEmail(), "MEMBER", true, false, versionOf(admin))
+        update(admin.getId(), "Haldaja", admin.getEmail(), "MEMBER", true, versionOf(admin))
                 .andExpect(status().isOk());
 
         send(get("/api/admin/members"), adminSession).andExpect(status().isForbidden());
@@ -418,10 +414,10 @@ class AdminMemberFlowTest {
     void update_lastActiveAdminLosesRights_returns403AndChangesNothing() throws Exception {
         deactivateAllAdminsExcept(admin);
 
-        update(admin.getId(), "Haldaja", admin.getEmail(), "MEMBER", true, false, versionOf(admin))
+        update(admin.getId(), "Haldaja", admin.getEmail(), "MEMBER", true, versionOf(admin))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(134));
-        update(admin.getId(), "Haldaja", admin.getEmail(), "ADMIN", false, false, versionOf(admin))
+        update(admin.getId(), "Haldaja", admin.getEmail(), "ADMIN", false, versionOf(admin))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.errorCode").value(134));
 
@@ -434,13 +430,13 @@ class AdminMemberFlowTest {
     void update_lastActiveAdminChangesOnlyName_isAllowed() throws Exception {
         deactivateAllAdminsExcept(admin);
 
-        update(admin.getId(), "Ainus Admin", admin.getEmail(), "ADMIN", true, true, versionOf(admin))
+        update(admin.getId(), "Ainus Admin", admin.getEmail(), "ADMIN", true, versionOf(admin))
                 .andExpect(status().isOk());
     }
 
     @Test
     void update_unknownMember_returns404() throws Exception {
-        update(Long.MAX_VALUE, "Nimi", newEmail, "MEMBER", true, false, 0)
+        update(Long.MAX_VALUE, "Nimi", newEmail, "MEMBER", true, 0)
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.errorCode").value(101));
     }
@@ -448,7 +444,7 @@ class AdminMemberFlowTest {
     @Test
     void update_withoutVersion_returns400() throws Exception {
         sendJson(put("/api/admin/members/" + member.getId()), adminSession,
-                "{\"displayName\":\"Nimi\",\"email\":\"" + newEmail + "\",\"role\":\"MEMBER\",\"active\":true,\"feeExempt\":false,"
+                "{\"displayName\":\"Nimi\",\"email\":\"" + newEmail + "\",\"role\":\"MEMBER\",\"active\":true,"
                         + "\"levelId\":" + member.getLevel().getId() + "}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.version").exists());
@@ -524,7 +520,7 @@ class AdminMemberFlowTest {
 
     @Test
     void adjustment_inactiveMember_isAllowed() throws Exception {
-        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", false, false, versionOf(member));
+        update(member.getId(), "Nimi", member.getEmail(), "MEMBER", false, versionOf(member));
 
         adjust(member.getId(), "{\"amountCents\":-100,\"note\":\"viimane arve\"}").andExpect(status().isCreated());
 
@@ -656,28 +652,28 @@ class AdminMemberFlowTest {
 
     // ---- helpers ----
 
-    private ResultActions create(String displayName, String email, String role, boolean feeExempt) throws Exception {
-        return sendJson(post("/api/admin/members"), adminSession, createBody(displayName, email, role, feeExempt));
+    private ResultActions create(String displayName, String email, String role) throws Exception {
+        return sendJson(post("/api/admin/members"), adminSession, createBody(displayName, email, role));
     }
 
-    private static String createBody(String displayName, String email, String role, boolean feeExempt) {
+    private static String createBody(String displayName, String email, String role) {
         return "{\"displayName\":\"" + displayName + "\",\"email\":\"" + email + "\",\"role\":\"" + role
-                + "\",\"feeExempt\":" + feeExempt + "}";
+                + "\"}";
     }
 
     // Keeps the member's current level
     private ResultActions update(Long memberId, String displayName, String email, String role, boolean active,
-                                 boolean feeExempt, long version) throws Exception {
+                                 long version) throws Exception {
         Member current = entityManager.find(Member.class, memberId);
         Long levelId = current != null ? current.getLevel().getId() : firstActiveLevel().getId();
-        return update(memberId, displayName, email, role, active, feeExempt, version, levelId);
+        return update(memberId, displayName, email, role, active, version, levelId);
     }
 
     private ResultActions update(Long memberId, String displayName, String email, String role, boolean active,
-                                 boolean feeExempt, long version, Long levelId) throws Exception {
+                                 long version, Long levelId) throws Exception {
         return sendJson(put("/api/admin/members/" + memberId), adminSession,
                 "{\"displayName\":\"" + displayName + "\",\"email\":\"" + email + "\",\"role\":\"" + role
-                        + "\",\"active\":" + active + ",\"feeExempt\":" + feeExempt + ",\"version\":" + version
+                        + "\",\"active\":" + active + ",\"version\":" + version
                         + ",\"levelId\":" + levelId + "}");
     }
 

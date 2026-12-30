@@ -14,7 +14,7 @@ import ee.revkassa.persistence.memberrole.MemberRole;
 import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.persistence.role.PermissionLevelEnum;
 import ee.revkassa.persistence.role.Role;
-import ee.revkassa.service.MembershipChargeService;
+import ee.revkassa.service.AccountService;
 import ee.revkassa.testdata.FakeMailer;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
@@ -89,7 +89,7 @@ class AdminPermissionFlowTest {
     @Autowired
     private AdminRecordCities adminRecordCities;
     @Autowired
-    private MembershipChargeService membershipChargeService;
+    private AccountService accountService;
     @Autowired
     private Clock clock;
     @Autowired
@@ -299,7 +299,7 @@ class AdminPermissionFlowTest {
         assertDenied(sendJson(put("/api/admin/members/" + member.getId() + "/roles"), session, "{\"roleIds\":[]}"));
         assertDenied(updateMember(plain, "ADMIN", plain.getEmail()));
         assertDenied(sendJson(post("/api/admin/members"), session,
-                "{\"displayName\":\"Uus admin\",\"email\":\"uus-" + UUID.randomUUID() + "@example.org\",\"role\":\"ADMIN\",\"feeExempt\":false}"));
+                "{\"displayName\":\"Uus admin\",\"email\":\"uus-" + UUID.randomUUID() + "@example.org\",\"role\":\"ADMIN\"}"));
         assertThat(entityManager.find(Member.class, plain.getId()).getRole()).isEqualTo(MemberRoleEnum.MEMBER);
     }
 
@@ -487,13 +487,7 @@ class AdminPermissionFlowTest {
     }
 
     private long chargeIn(City city) throws Exception {
-        YearMonth month = YearMonth.now(clock).plusMonths(1);
-        Member payer = memberIn(city);
-        sendJson(in(city, post("/api/admin/fees")), adminSession, "{\"validFrom\":\"" + month + "\",\"fees\":[{\"levelId\":"
-                + payer.getLevel().getId() + ",\"amountCents\":700}]}").andExpect(status().isOk());
-        membershipChargeService.chargeMember(payer.getId(), month);
-        return entityManager.createQuery("select c.id from MembershipCharge c where c.member.id = :id", Long.class)
-                .setParameter("id", payer.getId()).getSingleResult();
+        return TestData.oldFee(entityManager, accountService, memberIn(city).getId(), YearMonth.now(clock), 700).getId();
     }
 
     private long invoiceIn(City city) throws Exception {
@@ -578,7 +572,7 @@ class AdminPermissionFlowTest {
     private ResultActions updateMember(Member target, String role, String email) throws Exception {
         Member saved = entityManager.find(Member.class, target.getId());
         return sendJson(put("/api/admin/members/" + target.getId()), session, "{\"email\":\"" + email
-                + "\",\"displayName\":\"" + saved.getDisplayName() + "\",\"role\":\"" + role + "\",\"active\":true,\"feeExempt\":false,\"levelId\":"
+                + "\",\"displayName\":\"" + saved.getDisplayName() + "\",\"role\":\"" + role + "\",\"active\":true,\"levelId\":"
                 + saved.getLevel().getId() + ",\"version\":" + saved.getVersion() + "}");
     }
 

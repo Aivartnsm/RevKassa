@@ -310,7 +310,7 @@ class AdminCityFlowTest {
     }
 
     private static String memberBody(String email, Long homeCityId) {
-        return "{\"displayName\":\"Linna liige\",\"email\":\"" + email + "\",\"role\":\"MEMBER\",\"feeExempt\":false"
+        return "{\"displayName\":\"Linna liige\",\"email\":\"" + email + "\",\"role\":\"MEMBER\""
                 + (homeCityId == null ? "" : ",\"homeCityId\":" + homeCityId) + "}";
     }
 
@@ -319,7 +319,7 @@ class AdminCityFlowTest {
         Member current = entityManager.find(Member.class, member.getId());
         return sendJson(put("/api/admin/members/" + member.getId()), adminSession,
                 "{\"displayName\":\"" + current.getDisplayName() + "\",\"email\":\"" + current.getEmail()
-                        + "\",\"role\":\"" + current.getRole() + "\",\"active\":true,\"feeExempt\":false"
+                        + "\",\"role\":\"" + current.getRole() + "\",\"active\":true"
                         + ",\"levelId\":" + current.getLevel().getId() + ",\"version\":" + current.getVersion()
                         + (homeCityId == null ? "" : ",\"homeCityId\":" + homeCityId) + "}");
     }

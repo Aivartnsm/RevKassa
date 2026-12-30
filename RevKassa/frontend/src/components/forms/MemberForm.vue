@@ -42,20 +42,16 @@
       </select>
     </label>
     <label class="checkbox-field">
-      <input v-model="form.feeExempt" type="checkbox">
-      Vabastatud liikmemaksust
-    </label>
-    <label class="checkbox-field">
       <input v-model="form.flatFeeClub" type="checkbox">
-      35€ klubi
-      <span class="text-muted club-hint">– klubitasu liikmemaksu asemel, üritused tasuta</span>
+      30-klubi
+      <span class="text-muted club-hint">– klubi liikmemaks, üritused tasuta</span>
     </label>
 
     <p class="form-hint text-muted">
       <template v-if="member">Parooli määrab liige ise e-postiga saadud lingi kaudu. Admini õigused kehtivad ainult
         parooliga sisselogimisel. Mitteaktiivne liige ei saa sisse logida.</template>
       <template v-else>Luuakse unikaalne 6-kohaline PIN-kood, mida näidatakse ainult üks kord. Liige saab e-postiga lingi
-        parooli määramiseks (kehtib 7 päeva). Uus liige maksab liikmemaksu alates järgmisest kuust.</template>
+        parooli määramiseks (kehtib 7 päeva).</template>
     </p>
     <p v-if="shownError" class="form-error form-message" role="alert">{{ shownError }}</p>
 
@@ -176,7 +172,6 @@ export default {
         displayName: this.form.displayName,
         email: this.form.email,
         role: this.form.role,
-        feeExempt: this.form.feeExempt,
         flatFeeClub: this.form.flatFeeClub,
         levelId: this.form.levelId,
         homeCityId: this.form.homeCityId
@@ -194,7 +189,6 @@ export default {
           email: '',
           role: 'MEMBER',
           active: true,
-          feeExempt: false,
           flatFeeClub: false,
           levelId: this.defaultLevelId(),
           homeCityId: defaultActiveCityId(this.cities)
@@ -205,7 +199,6 @@ export default {
         email: member.email || '',
         role: member.role,
         active: member.active,
-        feeExempt: member.feeExempt,
         flatFeeClub: member.flatFeeClub,
         levelId: member.levelId,
         homeCityId: member.homeCityId

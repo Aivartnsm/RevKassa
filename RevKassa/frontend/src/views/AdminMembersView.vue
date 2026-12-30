@@ -36,7 +36,6 @@
               <th>Roll</th>
               <th class="num">Saldo{{ cityLabel }}</th>
               <th>Olek</th>
-              <th>Liikmemaks</th>
               <th><span class="visually-hidden">Tegevused</span></th>
             </tr>
           </thead>
@@ -53,21 +52,12 @@
               </td>
               <td class="text-muted">
                 {{ member.levelName }}
-                <StatusPill v-if="member.flatFeeClub" label="35€ klubi" tone="brand" />
+                <StatusPill v-if="member.flatFeeClub" label="30-klubi" tone="brand" />
               </td>
               <td>{{ roleLabel(member.role) }}</td>
               <td class="num" :class="balanceClass(member)">{{ formatEuro(member.balanceCents) }}</td>
               <td>
                 <StatusPill :label="member.active ? 'Aktiivne' : 'Mitteaktiivne'" :tone="member.active ? 'neutral' : 'muted'" />
-              </td>
-              <td>
-                <span v-if="!canManage(member)" class="text-muted">{{ member.feeExempt ? 'Vabastatud' : 'Maksab' }}</span>
-                <button v-else type="button" class="fee-toggle" :class="{ 'fee-toggle--pays': !member.feeExempt }"
-                        :aria-pressed="!member.feeExempt" :disabled="busyId === member.memberId"
-                        :aria-label="(member.feeExempt ? 'Hakka liikmemaksu võtma: ' : 'Vabasta liikmemaksust: ') + member.displayName"
-                        @click="toggleFeeExempt(member)">
-                  {{ member.feeExempt ? 'Vabastatud' : 'Maksab' }}
-                </button>
               </td>
               <td class="row-actions">
                 <button v-if="canManage(member)" type="button" class="btn btn-secondary btn-small" :disabled="busyId === member.memberId"
@@ -115,7 +105,7 @@ import { adminCityLabel } from '@/utils/adminCity'
 import { canEdit, canManageMember, isAdmin } from '@/utils/adminRights'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
-import { memberErrorFor, ROLE_LABELS, toMemberUpdateRequest } from '@/utils/members'
+import { memberErrorFor, ROLE_LABELS } from '@/utils/members'
 
 export default {
   name: 'AdminMembersView',
@@ -179,14 +169,6 @@ export default {
         })
         .catch(error => this.formError = memberErrorFor(error))
         .finally(() => this.isSaving = false)
-    },
-    toggleFeeExempt(member) {
-      this.runQuickAction(member, AdminMemberService.updateMember(member.memberId, toMemberUpdateRequest(member, { feeExempt: !member.feeExempt })),
-        response => {
-          this.replaceMember(response.data)
-          this.successMessage = response.data.displayName + (response.data.feeExempt
-            ? ' on liikmemaksust vabastatud.' : ' maksab taas liikmemaksu.')
-        })
     },
     sendInvite(member) {
       this.runQuickAction(member, AdminMemberService.sendInvite(member.memberId),
@@ -281,22 +263,6 @@ export default {
   min-height: 32px;
   padding: 0;
   font-size: 14px;
-}
-
-.fee-toggle {
-  min-height: 36px;
-  min-width: 96px;
-  padding: 0 12px;
-  border-radius: 999px;
-  border: 1px solid var(--color-line-strong);
-  background: transparent;
-  color: var(--color-text-muted);
-  font-weight: 600;
-}
-
-.fee-toggle--pays {
-  border-color: var(--color-accent);
-  color: #BDEBCB;
 }
 
 .row-actions {
