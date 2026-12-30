@@ -12,7 +12,7 @@ import ee.revkassa.testdata.FakeMailer;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
 import jakarta.persistence.EntityManager;
-import org.hibernate.Session;
+import jakarta.persistence.EntityManagerFactory;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,10 +24,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.orm.jpa.EntityManagerHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -60,6 +62,8 @@ class AdminClaimFlowTest {
     private TestData testData;
     @Autowired
     private EntityManager entityManager;
+    @Autowired
+    private EntityManagerFactory entityManagerFactory;
 
     private Member admin;
     private MockHttpSession adminSession;
@@ -198,7 +202,8 @@ class AdminClaimFlowTest {
         assertError(sendJson(in(home, post("/api/admin/claims")), adminSession, body(claim(anna, 1500, "Rent", "2026-03-01"),
                 claim(anna, 1500, "Rent", "2026-03-01").replace("\"memberId\":" + anna.getId(), "\"memberId\":" + Long.MAX_VALUE))), 404, 101);
         // The request joined the test's transaction: marked to roll back = a real request would leave nothing
-        assertThat(entityManager.unwrap(Session.class).getTransaction().getRollbackOnly()).isTrue();
+        EntityManagerHolder holder = (EntityManagerHolder) TransactionSynchronizationManager.getResource(entityManagerFactory);
+        assertThat(holder.getEntityManager().getTransaction().getRollbackOnly()).isTrue();
     }
 
     @ParameterizedTest
