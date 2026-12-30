@@ -6,6 +6,8 @@ import ee.revkassa.persistence.accountentry.AccountEntry;
 import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.claim.ClaimRepository;
 import ee.revkassa.persistence.claim.ClaimTypeEnum;
+import ee.revkassa.persistence.eventparticipant.EventParticipant;
+import ee.revkassa.persistence.membershipcharge.MembershipCharge;
 import ee.revkassa.persistence.receipt.Receipt;
 import ee.revkassa.persistence.receipt.ReceiptRepository;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +21,7 @@ import java.util.Optional;
  * Keeps the claims and receipts in step with the ledger rows other parts of the app post, so that a member's balance is
  * always receipts - claims - bar purchases: a payment or a positive correction becomes a receipt; a fee or a negative
  * correction a claim. A waiver or a refund lowers the claim of the same fee, and a claim given back whole is deleted.
- * Only AccountService.post calls it. The conversion script of B57 follows the same rules.
+ * Only AccountService.post makes and changes them. The conversion script of B57 follows the same rules.
  */
 @Component
 @RequiredArgsConstructor
@@ -59,6 +61,22 @@ class ClaimRecorder {
                     claimRepository.findByEventParticipant(entry.getEventParticipant().getId()), ClaimTypeEnum.EVENT,
                     entry.getEventParticipant().getEvent().getName()));
         }
+    }
+
+    /**
+     * What a waiver or a refund may still give back of the fee's claim: the treasurer may have changed it, deleted it or
+     * moved it to another member or city since. Never negative; 0 = nothing to post.
+     */
+    long leftOf(MembershipCharge charge) {
+        return leftOf(claimRepository.findByMembershipCharge(charge.getId()));
+    }
+
+    long leftOf(EventParticipant participant) {
+        return leftOf(claimRepository.findByEventParticipant(participant.getId()));
+    }
+
+    private static long leftOf(Optional<Claim> claim) {
+        return claim.map(Claim::getAmountCents).filter(amountCents -> amountCents > 0).orElse(0L);
     }
 
     private Receipt addReceipt(AccountEntry entry, String source, String description) {

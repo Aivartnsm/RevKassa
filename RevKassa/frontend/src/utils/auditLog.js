@@ -17,7 +17,9 @@ export const CATEGORY_LABELS = {
   VALVE: 'Valve',
   PURCHASE: 'Ostud',
   CITY: 'Linnad',
-  ROLE: 'Rollid'
+  ROLE: 'Rollid',
+  CLAIM: 'Nõuded',
+  RECEIPT: 'Laekumised'
 }
 
 const ACTION_LABELS = {
@@ -84,7 +86,15 @@ const ACTION_LABELS = {
   ROLE_CREATED: 'Lisas rolli',
   ROLE_UPDATED: 'Muutis rolli',
   ROLE_DELETED: 'Kustutas rolli',
-  MEMBER_ROLES_SAVED: 'Muutis liikme rolle'
+  MEMBER_ROLES_SAVED: 'Muutis liikme rolle',
+  CLAIM_ADDED: 'Lisas nõude',
+  CLAIM_UPDATED: 'Muutis nõuet',
+  CLAIM_DELETED: 'Kustutas nõude',
+  RECEIPT_ADDED: 'Lisas laekumise',
+  RECEIPT_UPDATED: 'Muutis laekumist',
+  RECEIPT_DELETED: 'Kustutas laekumise',
+  RECEIPT_SOURCE_CREATED: 'Lisas laekumise allika',
+  RECEIPT_SOURCE_UPDATED: 'Muutis laekumise allikat'
 }
 
 const LOGIN_METHOD_LABELS = { PIN: 'PIN', PASSWORD: 'parool' }

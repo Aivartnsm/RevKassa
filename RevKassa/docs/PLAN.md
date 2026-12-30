@@ -310,6 +310,12 @@ AI abiline (valikuline)
 | `POST /api/admin/fees?cityId=` | admin | `{validFrom: "2026-11", fees:[{levelId, amountCents}]}` — uued tasud alates kuust |
 | `GET /api/admin/fees/charges?cityId=&month=2026-10` | admin | kellelt selles linnas kuu tasu võeti, tühistatud |
 | `POST /api/admin/fees/charges/{id}/waive` | admin | `{note}` → kompenseeriv rida |
+| `GET /api/admin/claims?view=&cityId=&memberId=&month=&status=&source=&search=&sort=&descending=&page=` | admin | nõuded, 50 lehel; `view`: `ALL` \| `OPEN` (jääk > 0, väljaarvatuteta) \| `SETTLED`; jääk, staatus ja tasumise kuupäev koos baariga, baari oste nimekirjas pole; ilma `cityId`-ta kõik linnad (B58) |
+| `POST /api/admin/claims?cityId=` | admin | `{claims:[{memberId, amountCents, description, claimDate, dueDate?, source?, note?}]}` — kuni 200, kõik või mitte midagi |
+| `PUT /api/admin/claims/{id}`, `DELETE …?version=` | admin | kogu nõue koos `cityId` ja `version`-iga (vananenud → 409); teise linna viimine vajab õigust mõlemas |
+| `GET /api/admin/receipts?…&unknownPayerOnly=` | admin | laekumised samade filtritega (ilma `view`-ta); kasutamata osa ja staatus koos baariga |
+| `POST /api/admin/receipts?cityId=`, `PUT/DELETE /api/admin/receipts/{id}` | admin | nagu nõuded; `memberId` võib puududa (maksja teadmata), `source` on aktiivne allikas nimekirjast |
+| `GET/POST /api/admin/receipt-sources`, `PUT …/{id}` | admin | laekumise allikad `{name, reportGroup, active}`, ühised kõigile linnadele; kasutatud allika nime ei saa muuta |
 | `GET /api/admin/invoices/candidates?cityId=` | admin | linna negatiivse saldoga liikmed, e-post, viimane arve |
 | `GET /api/admin/invoices/preview?cityId=&memberId=` | admin | kirja pealkiri ja sisu nagu see saadetaks |
 | `POST /api/admin/invoices?cityId=` | admin | `{memberIds:[...]}` → saadab, tulemus liikme kaupa |
@@ -356,11 +362,14 @@ Puuduv õigus → 403 koodiga 167; ilma ühegi õiguseta (ka PIN-iga) → 403 ko
 | `DASHBOARD` | `dashboard` |
 | `PAYMENTS` | `payments`, `GET organisation` |
 | `CASH` / `INVOICES` / `FEES` / `REPORTS` / `VALVE` / `DEVICES` | `cash` / `invoices` / `fees` / `reports` / `valve` / `devices` |
+| `CLAIMS` | `claims` (ilma `cityId`-ta ainult kõigi linnade rollile) |
+| `RECEIPTS` | `receipts` (sama), `receipt-sources`, ühine kõigile linnadele |
+| `DEBTS` / `MONTHLY_INCOME` | tulevad B59 / B60-ga |
 | `PRODUCTS` | `products` (`GET` ka `DELIVERY` ja `STOCKTAKE`) |
 | `DELIVERY` / `STOCKTAKE` | `stock/deliveries` / `stock/stocktake`, `stock/write-offs` |
 | `IMAGE_LIBRARY` | `image-library`, ühine kõigile linnadele (`GET` ka `PRODUCTS`) |
 | `EVENTS` | `events` koos osalejate, eelarve ja abilisega |
-| `MEMBERS` | `members`, ühine kõigile linnadele (nimekirja `GET` ka `PAYMENTS`, `EVENTS`, `LOGS`: liikme valik) |
+| `MEMBERS` | `members`, ühine kõigile linnadele (nimekirja `GET` ka `PAYMENTS`, `EVENTS`, `LOGS`, `CLAIMS`, `RECEIPTS`: liikme valik) |
 | `LOGS` | `logs` (ilma `cityId`-ta ainult kõigi linnade rollile) |
 | iga leht | `GET cities`; `GET levels` lehtedele `MEMBERS`, `FEES`, `EVENTS`, `VALVE` |
 | ainult `ADMIN` | `roles`, `members/{id}/roles`, linnade ja tasemete muutmine, `PUT organisation` (IBAN), `ADMIN`-i või rolliga liikme andmete, PIN-i ja kutse muutmine, `ADMIN` rolli andmine |

@@ -36,7 +36,8 @@ import java.util.stream.Collectors;
  * Event participants and their fees (B29). Joining copies the member's level and the fee of the price period holding
  * the join day (Tallinn date); the balance does not change until an admin charges the fees. Charging, a fee change
  * after charging, removing and cancelling write EVENT_FEE / EVENT_FEE_REVERSAL rows through AccountService, so a
- * participant's rows always sum to -feeCents when active and charged, otherwise to 0.
+ * participant's rows always sum to -feeCents when active and charged, otherwise to 0, unless the treasurer changed the
+ * fee's claim: then only what is left of the claim is given back (ClaimRecorder.leftOf).
  * Every change locks the event row first, so changes to one event (and its status) run one after another. Price
  * periods: EventFeeTable.
  */
@@ -50,6 +51,7 @@ public class EventParticipantService {
     private final EventLevelFeeRepository eventLevelFeeRepository;
     private final MemberRepository memberRepository;
     private final AccountService accountService;
+    private final ClaimRecorder claimRecorder;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
@@ -291,17 +293,24 @@ public class EventParticipantService {
         return participant;
     }
 
+    // Lowering never gives back more than is left of the fee's claim
     private void postFeeDifference(EventParticipant participant, long difference, String note, Member admin) {
         if (difference > 0) {
             accountService.post(AccountPosting.eventFee(participant, difference, note, admin));
         } else {
-            accountService.post(AccountPosting.eventFeeReversal(participant, -difference, note, admin));
+            giveBack(participant, Math.min(-difference, claimRecorder.leftOf(participant)), note, admin);
+        }
+    }
+
+    private void giveBack(EventParticipant participant, long amountCents, String note, Member admin) {
+        if (amountCents > 0) {
+            accountService.post(AccountPosting.eventFeeReversal(participant, amountCents, note, admin));
         }
     }
 
     private void remove(EventParticipant participant, Member admin, OffsetDateTime now) {
-        if (participant.isCharged() && participant.getFeeCents() > 0) {
-            accountService.post(AccountPosting.eventFeeReversal(participant, participant.getFeeCents(), null, admin));
+        if (participant.isCharged()) {
+            giveBack(participant, claimRecorder.leftOf(participant), null, admin);
         }
         participant.setStatus(EventParticipantStatusEnum.REMOVED);
         participant.setRemovedAt(now);

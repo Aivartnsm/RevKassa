@@ -99,7 +99,7 @@ class ClaimRecorderTest {
                 .setParameter("id", member.getId()).getSingleResult();
         assertThat(claim.getDueDate()).isEqualTo(claim.getClaimDate().plusDays(21));
 
-        accountService.post(AccountPosting.membershipFeeWaiver(charge, "Juhatuse otsus", admin));
+        accountService.post(AccountPosting.membershipFeeWaiver(charge, 1500, "Juhatuse otsus", admin));
         assertThat(claims()).containsExactly("1500 DUES Liikmemaks deleted");
     }
 

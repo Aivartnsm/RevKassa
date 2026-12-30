@@ -879,7 +879,7 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   teise liikme või linna alla viimine muudab mõlemat saldot); logimine (kategooriad `CLAIM`, `RECEIPT`) ja sisendi kontroll tulevad
   B58-s. Arvutus: `ClaimRepository.findStates` ja `ReceiptRepository.findStates` (`withBar = false` = tabeli arvutus).
 
-- [ ] **B58 · Nõuete ja laekumiste API** (M) — pärast B57
+- [x] **B58 · Nõuete ja laekumiste API** (M) — pärast B57
   `/api/admin/claims` ja `/api/admin/receipts`: `GET` (lehekülgedena; filtrid liige, kuu, staatus, allikas, tekst; sorteerimine;
   nõuetel vaade `ALL` | `OPEN` | `SETTLED` tabel 1, 3 ja 4 veergudega), `POST` (üks või mitu rida korraga), `PUT` (`version`, 409),
   `DELETE`. Tabelis saab iga rida muuta ja kustutada, siin ka: vana ja uus väärtus lähevad logisse (B46, kategooriad
@@ -887,6 +887,12 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   Uued lehed `CLAIMS`, `RECEIPTS`, `DEBTS`, `MONTHLY_INCOME` (enum, `ck_role_permission_page`, `AdminRecordCities`, PLAN.md "Õigused").
   Ilma `cityId`-ta vastus = kõik linnad, vajab kõigi linnade rolli (nagu logid).
   Valmis, kui: testid katavad õigused, linna filtri, 409, logi ja selle, et kustutamine muudab teiste ridade jääki.
+  Tehtud 30.12.2026, skript `2026-12-30_nouete-ja-laekumiste-oigused.sql`. Otsused: jääk ja staatus arvestavad baari, baari oste
+  nimekirjas pole; mitu rida korraga lähevad ühte linna, kõik või mitte midagi (kuni 200); teise linna viimine vajab õigust
+  mõlemas; kasutatud allikat ei saa ümber nimetada (rühma saab, välja lülitada saab). Laekur saab muuta ja kustutada ka
+  kuutasu ja ürituse tasu nõuet: hilisem tühistamine, tasu alandamine või eemaldamine tagastab ainult selle, mis nõudest on
+  alles (`ClaimRecorder.leftOf`). Liikmete nimekiri (`GET members`) on avatud ka `CLAIMS` ja `RECEIPTS` lehele (liikme valik).
+  Rollide vormis tulevad uued lehed nähtavale koos oma vaatega (F61–F64).
 
 - [ ] **B59 · Võlgade ülevaade** (M) — pärast B57
   `GET /api/admin/debts`: päise arvud ja nimekiri (tabel 5); `GET /api/admin/debts/{memberId}`: lahtised nõuded ja saldo;

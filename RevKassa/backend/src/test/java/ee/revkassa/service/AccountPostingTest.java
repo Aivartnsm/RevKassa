@@ -129,7 +129,7 @@ class AccountPostingTest {
         charge.setCity(city);
         charge.setAmountCents(3540L);
 
-        AccountPosting posting = AccountPosting.membershipFeeWaiver(charge, "Juhatuse otsus", admin);
+        AccountPosting posting = AccountPosting.membershipFeeWaiver(charge, charge.getAmountCents(), "Juhatuse otsus", admin);
 
         assertThat(posting.type()).isEqualTo(AccountEntryTypeEnum.MEMBERSHIP_FEE_WAIVER);
         assertThat(posting.city()).isSameAs(city);

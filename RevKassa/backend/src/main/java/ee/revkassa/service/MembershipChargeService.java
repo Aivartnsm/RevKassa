@@ -34,7 +34,7 @@ import java.util.List;
  * row. A fee of 0 writes nothing. Running again only fills in members still missing, so a missed run is made up later
  * in the month and two runs never charge twice (member row lock + unique (member_id, month)).
  * An admin may waive a charged fee with a note (B24): the charge stays as WAIVED, so it is never charged again, and a
- * MEMBERSHIP_FEE_WAIVER row gives the whole amount back.
+ * MEMBERSHIP_FEE_WAIVER row gives back what is left of the fee's claim (the treasurer may have changed or deleted it).
  */
 @Slf4j
 @Service
@@ -48,6 +48,7 @@ public class MembershipChargeService {
     private final MembershipFeeService membershipFeeService;
     private final ClubFeeService clubFeeService;
     private final AccountService accountService;
+    private final ClaimRecorder claimRecorder;
     private final CityResolver cityResolver;
     private final AuditLogService auditLogService;
     private final TransactionTemplate transactionTemplate;
@@ -143,12 +144,16 @@ public class MembershipChargeService {
         MembershipCharge charge = getValidChargedChargeBy(chargeId);
         String note = request.getNote().strip();
         markWaived(charge, admin, note);
-        accountService.post(AccountPosting.membershipFeeWaiver(charge, note, admin));
+        long givenBackCents = claimRecorder.leftOf(charge);
+        if (givenBackCents > 0) {
+            accountService.post(AccountPosting.membershipFeeWaiver(charge, givenBackCents, note, admin));
+        }
         auditLogService.record(adminId, AuditEntry.of(AuditActionEnum.MEMBERSHIP_CHARGE_WAIVED).member(member)
                 .city(charge.getCity())
                 .details(new AuditDetails()
                         .add("kuu", AuditDetails.month(YearMonth.from(charge.getMonth())))
                         .addEuro("summa", charge.getAmountCents())
+                        .addEuro("tagasi", givenBackCents == charge.getAmountCents() ? null : givenBackCents)
                         .add("põhjus", note)));
         log.info("Membership fee waived: chargeId={}, memberId={}, adminId={}", chargeId, member.getId(), adminId);
         return membershipChargeMapper.toMembershipChargeDto(charge);

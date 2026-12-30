@@ -1,10 +1,12 @@
 package ee.revkassa.infrastructure.security;
 
+import ee.revkassa.persistence.claim.ClaimRepository;
 import ee.revkassa.persistence.event.EventRepository;
 import ee.revkassa.persistence.invoice.InvoiceRepository;
 import ee.revkassa.persistence.membershipcharge.MembershipChargeRepository;
 import ee.revkassa.persistence.payment.PaymentRepository;
 import ee.revkassa.persistence.product.ProductRepository;
+import ee.revkassa.persistence.receipt.ReceiptRepository;
 import ee.revkassa.persistence.trusteddevice.TrustedDeviceRepository;
 import org.springframework.stereotype.Component;
 
@@ -22,20 +24,23 @@ import java.util.function.Function;
 public class AdminRecordCities {
 
     // Path variables of records that all cities share, or that are looked up inside a record above them
-    public static final Set<String> WITHOUT_CITY = Set.of("memberId", "imageId", "libraryImageId", "levelId", "lineId");
+    public static final Set<String> WITHOUT_CITY = Set.of("memberId", "imageId", "libraryImageId", "levelId", "lineId", "sourceId");
 
     private final Map<String, Function<Long, Optional<Long>>> cityIdFinders;
 
     public AdminRecordCities(PaymentRepository paymentRepository, InvoiceRepository invoiceRepository,
                              MembershipChargeRepository membershipChargeRepository, ProductRepository productRepository,
-                             EventRepository eventRepository, TrustedDeviceRepository trustedDeviceRepository) {
+                             EventRepository eventRepository, TrustedDeviceRepository trustedDeviceRepository,
+                             ClaimRepository claimRepository, ReceiptRepository receiptRepository) {
         this.cityIdFinders = Map.of(
                 "paymentId", paymentRepository::findCityId,
                 "invoiceId", invoiceRepository::findCityId,
                 "chargeId", membershipChargeRepository::findCityId,
                 "productId", productRepository::findCityId,
                 "eventId", eventRepository::findCityId,
-                "deviceId", trustedDeviceRepository::findCityId);
+                "deviceId", trustedDeviceRepository::findCityId,
+                "claimId", claimRepository::findCityId,
+                "receiptId", receiptRepository::findCityId);
     }
 
     public boolean hasCity(String pathVariable) {

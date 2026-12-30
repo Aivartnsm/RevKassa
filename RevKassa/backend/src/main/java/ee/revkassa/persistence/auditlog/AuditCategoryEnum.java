@@ -18,5 +18,7 @@ public enum AuditCategoryEnum {
     VALVE,
     PURCHASE,
     CITY,
-    ROLE
+    ROLE,
+    CLAIM,
+    RECEIPT
 }

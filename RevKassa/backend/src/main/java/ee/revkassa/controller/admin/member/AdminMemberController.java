@@ -54,7 +54,8 @@ public class AdminMemberController {
 
     // The other pages choose a member from this list
     @GetMapping
-    @RequiresPermission({AdminPageEnum.MEMBERS, AdminPageEnum.PAYMENTS, AdminPageEnum.EVENTS, AdminPageEnum.LOGS})
+    @RequiresPermission({AdminPageEnum.MEMBERS, AdminPageEnum.PAYMENTS, AdminPageEnum.EVENTS, AdminPageEnum.LOGS,
+            AdminPageEnum.CLAIMS, AdminPageEnum.RECEIPTS})
     @Operation(summary = "All members, active and inactive, by name",
             description = "balanceCents is in the given city. Admin password session only. passwordSet = false: the member has not used the invite link yet. "
                     + "treasurer is null for a reader without the right to the members page.")

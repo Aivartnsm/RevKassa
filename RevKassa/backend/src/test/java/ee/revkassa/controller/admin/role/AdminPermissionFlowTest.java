@@ -343,6 +343,8 @@ class AdminPermissionFlowTest {
 
         giveRole(other, AdminPageEnum.PAYMENTS, PermissionLevelEnum.VIEW);
         send(in(other, get("/api/admin/members")), session).andExpect(status().isOk());
+        giveRole(home, AdminPageEnum.CLAIMS, PermissionLevelEnum.VIEW);
+        send(in(home, get("/api/admin/members")), session).andExpect(status().isOk());
         assertDenied(send(get("/api/admin/members/" + member.getId() + "/purchases").param("cityId", other.getId().toString()), session));
     }
 
@@ -464,13 +466,19 @@ class AdminPermissionFlowTest {
                 entityManager.find(Member.class, member.getId()), entityManager.find(City.class, city.getId())).getId();
         long chargeId = chargeIn(city);
         long invoiceId = invoiceIn(city);
+        long claimId = idFrom(sendJson(in(city, post("/api/admin/claims")), adminSession, "{\"claims\":[{\"memberId\":" + member.getId()
+                + ",\"amountCents\":500,\"description\":\"Rent\",\"claimDate\":\"2026-12-01\"}]}"), "$.claimIds[0]");
+        long receiptId = idFrom(sendJson(in(city, post("/api/admin/receipts")), adminSession,
+                "{\"receipts\":[{\"amountCents\":500,\"receiptDate\":\"2026-12-01\"}]}"), "$.receiptIds[0]");
         forget();
         return List.of(get("/api/admin/events/" + eventId), put("/api/admin/events/" + eventId),
                 post("/api/admin/events/" + eventId + "/publish"), get("/api/admin/events/" + eventId + "/budget-lines"),
                 post("/api/admin/events/" + eventId + "/participants"),
                 post("/api/admin/payments/" + paymentId + "/confirm"), put("/api/admin/products/" + productId),
                 delete("/api/admin/products/" + productId + "/image"), post("/api/admin/devices/" + deviceId + "/revoke"),
-                post("/api/admin/fees/charges/" + chargeId + "/waive"), post("/api/admin/invoices/" + invoiceId + "/resend"));
+                post("/api/admin/fees/charges/" + chargeId + "/waive"), post("/api/admin/invoices/" + invoiceId + "/resend"),
+                put("/api/admin/claims/" + claimId), delete("/api/admin/claims/" + claimId).param("version", "0"),
+                put("/api/admin/receipts/" + receiptId), delete("/api/admin/receipts/" + receiptId).param("version", "0"));
     }
 
     private long reportedPaymentIn(City city) throws Exception {

@@ -92,10 +92,10 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
     }
 
     /**
-     * An admin cancels a charged fee: the whole charged amount back. The note says why and is shown to the member.
+     * An admin cancels a charged fee: what is left of its claim back, usually the whole charged amount. The note says why and is shown to the member.
      */
-    public static AccountPosting membershipFeeWaiver(MembershipCharge charge, String note, Member admin) {
-        return new AccountPosting(charge.getMember(), charge.getCity(), AccountEntryTypeEnum.MEMBERSHIP_FEE_WAIVER, charge.getAmountCents(),
+    public static AccountPosting membershipFeeWaiver(MembershipCharge charge, long amountCents, String note, Member admin) {
+        return new AccountPosting(charge.getMember(), charge.getCity(), AccountEntryTypeEnum.MEMBERSHIP_FEE_WAIVER, amountCents,
                 null, null, charge, null, note, admin);
     }
 

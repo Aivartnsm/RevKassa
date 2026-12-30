@@ -68,6 +68,9 @@ const MESSAGES_BY_ERROR_CODE = {
   167: 'Sinu rollid ei luba seda.',
   168: 'Liikmel pole e-posti aadressi.',
   169: 'See nimi registris on juba teisel liikmel.',
+  170: 'Seda laekumise allikat pole nimekirjas või see on välja lülitatud.',
+  171: 'Selle nimega laekumise allikas on juba olemas.',
+  172: 'Selle allikaga on juba laekumisi, nime ei saa muuta. Lülita see välja ja lisa uus.',
   500: GENERIC_ERROR_MESSAGE
 }
 

@@ -1,6 +1,7 @@
 package ee.revkassa.controller.admin.event;
 
 import com.jayway.jsonpath.JsonPath;
+import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.accountentry.AccountEntry;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
 import ee.revkassa.persistence.event.Event;
@@ -10,6 +11,8 @@ import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.service.AccountEntryService;
+import ee.revkassa.service.ClaimData;
+import ee.revkassa.service.ClaimService;
 import ee.revkassa.testdata.TestClock;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
@@ -80,6 +83,8 @@ class AdminEventParticipantFlowTest {
     private MockMvc mockMvc;
     @Autowired
     private TestSessions testSessions;
+    @Autowired
+    private ClaimService claimService;
     @Autowired
     private EntityManager entityManager;
     @Autowired
@@ -343,6 +348,49 @@ class AdminEventParticipantFlowTest {
         assertThat(entriesOf(member)).extracting(AccountEntry::getType)
                 .containsExactly(AccountEntryTypeEnum.EVENT_FEE, AccountEntryTypeEnum.EVENT_FEE_REVERSAL);
         assertInvariants();
+    }
+
+    // B58: the treasurer deleted the fee's claim, so the money is already back
+    @Test
+    void feeWhoseClaimWasDeleted_isNotGivenBackAgain_byLoweringRemovingOrCancelling() throws Exception {
+        Member lowered = member(full);
+        Member removed = member(full);
+        Member stays = member(full);
+        publish();
+        add(lowered, removed, stays).andExpect(status().isOk());
+        charge().andExpect(status().isOk());
+        for (Member member : List.of(lowered, removed, stays)) {
+            Claim claim = claimOf(member);
+            claimService.deleteClaim(claim.getId(), claim.getVersion(), member.getId());
+            forget();
+        }
+
+        changeFee(lowered, 500, null).andExpect(status().isOk());
+        removeParticipant(removed).andExpect(status().isOk());
+        perform(post("/api/admin/events/" + eventId + "/cancel")).andExpect(status().isOk());
+
+        assertThat(List.of(balanceOf(lowered), balanceOf(removed), balanceOf(stays))).containsOnly(0L);
+    }
+
+    @Test
+    void feeWhoseClaimWasLowered_givesBackOnlyWhatIsLeft() throws Exception {
+        Member member = member(full);
+        publish();
+        add(member).andExpect(status().isOk());
+        charge().andExpect(status().isOk());
+        Claim claim = claimOf(member);
+        claimService.updateClaim(claim.getId(), claim.getVersion(), new ClaimData(member.getId(), claim.getCity().getId(), 400,
+                claim.getDescription(), claim.getClaimDate(), claim.getDueDate(), null, null), member.getId());
+        forget();
+
+        removeParticipant(member).andExpect(status().isOk());
+
+        assertThat(balanceOf(member)).isZero();
+    }
+
+    private Claim claimOf(Member member) {
+        return entityManager.createQuery("select c from Claim c where c.member.id = :id and c.deletedAt is null", Claim.class)
+                .setParameter("id", member.getId()).getSingleResult();
     }
 
     @Test

@@ -494,7 +494,7 @@ praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
 | actor_id | bigint FK member | kes tegi; null = süsteem (nt kuutasude töö) või tundmatu (ebaõnnestunud sisselogimine) |
 | actor_name | text | tegija nimi tol hetkel; täidetud, kui `actor_id` on |
 | login_method | text | `PIN` \| `PASSWORD`; null süsteemil ja väljaspool päringut |
-| category | text not null | `AUTH` \| `ORGANISATION` \| `MEMBER` \| `BALANCE` \| `PAYMENT` \| `FEE` \| `INVOICE` \| `PRODUCT` \| `STOCK` \| `CASH` \| `EVENT` \| `LEVEL` \| `DEVICE` \| `VALVE` \| `PURCHASE` \| `CITY` \| `ROLE` (CHECK) |
+| category | text not null | `AUTH` \| `ORGANISATION` \| `MEMBER` \| `BALANCE` \| `PAYMENT` \| `FEE` \| `INVOICE` \| `PRODUCT` \| `STOCK` \| `CASH` \| `EVENT` \| `LEVEL` \| `DEVICE` \| `VALVE` \| `PURCHASE` \| `CITY` \| `ROLE` \| `CLAIM` \| `RECEIPT` (CHECK) |
 | action | text not null | `AuditActionEnum` (nt `PRODUCT_UPDATED`); CHECK-i pole, uus tegevus ei vaja skeemimuudatust |
 | target_type | text | millega: `MEMBER`, `PRODUCT`, `EVENT`, `PAYMENT`, `INVOICE`, `DEVICE`, `PURCHASE`, `MEMBERSHIP_LEVEL`, `ORGANISATION`, `VALVE_REPORT`, `ROLE` |
 | target_id | bigint | sihtmärgi id (FK-ta: nt kustutatud tase) |
@@ -519,7 +519,7 @@ Logi algab B46 paigaldamisest.
 | veerg | tüüp | märkused |
 |---|---|---|
 | role_id | bigint not null FK role | PK osa 1, `ON DELETE CASCADE` |
-| page | text not null | PK osa 2; `AdminPageEnum` (CHECK): `DASHBOARD`, `PAYMENTS`, `CASH`, `INVOICES`, `FEES`, `REPORTS`, `PRODUCTS`, `DELIVERY`, `STOCKTAKE`, `VALVE`, `IMAGE_LIBRARY`, `EVENTS`, `MEMBERS`, `LOGS`, `DEVICES` |
+| page | text not null | PK osa 2; `AdminPageEnum` (CHECK): `DASHBOARD`, `PAYMENTS`, `CASH`, `INVOICES`, `FEES`, `CLAIMS`, `RECEIPTS`, `DEBTS`, `MONTHLY_INCOME`, `REPORTS`, `PRODUCTS`, `DELIVERY`, `STOCKTAKE`, `VALVE`, `IMAGE_LIBRARY`, `EVENTS`, `MEMBERS`, `LOGS`, `DEVICES` |
 | level | text not null | `VIEW` \| `EDIT` (CHECK); `EDIT` sisaldab `VIEW`-d |
 
 Puuduv leht on rollile suletud. Uus leht vajab nii enum'i väärtust kui ka CHECK-i muudatust.
@@ -615,7 +615,8 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
   `account_entry` rida. `REVERSED` ostul on lisaks vastavad `*_REVERSAL` read.
 - Maksel on `account_entry` rida siis ja ainult siis, kui staatus on `CONFIRMED`.
 - `CHARGED` liikmemaksul on üks `MEMBERSHIP_FEE` rida summaga `-amount_cents`; `WAIVED`
-  tasul on lisaks üks `MEMBERSHIP_FEE_WAIVER` rida summaga `+amount_cents`.
+  tasul on lisaks üks `MEMBERSHIP_FEE_WAIVER` rida summaga `+amount_cents`. Kui laekur on tasu nõuet muutnud, on summa nõude
+  jääv summa; kustutatud või teisele liikmele viidud nõude korral rida pole (B58). Sama kehtib ürituse tasu tagastusele.
 - `event_participant` kohta on tema ridade summa `-fee_cents`, kui `ACTIVE` ja `charged_at` on täidetud, ning 0,
   kui `ACTIVE` ja võtmata või `REMOVED` (tasu 0 korral ridu üldse pole). `CANCELLED` üritusel pole `ACTIVE`
   osalejaid; `CLOSED` üritusel on kõigil `ACTIVE` osalejatel `charged_at`.

@@ -135,7 +135,7 @@ public class AuditLogService {
     }
 
     // The search is text, not a pattern: %, _ and \ typed by the admin match themselves
-    private static String toLikePattern(String search) {
+    static String toLikePattern(String search) {
         if (search == null || search.isBlank()) {
             return null;
         }

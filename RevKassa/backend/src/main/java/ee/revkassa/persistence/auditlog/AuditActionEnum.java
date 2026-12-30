@@ -89,7 +89,17 @@ public enum AuditActionEnum {
     ROLE_CREATED(AuditCategoryEnum.ROLE),
     ROLE_UPDATED(AuditCategoryEnum.ROLE),
     ROLE_DELETED(AuditCategoryEnum.ROLE),
-    MEMBER_ROLES_SAVED(AuditCategoryEnum.ROLE);
+    MEMBER_ROLES_SAVED(AuditCategoryEnum.ROLE),
+
+    CLAIM_ADDED(AuditCategoryEnum.CLAIM),
+    CLAIM_UPDATED(AuditCategoryEnum.CLAIM),
+    CLAIM_DELETED(AuditCategoryEnum.CLAIM),
+
+    RECEIPT_ADDED(AuditCategoryEnum.RECEIPT),
+    RECEIPT_UPDATED(AuditCategoryEnum.RECEIPT),
+    RECEIPT_DELETED(AuditCategoryEnum.RECEIPT),
+    RECEIPT_SOURCE_CREATED(AuditCategoryEnum.RECEIPT),
+    RECEIPT_SOURCE_UPDATED(AuditCategoryEnum.RECEIPT);
 
     private final AuditCategoryEnum category;
 }

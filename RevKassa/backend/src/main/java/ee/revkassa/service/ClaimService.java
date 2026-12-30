@@ -1,14 +1,30 @@
 package ee.revkassa.service;
 
+import ee.revkassa.controller.admin.claim.dto.ClaimDto;
+import ee.revkassa.controller.admin.claim.dto.ClaimPageDto;
+import ee.revkassa.controller.admin.claim.dto.ClaimRequestDto;
+import ee.revkassa.controller.admin.claim.dto.ClaimUpdateRequestDto;
+import ee.revkassa.controller.admin.claim.dto.ClaimsCreateRequestDto;
+import ee.revkassa.controller.admin.claim.dto.ClaimsCreateResponseDto;
 import ee.revkassa.infrastructure.config.RevkassaProperties;
 import ee.revkassa.infrastructure.error.Error;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
+import ee.revkassa.infrastructure.security.AdminRightsService;
+import ee.revkassa.infrastructure.security.MemberPrincipal;
+import ee.revkassa.persistence.auditlog.AuditActionEnum;
+import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.claim.Claim;
+import ee.revkassa.persistence.claim.ClaimMapper;
 import ee.revkassa.persistence.claim.ClaimRepository;
+import ee.revkassa.persistence.claim.ClaimRow;
+import ee.revkassa.persistence.claim.ClaimSortEnum;
+import ee.revkassa.persistence.claim.ClaimStatusEnum;
 import ee.revkassa.persistence.claim.ClaimTypeEnum;
+import ee.revkassa.persistence.claim.ClaimViewEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
+import ee.revkassa.persistence.role.AdminPageEnum;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
@@ -16,7 +32,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -29,6 +48,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ClaimService {
 
+    public static final int PAGE_SIZE = 50;
+
     private static final String CHANGED = "muudetud";
     private static final String DELETED = "kustutatud";
 
@@ -37,7 +58,62 @@ public class ClaimService {
     private final CityResolver cityResolver;
     private final AccountService accountService;
     private final RevkassaProperties properties;
+    private final ClaimMapper claimMapper;
+    private final AdminRightsService adminRightsService;
+    private final AuditLogService auditLogService;
     private final Clock clock;
+
+    /**
+     * What is left of each claim counts the bar, as the balance does. The filters never change it.
+     *
+     * @param month  of the claim date
+     * @param source the whole source, any case
+     * @param search part of the member's names, the description, source or note, any case
+     * @param sort   null = the newest first; the settled view by description and then the day it was settled
+     */
+    @Transactional(readOnly = true)
+    public ClaimPageDto getClaims(ClaimViewEnum view, Long cityId, Long memberId, YearMonth month, ClaimStatusEnum status, String source,
+                                  String search, ClaimSortEnum sort, boolean descending, int page) {
+        if (cityId != null) {
+            cityResolver.getValidCityBy(cityId);
+        }
+        if (view == ClaimViewEnum.SETTLED && status != null && status != ClaimStatusEnum.SETTLED) {
+            return new ClaimPageDto(List.of(), page, false);
+        }
+        ClaimStatusEnum shownStatus = view == ClaimViewEnum.SETTLED ? ClaimStatusEnum.SETTLED : status;
+        ClaimSortEnum shownSort = sort != null ? sort : defaultSort(view);
+        boolean newestFirst = sort == null && shownSort == ClaimSortEnum.POSITION;
+        List<ClaimRow> rows = claimRepository.findRows(null, memberId, cityId, true, view == ClaimViewEnum.OPEN,
+                shownStatus == null ? null : shownStatus.name(), month == null ? null : month.atDay(1),
+                month == null ? null : month.plusMonths(1).atDay(1), cleanText(source), AuditLogService.toLikePattern(search),
+                shownSort.name(), descending || newestFirst, PAGE_SIZE + 1, (long) page * PAGE_SIZE);
+        return new ClaimPageDto(claimMapper.toClaimDtos(rows.stream().limit(PAGE_SIZE).toList()), page, rows.size() > PAGE_SIZE);
+    }
+
+    /**
+     * All of them or none, in the order given. Two or more share a batch id.
+     */
+    @Transactional
+    public ClaimsCreateResponseDto addClaims(Long cityId, ClaimsCreateRequestDto request, Long adminId) {
+        City city = cityResolver.getAdminCity(cityId);
+        UUID batchId = request.getClaims().size() > 1 ? UUID.randomUUID() : null;
+        return new ClaimsCreateResponseDto(request.getClaims().stream()
+                .map(claim -> addClaim(toClaimData(claim, city.getId()), ClaimTypeEnum.MANUAL, batchId, adminId))
+                .toList());
+    }
+
+    /**
+     * The right in the claim's present city is already checked; moving it needs the right in the new one too.
+     */
+    @Transactional
+    public ClaimDto updateClaim(Long claimId, ClaimUpdateRequestDto request, MemberPrincipal principal) {
+        adminRightsService.validateMayEdit(principal, AdminPageEnum.CLAIMS, request.getCityId());
+        updateClaim(claimId, request.getVersion(), toClaimData(request, request.getCityId()), principal.memberId());
+        claimRepository.flush();
+        List<ClaimRow> rows = claimRepository.findRows(claimId, request.getMemberId(), request.getCityId(), true, false, null, null, null,
+                null, null, ClaimSortEnum.POSITION.name(), false, 1, 0);
+        return claimMapper.toClaimDto(rows.getFirst());
+    }
 
     /**
      * @param batchId the same for claims added together, otherwise null
@@ -54,6 +130,7 @@ public class ClaimService {
         claim.setCreatedAt(OffsetDateTime.now(clock));
         claimRepository.save(claim);
         post(claim, -claim.getAmountCents(), null, admin);
+        recordInAuditLog(AuditActionEnum.CLAIM_ADDED, claim, adminId, describe(claim));
         log.info("Claim added: claimId={}, memberId={}, cityId={}, type={}, adminId={}", claim.getId(), data.memberId(),
                 data.cityId(), type, adminId);
         return claim.getId();
@@ -67,6 +144,7 @@ public class ClaimService {
         Claim claim = getValidClaimBy(claimId, version);
         Member admin = getValidMemberBy(adminId);
         long oldAmountCents = claim.getAmountCents();
+        LoggedValues before = LoggedValues.of(claim);
         if (isOf(claim, data)) {
             fill(claim, data);
             post(claim, oldAmountCents - data.amountCents(), CHANGED, admin);
@@ -75,6 +153,7 @@ public class ClaimService {
             fill(claim, data);
             post(claim, -data.amountCents(), CHANGED, admin);
         }
+        recordInAuditLog(AuditActionEnum.CLAIM_UPDATED, claim, adminId, before.describeChangesTo(LoggedValues.of(claim)));
         log.info("Claim changed: claimId={}, memberId={}, cityId={}, adminId={}", claimId, data.memberId(), data.cityId(), adminId);
     }
 
@@ -85,7 +164,61 @@ public class ClaimService {
         claim.setDeletedAt(OffsetDateTime.now(clock));
         claim.setDeletedBy(admin);
         post(claim, claim.getAmountCents(), DELETED, admin);
+        recordInAuditLog(AuditActionEnum.CLAIM_DELETED, claim, adminId, describe(claim));
         log.info("Claim deleted: claimId={}, memberId={}, adminId={}", claimId, claim.getMember().getId(), adminId);
+    }
+
+    // What the activity log compares; read before the claim is changed
+    private record LoggedValues(String memberName, String cityName, Long amountCents, String description, LocalDate claimDate, LocalDate dueDate,
+                                String source, String note) {
+
+        static LoggedValues of(Claim claim) {
+            return new LoggedValues(claim.getMember().getDisplayName(), claim.getCity().getName(), claim.getAmountCents(), claim.getDescription(),
+                    claim.getClaimDate(), claim.getDueDate(), claim.getSource(), claim.getNote());
+        }
+
+        AuditDetails describeChangesTo(LoggedValues after) {
+            return new AuditDetails()
+                    .change("liige", memberName, after.memberName)
+                    .change("linn", cityName, after.cityName)
+                    .changeEuro("summa", amountCents, after.amountCents)
+                    .change("mis", description, after.description)
+                    .change("kuupäev", AuditDetails.date(claimDate), AuditDetails.date(after.claimDate))
+                    .change("tähtaeg", AuditDetails.date(dueDate), AuditDetails.date(after.dueDate))
+                    .change("allikas", source, after.source)
+                    .change("kommentaar", note, after.note);
+        }
+    }
+
+    private static ClaimSortEnum defaultSort(ClaimViewEnum view) {
+        return view == ClaimViewEnum.SETTLED ? ClaimSortEnum.DESCRIPTION : ClaimSortEnum.POSITION;
+    }
+
+    private static String cleanText(String text) {
+        return text == null || text.isBlank() ? null : text.strip();
+    }
+
+    private static ClaimData toClaimData(ClaimRequestDto request, Long cityId) {
+        return new ClaimData(request.getMemberId(), cityId, request.getAmountCents(), request.getDescription().strip(), request.getClaimDate(),
+                request.getDueDate(), cleanText(request.getSource()), cleanText(request.getNote()));
+    }
+
+    private static AuditDetails describe(Claim claim) {
+        return new AuditDetails()
+                .addEuro("summa", claim.getAmountCents())
+                .add("mis", claim.getDescription())
+                .add("kuupäev", AuditDetails.date(claim.getClaimDate()))
+                .add("tähtaeg", AuditDetails.date(claim.getDueDate()))
+                .add("allikas", claim.getSource())
+                .add("kommentaar", claim.getNote());
+    }
+
+    // Named by the member, so the log can be searched by it
+    private void recordInAuditLog(AuditActionEnum action, Claim claim, Long adminId, AuditDetails details) {
+        auditLogService.record(adminId, AuditEntry.of(action)
+                .target(AuditTargetTypeEnum.CLAIM, claim.getId(), claim.getMember().getDisplayName())
+                .details(details)
+                .city(claim.getCity()));
     }
 
     private Member getValidMemberBy(Long memberId) {

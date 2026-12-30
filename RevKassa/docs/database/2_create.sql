@@ -465,7 +465,8 @@ CREATE TABLE audit_log (
     city_id      bigint,
     CONSTRAINT audit_log_pk PRIMARY KEY (id),
     CONSTRAINT ck_audit_log_category CHECK (category IN ('AUTH', 'ORGANISATION', 'MEMBER', 'BALANCE', 'PAYMENT', 'FEE',
-        'INVOICE', 'PRODUCT', 'STOCK', 'CASH', 'EVENT', 'LEVEL', 'DEVICE', 'VALVE', 'PURCHASE', 'CITY', 'ROLE')),
+        'INVOICE', 'PRODUCT', 'STOCK', 'CASH', 'EVENT', 'LEVEL', 'DEVICE', 'VALVE', 'PURCHASE', 'CITY', 'ROLE',
+        'CLAIM', 'RECEIPT')),
     CONSTRAINT ck_audit_log_login_method CHECK (login_method IN ('PIN', 'PASSWORD')),
     CONSTRAINT ck_audit_log_actor_name CHECK (actor_id IS NULL OR actor_name IS NOT NULL)
 );
@@ -487,8 +488,8 @@ CREATE TABLE role_permission (
     page    text   NOT NULL,
     level   text   NOT NULL,
     CONSTRAINT role_permission_pk PRIMARY KEY (role_id, page),
-    CONSTRAINT ck_role_permission_page CHECK (page IN ('DASHBOARD', 'PAYMENTS', 'CASH', 'INVOICES', 'FEES', 'REPORTS',
-        'PRODUCTS', 'DELIVERY', 'STOCKTAKE', 'VALVE', 'IMAGE_LIBRARY', 'EVENTS', 'MEMBERS', 'LOGS', 'DEVICES')),
+    CONSTRAINT ck_role_permission_page CHECK (page IN ('DASHBOARD', 'PAYMENTS', 'CASH', 'INVOICES', 'FEES', 'CLAIMS',
+        'RECEIPTS', 'DEBTS', 'MONTHLY_INCOME', 'REPORTS', 'PRODUCTS', 'DELIVERY', 'STOCKTAKE', 'VALVE', 'IMAGE_LIBRARY', 'EVENTS', 'MEMBERS', 'LOGS', 'DEVICES')),
     CONSTRAINT ck_role_permission_level CHECK (level IN ('VIEW', 'EDIT'))
 );
 

@@ -44,7 +44,7 @@ Spring Boot 4, Java 21, Gradle. Pakett `ee.revkassa`. Failide paigutus: [docs/ba
 - Saldo muutub ainult `AccountService.post(...)` kaudu: kirjutab `account_entry` rea **ja** uuendab `member_balance.balance_cents` (liige + linn) samas transaktsioonis. Linn tuleb ostult, makselt, tasult või ürituselt.
 - Nõudeid ja laekumisi muudetakse ainult `ClaimService` ja `ReceiptService` kaudu (kirjutavad saldosse vahe); maksest, tasust ja
   parandusest teeb need `ClaimRecorder`, mida kutsub `AccountService.post`. Alati kehtib saldo = laekumised − nõuded − baariostud
-  (testides `TestData.findWrongClaims`). Jääki, staatust ja tasumise kuupäeva ei salvestata: `findStates` päringud.
+  (testides `TestData.findWrongClaims`). Tasu tagastus annab tagasi ainult `ClaimRecorder.leftOf` osa: laekur võis nõude juba kustutada. Jääki, staatust ja tasumise kuupäeva ei salvestata: `findStates` päringud.
 - Laoseis muutub ainult `StockService.move(...)` kaudu: kirjutab `stock_movement` rea **ja** uuendab `product.stock_qty`.
 - Pearaamatu ridu (`account_entry`, `stock_movement`) ei muudeta ega kustutata; parandus on uus rida.
 - PIN-i ei salvestata ega logita kunagi lihtsalt — ainult `pin_hmac`.

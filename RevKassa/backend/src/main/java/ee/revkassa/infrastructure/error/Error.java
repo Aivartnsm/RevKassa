@@ -71,6 +71,9 @@ public enum Error {
     PERMISSION_DENIED("Your roles do not allow this.", 167),
     EMAIL_MISSING("This member has no email address.", 168),
     REGISTER_NAME_TAKEN("This register name already belongs to another member.", 169),
+    RECEIPT_SOURCE_NOT_ACTIVE("This receipt source is not in the list or is switched off.", 170),
+    RECEIPT_SOURCE_NAME_TAKEN("A receipt source with this name already exists.", 171),
+    RECEIPT_SOURCE_IN_USE("This receipt source is already used by receipts and cannot be renamed.", 172),
     UNEXPECTED_ERROR("Something went wrong, try again", 500);
 
     private final String message;

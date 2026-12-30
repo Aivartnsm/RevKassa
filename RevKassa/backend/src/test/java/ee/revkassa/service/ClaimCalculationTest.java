@@ -347,11 +347,21 @@ class ClaimCalculationTest {
             start = System.nanoTime();
             List<ReceiptState> receipts = receiptRepository.findStates(null, null, true);
             Duration receiptTime = Duration.ofNanos(System.nanoTime() - start);
+            start = System.nanoTime();
+            var claimPage = claimRepository.findRows(null, null, null, true, true, null, null, null, null, "%maks%", "MEMBER", true, 51, 0);
+            Duration claimPageTime = Duration.ofNanos(System.nanoTime() - start);
+            start = System.nanoTime();
+            var receiptPage = receiptRepository.findRows(null, null, null, true, false, null, null, null, null, "%koormus%", "MEMBER", true, 51, 0);
+            Duration receiptPageTime = Duration.ofNanos(System.nanoTime() - start);
 
             assertThat(claims).hasSizeGreaterThanOrEqualTo(15000);
             assertThat(receipts).hasSizeGreaterThanOrEqualTo(7000);
             assertThat(claimTime).isLessThan(Duration.ofSeconds(1));
             assertThat(receiptTime).isLessThan(Duration.ofSeconds(1));
+            assertThat(claimPage).hasSize(51);
+            assertThat(receiptPage).hasSize(51);
+            assertThat(claimPageTime).isLessThan(Duration.ofSeconds(1));
+            assertThat(receiptPageTime).isLessThan(Duration.ofSeconds(1));
         } finally {
             // Written past the ledger on purpose; the check after each test must not see them
             entityManager.createNativeQuery("delete from claim where member_id in (select id from member where display_name like 'Koormus %')").executeUpdate();

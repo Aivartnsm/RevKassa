@@ -1,5 +1,6 @@
 package ee.revkassa.controller.admin.membershipfee;
 
+import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.accountentry.AccountEntry;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
 import ee.revkassa.persistence.member.Member;
@@ -8,6 +9,8 @@ import ee.revkassa.persistence.membershipcharge.MembershipCharge;
 import ee.revkassa.persistence.membershipcharge.MembershipChargeStatusEnum;
 import ee.revkassa.persistence.membershipfee.MembershipFee;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
+import ee.revkassa.service.ClaimData;
+import ee.revkassa.service.ClaimService;
 import ee.revkassa.service.MembershipChargeService;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
@@ -32,6 +35,7 @@ import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -61,6 +65,8 @@ class AdminMembershipChargeFlowTest {
     private TestSessions testSessions;
     @Autowired
     private MembershipChargeService membershipChargeService;
+    @Autowired
+    private ClaimService claimService;
     @Autowired
     private EntityManager entityManager;
     @Autowired
@@ -275,6 +281,51 @@ class AdminMembershipChargeFlowTest {
                 .setParameter("chargeId", chargeId)
                 .executeUpdate())
                 .hasMessageContaining("ux_account_entry_membership_charge_id_type");
+    }
+
+    // ---- the treasurer changed the fee's claim (B58) ----
+
+    @Test
+    void feeWhoseClaimWasDeleted_givesNothingBackTwice() throws Exception {
+        changeClaimOf(anna, claim -> claimService.deleteClaim(claim.getId(), claim.getVersion(), admin.getId()));
+        assertThat(balanceOf(anna)).isZero();
+
+        waive(chargeOf(anna), "{\"note\":\"Juhatuse otsus\"}").andExpect(status().isOk());
+
+        assertThat(balanceOf(anna)).isZero();
+    }
+
+    @Test
+    void feeWhoseClaimWasLowered_givesBackWhatIsLeft() throws Exception {
+        changeClaimOf(anna, claim -> claimService.updateClaim(claim.getId(), claim.getVersion(), dataOf(claim, anna, 1000), admin.getId()));
+
+        waive(chargeOf(anna), "{\"note\":\"Juhatuse otsus\"}").andExpect(status().isOk());
+
+        assertThat(balanceOf(anna)).isZero();
+    }
+
+    @Test
+    void feeWhoseClaimWasMovedToAnotherMember_givesNothingBack() throws Exception {
+        changeClaimOf(anna, claim -> claimService.updateClaim(claim.getId(), claim.getVersion(), dataOf(claim, boris, 3540), admin.getId()));
+
+        waive(chargeOf(anna), "{\"note\":\"Juhatuse otsus\"}").andExpect(status().isOk());
+
+        assertThat(balanceOf(anna)).isZero();
+        assertThat(balanceOf(boris)).isEqualTo(-2 * 3540);
+    }
+
+    private long balanceOf(Member member) {
+        return TestData.balanceOf(entityManager, entityManager.find(Member.class, member.getId()));
+    }
+
+    private void changeClaimOf(Member member, Consumer<Claim> change) {
+        change.accept(entityManager.createQuery("select c from Claim c where c.member.id = :id", Claim.class)
+                .setParameter("id", member.getId()).getSingleResult());
+        forget();
+    }
+
+    private static ClaimData dataOf(Claim claim, Member member, long amountCents) {
+        return new ClaimData(member.getId(), claim.getCity().getId(), amountCents, claim.getDescription(), claim.getClaimDate(), claim.getDueDate(), null, null);
     }
 
     // ---- helpers ----
