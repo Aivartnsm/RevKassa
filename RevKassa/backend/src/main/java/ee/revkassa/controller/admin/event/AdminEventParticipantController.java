@@ -85,8 +85,8 @@ public class AdminEventParticipantController {
 
     @PutMapping("/{memberId}/fee")
     @Operation(summary = "Change an active participant's fee",
-            description = "Before the fee is charged only the amount changes. After it the difference goes to the "
-                    + "balance (EVENT_FEE or EVENT_FEE_REVERSAL) with the note, which the member sees in their history. "
+            description = "Before the fee is charged only the amount changes. After it the amount of "
+                    + "the fee's claim changes too, with the note, which the member sees in their history. "
                     + "Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Saved, with the detail view"),
@@ -111,7 +111,7 @@ public class AdminEventParticipantController {
 
     @DeleteMapping("/{memberId}")
     @Operation(summary = "Remove a participant",
-            description = "The row stays as REMOVED. A charged fee goes back to the balance (EVENT_FEE_REVERSAL). "
+            description = "The row stays as REMOVED. A charged fee's claim is deleted, so the balance goes back. "
                     + "Adding the member again later makes them a participant again. Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Removed, with the detail view"),

@@ -388,4 +388,13 @@ BEGIN
         RAISE EXCEPTION 'Saldo ei võrdu laekumised − nõuded − ostud; midagi ei muudetud';
     END IF;
 END $$;
+-- Osalejate võetud tasude nõuded
+UPDATE event_participant p
+SET claim_id = (SELECT c.id FROM claim c
+                WHERE c.deleted_at IS NULL AND c.type = 'EVENT'
+                  AND EXISTS (SELECT 1 FROM account_entry e WHERE e.claim_id = c.id AND e.event_participant_id = p.id)
+                ORDER BY c.position DESC
+                LIMIT 1)
+WHERE p.status = 'ACTIVE' AND p.charged_at IS NOT NULL;
+
 ALTER TABLE account_entry ADD CONSTRAINT ck_account_entry_claim_or_receipt CHECK (num_nonnulls(claim_id, receipt_id) = CASE WHEN type IN ('PURCHASE', 'PURCHASE_REVERSAL') THEN 0 ELSE 1 END);

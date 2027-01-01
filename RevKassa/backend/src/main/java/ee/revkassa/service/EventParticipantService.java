@@ -11,6 +11,9 @@ import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
+import ee.revkassa.persistence.claim.Claim;
+import ee.revkassa.persistence.claim.ClaimRepository;
+import ee.revkassa.persistence.claim.ClaimTypeEnum;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.event.EventStatusEnum;
 import ee.revkassa.persistence.eventlevelfee.EventLevelFeeRepository;
@@ -25,19 +28,23 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
  * Event participants and their fees (B29). Joining copies the member's level and the fee of the price period holding
  * the join day (Tallinn date); the balance does not change until an admin charges the fees. Charging, a fee change
- * after charging, removing and cancelling write EVENT_FEE / EVENT_FEE_REVERSAL rows through AccountService, so a
- * participant's rows always sum to -feeCents when active and charged, otherwise to 0, unless the treasurer changed the
- * fee's claim: then only what is left of the claim is given back (ClaimRecorder.leftOf).
+ * after charging, removing and cancelling add, change and delete the participant's claim through ClaimService, so it is
+ * the fee while they are active and charged, unless the treasurer changed the claim: a lower fee then never gives back
+ * more than is left of it, and a claim the treasurer deleted or moved to another member or city is left alone.
  * Every change locks the event row first, so changes to one event (and its status) run one after another. Price
  * periods: EventFeeTable.
  */
@@ -46,12 +53,15 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class EventParticipantService {
 
+    private static final String CLUB_SUFFIX = " (30 klubi)";
+    private static final DateTimeFormatter SOURCE_FORMAT = DateTimeFormatter.ofPattern("'Lisatud 'dd.MM");
+
     private final EventService eventService;
     private final EventParticipantRepository eventParticipantRepository;
     private final EventLevelFeeRepository eventLevelFeeRepository;
     private final MemberRepository memberRepository;
-    private final AccountService accountService;
-    private final ClaimRecorder claimRecorder;
+    private final ClaimRepository claimRepository;
+    private final ClaimService claimService;
     private final AuditLogService auditLogService;
     private final Clock clock;
 
@@ -124,13 +134,13 @@ public class EventParticipantService {
     }
 
     /**
-     * "Võta tasud": every active participant not charged yet. A fee of 0 writes no row but counts as charged.
+     * "Võta tasud": every active participant not charged yet gets a claim, also with a fee of 0.
      */
     @Transactional
     public EventDto chargeFees(Long eventId, Long adminId) {
         Event event = eventService.getValidEventForUpdateBy(eventId);
         EventService.validatePublished(event);
-        int charged = chargeRemainingFees(eventId, adminId);
+        int charged = chargeRemainingFees(event, adminId);
         recordInAuditLog(AuditActionEnum.EVENT_FEES_CHARGED, event, adminId,
                 new AuditDetails().add("osalejaid", charged));
         log.info("Event fees charged: eventId={}, participants={}, adminId={}", eventId, charged, adminId);
@@ -138,7 +148,7 @@ public class EventParticipantService {
     }
 
     /**
-     * Before charging only the fee changes; after it the difference goes to the balance, with the note.
+     * Before charging only the fee changes; after it also the claim, and the member sees the note.
      */
     @Transactional
     public EventDto changeFee(Long eventId, Long memberId, ParticipantFeeUpdateRequestDto request, Long adminId) {
@@ -147,7 +157,7 @@ public class EventParticipantService {
         EventParticipant participant = getValidActiveParticipantBy(eventId, memberId);
         long difference = request.getFeeCents() - participant.getFeeCents();
         if (participant.isCharged() && difference != 0) {
-            postFeeDifference(participant, difference, request.getNote(), memberRepository.getReferenceById(adminId));
+            changeClaim(participant, difference, cleanNote(request.getNote()), adminId);
         }
         recordInAuditLog(AuditActionEnum.EVENT_PARTICIPANT_FEE_CHANGED, event, adminId, new AuditDetails()
                 .add("liige", participant.getMember().getDisplayName())
@@ -160,14 +170,14 @@ public class EventParticipantService {
     }
 
     /**
-     * The row stays, as REMOVED; a charged fee goes back to the balance.
+     * The row stays, as REMOVED; a charged fee's claim is deleted.
      */
     @Transactional
     public EventDto removeParticipant(Long eventId, Long memberId, Long adminId) {
         Event event = eventService.getValidEventForUpdateBy(eventId);
         EventService.validateEditable(event);
         EventParticipant participant = getValidActiveParticipantBy(eventId, memberId);
-        remove(participant, memberRepository.getReferenceById(adminId), now());
+        remove(participant, adminId, now());
         recordInAuditLog(AuditActionEnum.EVENT_PARTICIPANT_REMOVED, event, adminId, new AuditDetails()
                 .add("liige", participant.getMember().getDisplayName()));
         log.info("Event participant removed: eventId={}, memberId={}, adminId={}", eventId, memberId, adminId);
@@ -181,7 +191,7 @@ public class EventParticipantService {
     public EventDto closeEvent(Long eventId, Long adminId) {
         Event event = eventService.getValidEventForUpdateBy(eventId);
         EventService.validatePublished(event);
-        int charged = chargeRemainingFees(eventId, adminId);
+        int charged = chargeRemainingFees(event, adminId);
         event.setSignupOpen(false);
         eventService.changeStatus(event, EventStatusEnum.CLOSED);
         recordInAuditLog(AuditActionEnum.EVENT_CLOSED, event, adminId,
@@ -191,16 +201,15 @@ public class EventParticipantService {
     }
 
     /**
-     * Every active participant is removed and charged fees go back. Sign-up closes.
+     * Every active participant is removed, with the claims of charged fees. Sign-up closes.
      */
     @Transactional
     public EventDto cancelEvent(Long eventId, Long adminId) {
         Event event = eventService.getValidEventForUpdateBy(eventId);
         EventService.validateEditable(event);
         List<EventParticipant> active = eventParticipantRepository.findActive(eventId);
-        Member admin = memberRepository.getReferenceById(adminId);
         OffsetDateTime now = now();
-        active.forEach(participant -> remove(participant, admin, now));
+        active.forEach(participant -> remove(participant, adminId, now));
         event.setSignupOpen(false);
         eventService.changeStatus(event, EventStatusEnum.CANCELLED);
         recordInAuditLog(AuditActionEnum.EVENT_CANCELLED, event, adminId,
@@ -264,22 +273,31 @@ public class EventParticipantService {
         participant.setAddedAt(now);
         participant.setRemovedAt(null);
         participant.setChargedAt(null);
+        participant.setClaim(null);
         eventParticipantRepository.save(participant);
     }
 
     // ---- charging ----
 
-    private int chargeRemainingFees(Long eventId, Long adminId) {
-        List<EventParticipant> uncharged = eventParticipantRepository.findUncharged(eventId);
-        Member admin = memberRepository.getReferenceById(adminId);
+    // Claims added together share a batch id, like everywhere
+    private int chargeRemainingFees(Event event, Long adminId) {
+        List<EventParticipant> uncharged = eventParticipantRepository.findUncharged(event.getId());
+        UUID batchId = uncharged.size() > 1 ? UUID.randomUUID() : null;
         OffsetDateTime now = now();
         for (EventParticipant participant : uncharged) {
-            if (participant.getFeeCents() > 0) {
-                accountService.post(AccountPosting.eventFee(participant, participant.getFeeCents(), null, admin));
-            }
+            addClaim(participant, participant.getFeeCents(), batchId, adminId, now);
             participant.setChargedAt(now);
         }
         return uncharged.size();
+    }
+
+    private void addClaim(EventParticipant participant, long amountCents, UUID batchId, Long adminId, OffsetDateTime now) {
+        Event event = participant.getEvent();
+        LocalDate today = EventFeeTable.dayOf(now);
+        boolean freeForClub = amountCents == 0 && participant.getMember().getFlatFeeClub();
+        ClaimData data = new ClaimData(participant.getMember().getId(), event.getCity().getId(), amountCents,
+                freeForClub ? event.getName() + CLUB_SUFFIX : event.getName(), today, null, SOURCE_FORMAT.format(today), null, null);
+        participant.setClaim(claimRepository.getReferenceById(claimService.addClaim(data, ClaimTypeEnum.EVENT, batchId, adminId)));
     }
 
     // ---- changing one participant ----
@@ -293,25 +311,31 @@ public class EventParticipantService {
         return participant;
     }
 
-    // Lowering never gives back more than is left of the fee's claim
-    private void postFeeDifference(EventParticipant participant, long difference, String note, Member admin) {
-        if (difference > 0) {
-            accountService.post(AccountPosting.eventFee(participant, difference, note, admin));
-        } else {
-            giveBack(participant, Math.min(-difference, claimRecorder.leftOf(participant)), note, admin);
+    // Lowering never gives back more than is left of the claim; a rise makes a new claim when there is none to change
+    private void changeClaim(EventParticipant participant, long difference, String note, Long adminId) {
+        Claim claim = findClaimOf(participant).orElse(null);
+        if (claim != null) {
+            long lowest = Math.min(claim.getAmountCents(), 0);
+            claimService.changeAmount(claim, Math.max(claim.getAmountCents() + difference, lowest), note, adminId);
+        } else if (difference > 0) {
+            addClaim(participant, difference, null, adminId, now());
         }
     }
 
-    private void giveBack(EventParticipant participant, long amountCents, String note, Member admin) {
-        if (amountCents > 0) {
-            accountService.post(AccountPosting.eventFeeReversal(participant, amountCents, note, admin));
-        }
+    // Empty when the treasurer deleted it or moved it to another member or city
+    private static Optional<Claim> findClaimOf(EventParticipant participant) {
+        return Optional.ofNullable(participant.getClaim())
+                .filter(claim -> !claim.isDeleted())
+                .filter(claim -> claim.getMember().getId().equals(participant.getMember().getId()))
+                .filter(claim -> claim.getCity().getId().equals(participant.getEvent().getCity().getId()));
     }
 
-    private void remove(EventParticipant participant, Member admin, OffsetDateTime now) {
-        if (participant.isCharged()) {
-            giveBack(participant, claimRecorder.leftOf(participant), null, admin);
-        }
+    private static String cleanNote(String note) {
+        return note == null || note.isBlank() ? null : note.strip();
+    }
+
+    private void remove(EventParticipant participant, Long adminId, OffsetDateTime now) {
+        findClaimOf(participant).ifPresent(claim -> claimService.deleteClaim(claim.getId(), claim.getVersion(), adminId));
         participant.setStatus(EventParticipantStatusEnum.REMOVED);
         participant.setRemovedAt(now);
     }

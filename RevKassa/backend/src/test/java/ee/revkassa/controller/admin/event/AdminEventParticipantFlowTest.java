@@ -2,6 +2,7 @@ package ee.revkassa.controller.admin.event;
 
 import com.jayway.jsonpath.JsonPath;
 import ee.revkassa.persistence.claim.Claim;
+import ee.revkassa.persistence.claim.ClaimTypeEnum;
 import ee.revkassa.persistence.accountentry.AccountEntry;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
 import ee.revkassa.persistence.event.Event;
@@ -11,6 +12,8 @@ import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
 import ee.revkassa.service.AccountEntryService;
+import ee.revkassa.service.AccountPosting;
+import ee.revkassa.service.AccountService;
 import ee.revkassa.service.ClaimData;
 import ee.revkassa.service.ClaimService;
 import ee.revkassa.testdata.TestClock;
@@ -85,6 +88,8 @@ class AdminEventParticipantFlowTest {
     private TestSessions testSessions;
     @Autowired
     private ClaimService claimService;
+    @Autowired
+    private AccountService accountService;
     @Autowired
     private EntityManager entityManager;
     @Autowired
@@ -209,7 +214,7 @@ class AdminEventParticipantFlowTest {
     // ---- charging ----
 
     @Test
-    void charge_postsEventFeeForEachFeeAboveZero_andMarksEveryoneCharged() throws Exception {
+    void charge_makesAClaimForEveryone_andMarksEveryoneCharged() throws Exception {
         Member paying = member(full);
         Member free = member(youth);
         entityManager.createQuery("update EventLevelFee f set f.amountCents = 0 where f.level.id = :id")
@@ -225,9 +230,52 @@ class AdminEventParticipantFlowTest {
                 .andExpect(jsonPath(participant(free) + ".charged").value(true));
 
         assertThat(balanceOf(paying)).isEqualTo(-1500);
-        assertThat(entriesOf(paying)).extracting(AccountEntry::getType).containsExactly(AccountEntryTypeEnum.EVENT_FEE);
+        assertThat(entriesOf(paying)).extracting(AccountEntry::getType).containsExactly(AccountEntryTypeEnum.CLAIM);
         assertThat(entriesOf(free)).isEmpty();
+        Claim claim = claimOf(paying);
+        assertThat(claim.getType()).isEqualTo(ClaimTypeEnum.EVENT);
+        assertThat(claim.getDescription()).isEqualTo(eventName());
+        assertThat(claim.getCity().getId()).isEqualTo(entityManager.find(Event.class, eventId).getCity().getId());
+        // The Tallinn date, not the UTC one
+        assertThat(claim.getClaimDate()).isEqualTo("2026-11-30");
+        assertThat(claim.getDueDate()).isEqualTo("2026-12-21");
+        assertThat(claim.getSource()).isEqualTo("Lisatud 30.11");
+        assertThat(claimOf(free).getAmountCents()).isZero();
+        assertThat(claimOf(free).getDescription()).isEqualTo(eventName());
+        assertThat(claimOf(free).getBatchId()).isNotNull().isEqualTo(claim.getBatchId());
         assertInvariants();
+    }
+
+    @Test
+    void charge_clubMember_getsAClaimOfZeroMarkedWithTheClub_whichRemovingDeletes() throws Exception {
+        Member club = member(full);
+        entityManager.find(Member.class, club.getId()).setFlatFeeClub(true);
+        publish();
+        add(club).andExpect(status().isOk());
+
+        charge().andExpect(status().isOk());
+
+        assertThat(claimOf(club).getAmountCents()).isZero();
+        assertThat(claimOf(club).getDescription()).isEqualTo(eventName() + " (30 klubi)");
+        removeParticipant(club).andExpect(status().isOk());
+        assertInvariants();
+        assertThat(entriesOf(club)).isEmpty();
+    }
+
+    @Test
+    void chargingChangingAndRemoving_areLoggedForTheClaimToo() throws Exception {
+        Member member = member(full);
+        publish();
+        add(member).andExpect(status().isOk());
+        charge().andExpect(status().isOk());
+        changeFee(member, 2000, "Lisaks õhtusöök").andExpect(status().isOk());
+        Long claimId = claimOf(member).getId();
+        removeParticipant(member).andExpect(status().isOk());
+
+        entityManager.flush();
+        assertThat(entityManager.createNativeQuery("select action from audit_log where target_type = 'CLAIM' and target_id = :id order by id")
+                .setParameter("id", claimId).getResultList())
+                .isEqualTo(List.of("CLAIM_ADDED", "CLAIM_UPDATED", "CLAIM_DELETED"));
     }
 
     @Test
@@ -266,9 +314,9 @@ class AdminEventParticipantFlowTest {
         assertThat(accountEntryService.getMemberEntries(member.getId(), null, 0).getEntries())
                 .extracting(entry -> entry.getDescription() + " " + entry.getAmountCents())
                 .containsExactly(
-                        "Ürituse tasu tagastus · " + eventName() + " 2000",
-                        "Ürituse tasu · " + eventName() + " · Lisaks õhtusöök -500",
-                        "Ürituse tasu · " + eventName() + " -1500");
+                        "Nõue · " + eventName() + " · kustutatud 2000",
+                        "Nõue · " + eventName() + " · Lisaks õhtusöök -500",
+                        "Nõue · " + eventName() + " -1500");
     }
 
     // ---- changing a fee ----
@@ -300,8 +348,8 @@ class AdminEventParticipantFlowTest {
         changeFee(member, 500, null).andExpect(status().isOk());
 
         assertThat(entriesOf(member)).extracting(entry -> entry.getType() + " " + entry.getAmountCents() + " " + entry.getNote())
-                .containsExactly("EVENT_FEE -1500 null", "EVENT_FEE -500 Lisaks õhtusöök",
-                        "EVENT_FEE_REVERSAL 1500 Lahkus enne sööki");
+                .containsExactly("CLAIM -1500 null", "CLAIM -500 Lisaks õhtusöök", "CLAIM 1500 Lahkus enne sööki");
+        assertThat(claimOf(member).getAmountCents()).isEqualTo(500);
         assertInvariants();
     }
 
@@ -346,7 +394,7 @@ class AdminEventParticipantFlowTest {
 
         assertThat(balanceOf(member)).isZero();
         assertThat(entriesOf(member)).extracting(AccountEntry::getType)
-                .containsExactly(AccountEntryTypeEnum.EVENT_FEE, AccountEntryTypeEnum.EVENT_FEE_REVERSAL);
+                .containsExactly(AccountEntryTypeEnum.CLAIM, AccountEntryTypeEnum.CLAIM);
         assertInvariants();
     }
 
@@ -386,6 +434,65 @@ class AdminEventParticipantFlowTest {
         removeParticipant(member).andExpect(status().isOk());
 
         assertThat(balanceOf(member)).isZero();
+    }
+
+    @Test
+    void raisedFee_whoseClaimWasDeleted_isANewClaimOfTheRise() throws Exception {
+        Member member = member(full);
+        publish();
+        add(member).andExpect(status().isOk());
+        charge().andExpect(status().isOk());
+        Claim claim = claimOf(member);
+        claimService.deleteClaim(claim.getId(), claim.getVersion(), member.getId());
+        forget();
+
+        changeFee(member, 2000, null).andExpect(status().isOk());
+
+        assertThat(claimOf(member).getAmountCents()).isEqualTo(500);
+        removeParticipant(member).andExpect(status().isOk());
+        assertThat(balanceOf(member)).isZero();
+    }
+
+    @Test
+    void feeWhoseClaimWasMovedToAnotherMember_isLeftAloneByRemoving() throws Exception {
+        Member member = member(full);
+        Member payer = member(full);
+        publish();
+        add(member).andExpect(status().isOk());
+        charge().andExpect(status().isOk());
+        Claim claim = claimOf(member);
+        claimService.updateClaim(claim.getId(), claim.getVersion(), new ClaimData(payer.getId(), claim.getCity().getId(), 1500,
+                claim.getDescription(), claim.getClaimDate(), claim.getDueDate(), null, null, null), member.getId());
+        forget();
+
+        removeParticipant(member).andExpect(status().isOk());
+
+        assertThat(balanceOf(member)).isZero();
+        assertThat(balanceOf(payer)).isEqualTo(-1500);
+    }
+
+    // Charged before B63: an EVENT_FEE row made the claim, and the change script linked it to the participant
+    @Test
+    void oldFee_isChangedAndGivenBackTheSameWay() throws Exception {
+        Member changed = member(full);
+        Member cancelled = member(full);
+        publish();
+        add(changed, cancelled).andExpect(status().isOk());
+        for (Member member : List.of(changed, cancelled)) {
+            EventParticipant participant = participantRow(member);
+            participant.setChargedAt(OffsetDateTime.now(clock));
+            accountService.post(AccountPosting.eventFee(participant, 1500, null, entityManager.getReference(Member.class, admin.getId())));
+            participant.setClaim(claimOf(member));
+            forget();
+        }
+
+        changeFee(changed, 1000, null).andExpect(status().isOk());
+        assertThat(balanceOf(changed)).isEqualTo(-1000);
+        assertInvariants();
+        perform(post("/api/admin/events/" + eventId + "/cancel")).andExpect(status().isOk());
+
+        assertThat(List.of(balanceOf(changed), balanceOf(cancelled))).containsOnly(0L);
+        assertInvariants();
     }
 
     private Claim claimOf(Member member) {
@@ -483,7 +590,7 @@ class AdminEventParticipantFlowTest {
 
         assertThat(balanceOf(charged)).isZero();
         assertThat(entriesOf(charged)).extracting(AccountEntry::getType)
-                .containsExactly(AccountEntryTypeEnum.EVENT_FEE, AccountEntryTypeEnum.EVENT_FEE_REVERSAL);
+                .containsExactly(AccountEntryTypeEnum.CLAIM, AccountEntryTypeEnum.CLAIM);
         assertThat(entriesOf(uncharged)).isEmpty();
         assertInvariants();
         perform(post("/api/admin/events/" + eventId + "/cancel"))
@@ -516,7 +623,7 @@ class AdminEventParticipantFlowTest {
 
     // ---- invariants (DB-MODEL.md) ----
 
-    // A participant's rows sum to -fee when active and charged, else 0; a cancelled event has nobody active, a
+    // A participant's claim is the fee when active and charged, else deleted or missing; a cancelled event has nobody active, a
     // closed one has everyone active charged; every member's balance is the sum of their rows
     // ---- mandatory levels (B44) ----
 
@@ -651,11 +758,13 @@ class AdminEventParticipantFlowTest {
                         "select p from EventParticipant p join fetch p.event where p.event.id = :eventId", EventParticipant.class)
                 .setParameter("eventId", eventId).getResultList();
         for (EventParticipant participant : participants) {
-            long sum = entityManager.createQuery(
-                            "select coalesce(sum(e.amountCents), 0) from AccountEntry e where e.eventParticipant.id = :id", Long.class)
-                    .setParameter("id", participant.getId()).getSingleResult();
-            long expected = participant.isActive() && participant.isCharged() ? -participant.getFeeCents() : 0;
-            assertThat(sum).as("rows of participant %d", participant.getId()).isEqualTo(expected);
+            Claim claim = participant.getClaim();
+            if (participant.isActive() && participant.isCharged()) {
+                assertThat(claim.isDeleted()).isFalse();
+                assertThat(claim.getAmountCents()).as("claim of participant %d", participant.getId()).isEqualTo(participant.getFeeCents());
+            } else {
+                assertThat(claim == null || claim.isDeleted()).as("no claim of participant %d", participant.getId()).isTrue();
+            }
             Member member = entityManager.find(Member.class, participant.getMember().getId());
             assertThat(TestData.balanceOf(entityManager, member)).isEqualTo(entriesOf(member).stream().mapToLong(AccountEntry::getAmountCents).sum());
             switch (participant.getEvent().getStatus()) {

@@ -157,6 +157,25 @@ public class ClaimService {
         log.info("Claim changed: claimId={}, memberId={}, cityId={}, adminId={}", claimId, data.memberId(), data.cityId(), adminId);
     }
 
+    /**
+     * For claims another part of the app made (an event fee): only the amount changes.
+     *
+     * @param ledgerNote shown to the member in their history; null = only that the claim was changed
+     */
+    @Transactional
+    public void changeAmount(Claim claim, long amountCents, String ledgerNote, Long adminId) {
+        long oldAmountCents = claim.getAmountCents();
+        if (amountCents == oldAmountCents) {
+            return;
+        }
+        claim.setAmountCents(amountCents);
+        post(claim, oldAmountCents - amountCents, ledgerNote != null ? ledgerNote : CHANGED, getValidMemberBy(adminId));
+        recordInAuditLog(AuditActionEnum.CLAIM_UPDATED, claim, adminId, new AuditDetails()
+                .changeEuro("summa", oldAmountCents, amountCents)
+                .add("märkus", ledgerNote));
+        log.info("Claim amount changed: claimId={}, memberId={}, adminId={}", claim.getId(), claim.getMember().getId(), adminId);
+    }
+
     @Transactional
     public void deleteClaim(Long claimId, Long version, Long adminId) {
         Claim claim = getValidClaimBy(claimId, version);

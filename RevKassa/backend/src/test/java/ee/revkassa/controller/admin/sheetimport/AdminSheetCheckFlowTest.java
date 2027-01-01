@@ -101,7 +101,8 @@ class AdminSheetCheckFlowTest {
     @BeforeEach
     void importFirst() throws Exception {
         entityManager.createNativeQuery("""
-                delete from sheet_check; delete from sheet_import; delete from account_entry; delete from member_balance; delete from claim;
+                delete from sheet_check; delete from sheet_import; delete from account_entry; delete from member_balance;
+                update event_participant set claim_id = null; delete from claim;
                 delete from receipt; update purchase set status = 'REVERSED', reversed_at = now() where status = 'COMPLETED'""").executeUpdate();
         tartu = cityNamed("Tartu");
         tallinn = cityNamed("Tallinn");

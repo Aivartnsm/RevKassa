@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.eventparticipant;
 
+import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.event.Event;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
@@ -62,9 +63,14 @@ public class EventParticipant {
     @Column(name = "removed_at")
     private OffsetDateTime removedAt;
 
-    // When the fee went to the balance; null = not charged yet
+    // When the fee became a claim; null = not charged yet
     @Column(name = "charged_at")
     private OffsetDateTime chargedAt;
+
+    // The charged fee's claim, also when it is deleted; null = not charged yet, or a fee of 0 charged before B63
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "claim_id")
+    private Claim claim;
 
     public boolean isActive() {
         return status == EventParticipantStatusEnum.ACTIVE;

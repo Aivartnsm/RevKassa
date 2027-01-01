@@ -215,7 +215,7 @@ public class AdminEventController {
 
     @PostMapping("/{eventId}/charge")
     @Operation(summary = "Charge the fees of every active participant not charged yet (\"Võta tasud\")",
-            description = "Writes an EVENT_FEE row for each fee above 0; a fee of 0 only counts as charged. Can be "
+            description = "Adds a claim named after the event for each of them in the event's city, also for a fee of 0. Can be "
                     + "pressed again for participants added later. Published events only. Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Charged, with the detail view"),
@@ -261,8 +261,8 @@ public class AdminEventController {
 
     @PostMapping("/{eventId}/cancel")
     @Operation(summary = "Cancel a draft or published event",
-            description = "Removes every active participant and returns the fees already charged "
-                    + "(EVENT_FEE_REVERSAL), closes sign-up. Raises the event's version. Needs the X-XSRF-TOKEN header.")
+            description = "Removes every active participant and deletes the claims of the fees already "
+                    + "charged, closes sign-up. Raises the event's version. Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Cancelled, with the detail view"),
             @ApiResponse(responseCode = "400", description = "Malformed id (errorCode 104)",

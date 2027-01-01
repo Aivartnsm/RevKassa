@@ -185,11 +185,10 @@ Liikmetasemed
   peopäeval 40 €. Osaleja tasu on tema taseme summa perioodis, kuhu jääb tema liitumise päev; see kopeeritakse
   liitumisel osaleja reale koos tasemega ja **jääb samaks**, ka kui tasutabelit hiljem muudetakse.
 - **Tasud võtab admin:** liitumine ei muuda saldot. Admin vajutab "Võta tasud" (kõigilt veel võtmata aktiivsetelt
-  osalejatelt, `EVENT_FEE` rida; võib vajutada uuesti hiljem lisatute jaoks). "Sulge" võtab järelejäänud tasud ja
-  lukustab ürituse. Admin saab osaleja tasu muuta: enne võtmist muutub ainult summa, pärast võtmist kirjutatakse
-  vahe saldole (koos märkusega).
-- Osaleja eemaldamine ja ürituse tühistamine tagastavad tasu (`EVENT_FEE_REVERSAL`) ainult neile, kellelt see oli
-  juba võetud. Midagi ei kustutata.
+  osalejatelt: igaühele nõue ürituse linnas, ka 0 €; võib vajutada uuesti hiljem lisatute jaoks). "Sulge" võtab järelejäänud tasud ja
+  lukustab ürituse. Admin saab osaleja tasu muuta: enne võtmist muutub ainult summa, pärast võtmist ka
+  nõude summa (liige näeb ajaloos märkust).
+- Osaleja eemaldamine ja ürituse tühistamine kustutavad juba võetud tasu nõude; rida jääb ajaloo jaoks alles.
 - Registreerimine: avaldatud üritusel on **registreerimine avatud** lüliti. Kuni üritus on `PUBLISHED` ja
   registreerimine avatud, saavad liikmed rakenduses "Üritused" all ühe kinnitusega registreeruda ("Tasu 15,00 €
   lisatakse sinu saldole, kui admin tasud võtab"). Avaldatud üritust näevad kõik liikmed ka siis, kui

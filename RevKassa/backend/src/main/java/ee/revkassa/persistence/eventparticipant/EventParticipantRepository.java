@@ -35,10 +35,11 @@ public interface EventParticipantRepository extends JpaRepository<EventParticipa
     @Query("select p from EventParticipant p where p.member.id = :memberId and p.event.id in :eventIds")
     List<EventParticipant> findMemberParticipations(Long memberId, Collection<Long> eventIds);
 
-    @Query("select p from EventParticipant p join fetch p.member where p.event.id = :eventId and p.member.id = :memberId")
+    @Query("select p from EventParticipant p join fetch p.member left join fetch p.claim "
+            + "where p.event.id = :eventId and p.member.id = :memberId")
     Optional<EventParticipant> findByMember(Long eventId, Long memberId);
 
-    @Query("select p from EventParticipant p join fetch p.member "
+    @Query("select p from EventParticipant p join fetch p.member left join fetch p.claim "
             + "where p.event.id = :eventId and p.status = " + ACTIVE + " order by p.id")
     List<EventParticipant> findActive(Long eventId);
 

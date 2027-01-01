@@ -56,6 +56,7 @@ erDiagram
     event ||--o{ event_participant : has
     member ||--o{ event_participant : attends
     event_participant ||--o{ account_entry : "EVENT_FEE rows"
+    claim |o--o{ event_participant : "charged fee"
     event ||--o{ event_budget_line : budget
     member ||--o| sheet_import : imported
     member ||--o{ sheet_check : compared
@@ -245,7 +246,7 @@ Rea puudumine tähendab saldot 0. Linnade saldod ei tasaarveldu: võlga ühes li
 | purchase_id | bigint FK purchase | `PURCHASE*` jaoks |
 | payment_id | bigint FK payment | `PAYMENT` jaoks, unikaalne |
 | membership_charge_id | bigint FK membership_charge | `MEMBERSHIP_FEE*` jaoks; unikaalne koos `type`-iga (üks tasu- ja üks tühistusrida tasu kohta) |
-| event_participant_id | bigint FK event_participant | `EVENT_FEE*` jaoks |
+| event_participant_id | bigint FK event_participant | `EVENT_FEE*` jaoks (ainult enne B63 tehtud read) |
 | claim_id | bigint FK claim | nõue, mille rida tekitas või muutis (B57) |
 | receipt_id | bigint FK receipt | sama laekumise kohta; igal real peale `PURCHASE*` on täpselt üks neist kahest |
 | note | text | kohustuslik `ADJUSTMENT` ja `MEMBERSHIP_FEE_WAIVER` puhul |
@@ -500,14 +501,15 @@ liikmed osalejateks (tasu taseme järgi). Hiljem lisab admin puuduolevad nupuga;
 | added_by | bigint not null FK member | admin või liige ise (= iseregistreerimine) |
 | added_at | timestamptz not null | |
 | removed_at | timestamptz | |
-| charged_at | timestamptz | millal tasu saldole võeti ("Võta tasud" / sulgemine); null = veel võtmata |
+| charged_at | timestamptz | millal tasu võeti ("Võta tasud" / sulgemine); null = veel võtmata |
+| claim_id | bigint FK claim | võetud tasu nõue; null = veel võtmata või enne B63 võetud 0 € tasu |
 
-Liitumisel kopeeritakse tase ja tasu (liitumise päeva hinnaperioodist); saldo ei muutu. Tasu läheb saldole
-(`EVENT_FEE`, kui > 0) alles siis, kui admin tasud võtab; siis täidetakse `charged_at`. Admin saab osaleja tasu
-muuta: enne võtmist muutub ainult `fee_cents`, pärast võtmist kirjutatakse vahe (`EVENT_FEE` või
-`EVENT_FEE_REVERSAL`). Eemaldamine/tühistamine kirjutab `EVENT_FEE_REVERSAL`-i ainult siis, kui tasu oli võetud.
+Liitumisel kopeeritakse tase ja tasu (liitumise päeva hinnaperioodist); saldo ei muutu. Kui admin tasud võtab,
+tehakse igale osalejale nõue (`claim.type = EVENT`, ka 0 €) ning täidetakse `charged_at` ja `claim_id`. Admin saab osaleja
+tasu muuta: enne võtmist muutub ainult `fee_cents`, pärast võtmist ka nõude summa. Eemaldamine ja tühistamine kustutavad
+nõude. Enne B63 tehti nõude kõrvale `EVENT_FEE` ja `EVENT_FEE_REVERSAL` saldoread; uusi ei teki.
 Unikaalne `(event_id, member_id)`: eemaldatud liikme uuesti lisamine teeb rea taas `ACTIVE`-iks
-praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`.
+praeguse taseme, uue liitumisaja ja selle tasuga ning `charged_at = null`, `claim_id = null`.
 
 ### event_budget_line
 | veerg | tüüp | märkused |
@@ -630,7 +632,7 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `event (starts_at desc)`; `event (city_id, starts_at desc)`
 - `event_level_fee (event_id, level_id, valid_from)` unikaalne (`NULLS NOT DISTINCT`)
 - `event_mandatory_level (event_id, level_id)` unikaalne
-- `event_participant (event_id, member_id)` unikaalne; `event_participant (member_id)`
+- `event_participant (event_id, member_id)` unikaalne; `event_participant (member_id)`, `(claim_id)`
 - `event_budget_line (event_id, category)`
 - `audit_log (created_at desc, id desc)`; `audit_log (actor_id, created_at desc)`; `audit_log (category, created_at desc)`
 - `valve_report (city_id, created_at desc, id desc)`
@@ -656,8 +658,8 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `CHARGED` liikmemaksul on üks `MEMBERSHIP_FEE` rida summaga `-amount_cents`; `WAIVED`
   tasul on lisaks üks `MEMBERSHIP_FEE_WAIVER` rida summaga `+amount_cents`. Kui laekur on tasu nõuet muutnud, on summa nõude
   jääv summa; kustutatud või teisele liikmele viidud nõude korral rida pole (B58). Sama kehtib ürituse tasu tagastusele.
-- `event_participant` kohta on tema ridade summa `-fee_cents`, kui `ACTIVE` ja `charged_at` on täidetud, ning 0,
-  kui `ACTIVE` ja võtmata või `REMOVED` (tasu 0 korral ridu üldse pole). `CANCELLED` üritusel pole `ACTIVE`
+- `ACTIVE` ja võetud tasuga `event_participant`-i nõue (`claim_id`) on `fee_cents`, kui laekur pole nõuet muutnud, kustutanud
+  ega viinud teisele liikmele või linna; võtmata osalejal nõuet pole ja `REMOVED` osaleja nõue on kustutatud. `CANCELLED` üritusel pole `ACTIVE`
   osalejaid; `CLOSED` üritusel on kõigil `ACTIVE` osalejatel `charged_at`.
 
 ## Mida üks ost kirjutab (üks transaktsioon)

@@ -344,6 +344,7 @@ CREATE TABLE event_participant (
     added_at   timestamptz NOT NULL DEFAULT now(),
     removed_at timestamptz,
     charged_at timestamptz,
+    claim_id   bigint,
     CONSTRAINT event_participant_pk PRIMARY KEY (id),
     CONSTRAINT ck_event_participant_fee_cents CHECK (fee_cents >= 0),
     CONSTRAINT ck_event_participant_status CHECK (status IN ('ACTIVE', 'REMOVED'))
@@ -683,6 +684,7 @@ ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_event_id FOREI
 ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_member_id FOREIGN KEY (member_id) REFERENCES member (id);
 ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_level_id FOREIGN KEY (level_id) REFERENCES membership_level (id);
 ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_added_by FOREIGN KEY (added_by) REFERENCES member (id);
+ALTER TABLE event_participant ADD CONSTRAINT fk_event_participant_claim_id FOREIGN KEY (claim_id) REFERENCES claim (id);
 
 -- eelarveread on planeerimisandmed, mitte pearaamat
 ALTER TABLE event_budget_line ADD CONSTRAINT fk_event_budget_line_event_id FOREIGN KEY (event_id) REFERENCES event (id) ON DELETE CASCADE;
@@ -786,6 +788,7 @@ CREATE UNIQUE INDEX ux_event_level_fee_event_id_level_id_valid_from ON event_lev
 CREATE UNIQUE INDEX ux_event_mandatory_level_event_id_level_id ON event_mandatory_level (event_id, level_id);
 CREATE UNIQUE INDEX ux_event_participant_event_id_member_id ON event_participant (event_id, member_id);
 CREATE INDEX ix_event_participant_member_id ON event_participant (member_id);
+CREATE INDEX ix_event_participant_claim_id ON event_participant (claim_id);
 CREATE INDEX ix_event_budget_line_event_id_category ON event_budget_line (event_id, category);
 CREATE INDEX ix_audit_log_created_at ON audit_log (created_at DESC, id DESC);
 CREATE INDEX ix_audit_log_actor_id_created_at ON audit_log (actor_id, created_at DESC);

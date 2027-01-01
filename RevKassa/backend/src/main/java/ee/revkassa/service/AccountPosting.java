@@ -100,7 +100,7 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
     }
 
     /**
-     * An admin charges a participant's event fee, or the rise of a fee already charged: the balance goes down.
+     * A participant's event fee, or its rise, as the app charged it until B63; nothing makes new ones.
      */
     public static AccountPosting eventFee(EventParticipant participant, long amountCents, String note, Member admin) {
         return new AccountPosting(participant.getMember(), participant.getEvent().getCity(), AccountEntryTypeEnum.EVENT_FEE, -amountCents, null, null,
@@ -108,7 +108,7 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
     }
 
     /**
-     * A charged event fee back to the participant, wholly (removed, event cancelled) or in part (fee lowered).
+     * Such a fee back to the participant, wholly or in part, as it was until B63; nothing makes new ones.
      */
     public static AccountPosting eventFeeReversal(EventParticipant participant, long amountCents, String note, Member admin) {
         return new AccountPosting(participant.getMember(), participant.getEvent().getCity(), AccountEntryTypeEnum.EVENT_FEE_REVERSAL, amountCents, null,

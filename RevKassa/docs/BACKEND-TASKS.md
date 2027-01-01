@@ -963,11 +963,16 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   Tagasivõtmine kustutab ka vahepeal muudetud nõuded; teise linna viidud nõude jaoks on vaja õigust ka seal. Liikmed, kelle elukoht
   on märkimata, nimekirja ei tule; eelvaade ütleb, mitu neist on selle linna liikmed (`withoutResidenceCount`).
 
-- [ ] **B63 · Ürituse tasud nõueteks** (M) — pärast B58
+- [x] **B63 · Ürituse tasud nõueteks** (M) — pärast B58
   "Võta tasud" ja "Sulge" loovad iga osaleja kohta nõude ürituse linnas (`EVENT`, kirjeldus = ürituse nimi, 30-klubil 0 € ja
   " (30 klubi)") `EVENT_FEE` saldorea asemel. Osaleja eemaldamine ja ürituse tühistamine kustutavad nõude, tasu muutmine muudab
   nõude summat; kõik logitakse. Enne seda võetud tasud on nõueteks teisendatud B57 skriptis ja käituvad samamoodi.
   Valmis, kui: testid katavad võtmise, muutmise, eemaldamise, tühistamise ja vana ürituse tagastuse.
+  Tehtud 01.01.2027, skript `2027-01-01_urituse-tasud-nouetena.sql`: `event_participant.claim_id` on osaleja nõue (0 € nõudel
+  saldorida pole, nii et saldorea kaudu seda ei leiaks); vanad tasud seob skript oma nõudega. Nõude saavad kõik osalejad, ka need,
+  kelle taseme tasu on 0 €. Tasu muutmine muudab nõuet vahe võrra, mitte alla 0 €; 0 €-ni langetatud nõue jääb alles. Laekuri
+  kustutatud või teisele liikmele või linna viidud nõuet üritus ei muuda; kui sellise osaleja tasu tõstetakse, tuleb vahe kohta uus
+  nõue. Liige näeb ajaloos "Nõue · <üritus>" ja muutmise märkust.
 
 - [ ] **B64 · Liikme vaade, maksed ja arved** (M) — pärast B58
   `GET /api/me/claims`: liikme nõuded, ostud, laekumised ja saldo linna kaupa (ainult enda omad, ilma laekuri kommentaarita).

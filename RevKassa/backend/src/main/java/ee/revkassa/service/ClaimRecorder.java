@@ -6,7 +6,6 @@ import ee.revkassa.persistence.accountentry.AccountEntry;
 import ee.revkassa.persistence.claim.Claim;
 import ee.revkassa.persistence.claim.ClaimRepository;
 import ee.revkassa.persistence.claim.ClaimTypeEnum;
-import ee.revkassa.persistence.eventparticipant.EventParticipant;
 import ee.revkassa.persistence.membershipcharge.MembershipCharge;
 import ee.revkassa.persistence.receipt.Receipt;
 import ee.revkassa.persistence.receipt.ReceiptRepository;
@@ -20,7 +19,8 @@ import java.util.Optional;
 /**
  * Keeps the claims and receipts in step with the ledger rows other parts of the app post, so that a member's balance is
  * always receipts - claims - bar purchases: a payment or a positive correction becomes a receipt; a fee or a negative
- * correction a claim. A waiver or a refund lowers the claim of the same fee, and a claim given back whole is deleted.
+ * correction a claim. Monthly and event fees are claims of their own since B61 and B63; their ledger types are only in
+ * older rows. A waiver or a refund lowers the claim of the same fee, and a claim given back whole is deleted.
  * Only AccountService.post makes and changes them. The conversion script of B57 follows the same rules.
  */
 @Component
@@ -69,10 +69,6 @@ class ClaimRecorder {
      */
     long leftOf(MembershipCharge charge) {
         return leftOf(claimRepository.findByMembershipCharge(charge.getId()));
-    }
-
-    long leftOf(EventParticipant participant) {
-        return leftOf(claimRepository.findByEventParticipant(participant.getId()));
     }
 
     private static long leftOf(Optional<Claim> claim) {
