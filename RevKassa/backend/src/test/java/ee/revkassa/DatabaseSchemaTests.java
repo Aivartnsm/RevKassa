@@ -20,7 +20,7 @@ class DatabaseSchemaTests {
 			"membership_level", "event", "event_level_fee", "event_participant", "event_budget_line",
 			"trusted_device", "password_token", "organisation", "audit_log", "valve_level", "valve_report", "image_library",
 			"role", "role_permission", "member_role",
-			"claim", "receipt", "receipt_source");
+			"claim", "receipt", "receipt_source", "sheet_import", "sheet_check");
 
 	@Autowired
 	private JdbcTemplate jdbcTemplate;

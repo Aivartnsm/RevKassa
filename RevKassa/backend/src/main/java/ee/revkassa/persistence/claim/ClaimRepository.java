@@ -9,6 +9,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 public interface ClaimRepository extends JpaRepository<Claim, Long> {
 
@@ -76,6 +77,13 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
 
     @Query("select c from Claim c where c.deletedAt is null and c.member.id in :memberIds order by c.position")
     List<Claim> findOfMembers(Collection<Long> memberIds);
+
+    // Added together and not deleted
+    @Query("select c from Claim c join fetch c.city where c.batchId = :batchId and c.type = :type and c.deletedAt is null order by c.position")
+    List<Claim> findOfBatch(UUID batchId, ClaimTypeEnum type);
+
+    @Query("select (count(c) > 0) from Claim c where c.batchId = :batchId and c.deletedAt is null")
+    boolean existsInBatch(UUID batchId);
 
     // All of them, to compare with the treasurer's sheet
     @Query("select new ee.revkassa.persistence.sheetimport.LedgerRow(c.id, c.version, c.member.id, c.city.id, c.position, c.amountCents, c.description, "

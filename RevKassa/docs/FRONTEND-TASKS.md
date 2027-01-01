@@ -627,6 +627,7 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
 - [ ] **F66 · Repart** (M) — vajab B62
   Linn, summa, seletus ja kuupäev → nimekiri. Rea saab eemaldada, summat ja teksti muuta, liikme juurde lisada (nt
   "(+kaaslane)"). "Lisa nõuded" kinnitusega; pärast "Võta tagasi", kuni leht on lahti.
+  API: PLAN.md (`/api/admin/reparts`). `withoutResidenceCount > 0` → ütle, mitmel selle linna liikmel on elukoht märkimata.
 
 - [ ] **F67 · Üritused, konto ja maksed** (M) — vajab B63, B64
   Ürituse tekstid: tasud lähevad nõueteks. Liikme kontol üks saldo linna kohta ja selle all lahtised nõuded tähtajaga, baar kuude

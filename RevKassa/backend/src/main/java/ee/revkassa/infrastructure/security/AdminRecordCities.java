@@ -23,8 +23,9 @@ import java.util.function.Function;
 @Component
 public class AdminRecordCities {
 
-    // Path variables of records that all cities share, or that are looked up inside a record above them
-    public static final Set<String> WITHOUT_CITY = Set.of("memberId", "imageId", "libraryImageId", "levelId", "lineId", "sourceId");
+    // Path variables of records that all cities share, or that are looked up inside a record above them.
+    // batchId: RepartService checks the right in the cities of its claims itself
+    public static final Set<String> WITHOUT_CITY = Set.of("memberId", "imageId", "libraryImageId", "levelId", "lineId", "sourceId", "batchId");
 
     private final Map<String, Function<Long, Optional<Long>>> cityIdFinders;
 

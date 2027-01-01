@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -53,6 +54,19 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     @Query("select m from Member m join fetch m.level where m.homeCity.id = :cityId and m.level.paysDues = true and m.resigned = false "
             + "and m.deceased = false order by lower(coalesce(m.registerName, m.displayName)), m.id")
     List<Member> findDuesPayers(Long cityId);
+
+    // On the city's list of a repart: lives there, whatever the home city and convent are; an exemption's last day still counts (docs/LAEKURI-TABEL.md 8)
+    @Query("select m from Member m join fetch m.level where m.residenceCity.id = :cityId and m.level.repartPercent is not null and m.resigned = false and m.deceased = false and m.disciplined = false "
+            + "and (m.mainUnit is null or m.mainUnit <> ee.revkassa.persistence.member.MainUnitEnum.ALUMNI) "
+            + "and (m.repartExemptUntil is null or m.repartExemptUntil < :date) "
+            + "order by lower(coalesce(m.registerName, m.displayName)), m.id")
+    List<Member> findRepartPayers(Long cityId, LocalDate date);
+
+    // Would be on a repart's list, perhaps this city's, but where they live is not known
+    @Query("select count(m) from Member m where m.residenceCity is null and m.homeCity.id = :cityId and m.level.repartPercent is not null and m.resigned = false and m.deceased = false and m.disciplined = false "
+            + "and (m.mainUnit is null or m.mainUnit <> ee.revkassa.persistence.member.MainUnitEnum.ALUMNI) "
+            + "and (m.repartExemptUntil is null or m.repartExemptUntil < :date)")
+    long countRepartPayersWithoutResidence(Long cityId, LocalDate date);
 
     // Active members of these levels in the event's city who have no row on the event at all: someone the admin removed (excused) stays out
     @Query("select m from Member m join fetch m.level where m.active = true and m.level.id in :levelIds "

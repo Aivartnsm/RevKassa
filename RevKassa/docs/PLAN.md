@@ -302,6 +302,9 @@ AI abiline (valikuline)
 | `GET`/`PUT /api/admin/dues/settings?cityId=` | admin | `{duesCents, clubDuesCents, version}` — linna kaks summat |
 | `GET /api/admin/fees/charges?cityId=&month=2026-10` | admin | vanad automaatsed kuutasud selles linnas, `months` = kõik kuud; ilma kuuta viimane |
 | `POST /api/admin/fees/charges/{id}/waive` | admin | `{note}` → kompenseeriv rida |
+| `GET /api/admin/reparts/preview?cityId=&amountCents=&description=&date=` | admin | reparti nimekiri elukoha järgi (B62): `batchId`, tähtaeg, read `{memberId, sharePercent, amountCents, description}`, `withoutResidenceCount`; midagi ei salvestata |
+| `POST /api/admin/reparts?cityId=` | admin | `{batchId, date, rows:[{memberId, amountCents, description}]}` → nõuded nii, nagu laekur nimekirja jättis, kõik või mitte midagi; sama `batchId` teist korda 409 (182) |
+| `DELETE /api/admin/reparts/{batchId}?cityId=` | admin | võtab kogu reparti tagasi → `{deletedCount, totalCents}` |
 | `GET /api/admin/claims?view=&cityId=&memberId=&month=&status=&source=&search=&sort=&descending=&page=` | admin | nõuded, 50 lehel; `view`: `ALL` \| `OPEN` (jääk > 0, väljaarvatuteta) \| `SETTLED`; jääk, staatus ja tasumise kuupäev koos baariga, baari oste nimekirjas pole; ilma `cityId`-ta kõik linnad (B58) |
 | `POST /api/admin/claims?cityId=` | admin | `{claims:[{memberId, amountCents, description, claimDate, dueDate?, source?, transactionType?, note?}]}` — kuni 200, kõik või mitte midagi |
 | `PUT /api/admin/claims/{id}`, `DELETE …?version=` | admin | kogu nõue koos `cityId` ja `version`-iga (vananenud → 409); teise linna viimine vajab õigust mõlemas |

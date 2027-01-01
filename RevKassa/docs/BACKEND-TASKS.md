@@ -950,12 +950,18 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   liikmetel. Uued vead 173 (nimekiri muutunud) ja 174 (kuu juba lisatud); 139 ja 140 kadusid. `GET fees/charges` ilma kuuta annab
   viimase tasudega kuu ja `months`. Veerg `member.fee_exempt` ning tabelid `membership_fee` ja `club_fee` jäävad alles, rakendus neid ei kasuta.
 
-- [ ] **B62 · Repart** (M) — pärast B58
+- [x] **B62 · Repart** (M) — pärast B58
   `GET /api/admin/reparts/preview?cityId=&amountCents=&description=&date=` annab nimekirja (tabel 8, elukoha järgi);
   `POST /api/admin/reparts` lisab laekuri muudetud read nõuetesse (`REPART`, sama `batch_id`). Ühe reparti saab `batch_id` järgi
   tervikuna tagasi võtta. Pool paaritust sendist ümardatakse poolest üles.
   Õigus: `CLAIMS`.
   Valmis, kui: testid katavad 30-klubi, lihtliikme, vabastatu, vilistlase ja teises linnas elava konvendi liikme.
+  Tehtud 01.01.2027, andmebaas ei muutunud. API: PLAN.md. Otsused: nimekirjas pole väljaarvatuid, surnuid ega juhtsituid (tabelis on
+  nende staatus `er` / `juhtser`); reegel annab päris tabeli nimekirjaga täpselt sama tulemuse. Vabastust vaadatakse reparti kuupäeval.
+  Nõue läheb reparti linna, ka siis, kui liikme kodulinn on teine. 0 € read (30-klubi) lisatakse, nagu tabelis; allikas "Lisatud pp.kk".
+  Nimekirja võib lisada iga liikme, ka mitu korda ("+kaaslane"). `batchId` tuleb eelvaatest, seega ei lisa topeltklõps reparti kaks korda.
+  Tagasivõtmine kustutab ka vahepeal muudetud nõuded; teise linna viidud nõude jaoks on vaja õigust ka seal. Liikmed, kelle elukoht
+  on märkimata, nimekirja ei tule; eelvaade ütleb, mitu neist on selle linna liikmed (`withoutResidenceCount`).
 
 - [ ] **B63 · Ürituse tasud nõueteks** (M) — pärast B58
   "Võta tasud" ja "Sulge" loovad iga osaleja kohta nõude ürituse linnas (`EVENT`, kirjeldus = ürituse nimi, 30-klubil 0 € ja

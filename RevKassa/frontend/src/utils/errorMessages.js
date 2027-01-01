@@ -78,6 +78,7 @@ const MESSAGES_BY_ERROR_CODE = {
   179: 'Laekuri tabelit pole veel imporditud.',
   180: 'Tabeli ja rakenduse paralleelne kasutus on lõpetatud.',
   181: 'Read on pärast võrdlust muutunud. Võrdle uuesti.',
+  182: 'See repart on juba lisatud.',
   500: GENERIC_ERROR_MESSAGE
 }
 

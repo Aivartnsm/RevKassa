@@ -81,6 +81,7 @@ public enum Error {
     SHEET_NOT_IMPORTED("The treasurer's sheet has not been imported yet.", 179),
     SHEET_PARALLEL_USE_ENDED("The sheet is no longer used beside the app.", 180),
     SHEET_CHECK_OUTDATED("The rows have changed since the comparison. Compare again.", 181),
+    REPART_ALREADY_ADDED("This repart has already been added.", 182),
     UNEXPECTED_ERROR("Something went wrong, try again", 500);
 
     private final String message;
