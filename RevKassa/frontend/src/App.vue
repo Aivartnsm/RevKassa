@@ -2,8 +2,9 @@
   <div class="app" :class="layoutClass">
     <MemberNavigation v-if="$route.meta.member" />
     <AdminNavigation v-else-if="$route.meta.admin" :city-id="adminCityId" />
-    <!-- Another city: the admin page is built again, so everything on it is loaded for that city -->
-    <router-view :key="$route.meta.admin ? 'city-' + adminCityId : 'member'" />
+    <!-- Another city: the admin page is built again, so everything on it is loaded for that city. Not where the
+         city does not matter (meta.allCities): what was typed there would be lost -->
+    <router-view :key="pageKey" />
   </div>
 </template>
 
@@ -38,6 +39,12 @@ export default {
         return 'app--member'
       }
       return this.$route.meta.admin ? 'app--admin' : ''
+    },
+    pageKey() {
+      if (!this.$route.meta.admin) {
+        return 'member'
+      }
+      return this.$route.meta.allCities ? 'all-cities' : 'city-' + this.adminCityId
     }
   },
   watch: {

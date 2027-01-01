@@ -1,5 +1,5 @@
-// The admin pages a role can open (backend: AdminPageEnum), grouped and named like the admin menu. Cities and roles are
-// not here: those pages are only for ADMIN.
+// The admin pages a role can open (backend: AdminPageEnum), grouped and named like the admin menu. Cities, roles and the
+// import are not here: those pages are only for ADMIN.
 export const ADMIN_PAGE_GROUPS = [
   { key: 'ulevaade', label: 'Ülevaade', pages: [{ page: 'DASHBOARD', label: 'Ülevaade', routeName: 'admin-dashboard' }] },
   {

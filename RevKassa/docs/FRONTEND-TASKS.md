@@ -632,10 +632,15 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
   Ürituse tekstid: tasud lähevad nõueteks. Liikme kontol üks saldo linna kohta ja selle all lahtised nõuded tähtajaga, baar kuude
   kaupa ning laekumised. Maksest teatamine jääb samaks. Arve eelvaates nõuded ja baar.
 
-- [ ] **F68 · Tabeli import** (M) — vajab B65
+- [x] **F68 · Tabeli import** (M) — vajab B65
   Süsteem → "Laekuri import" (ainult `ADMIN`): fail → eelvaade (mitu liiget, nõuet, laekumist; oletatud linnad ja kontode seosed
   muudetavad; tundmatud nimed; võrdlus tabeliga erinevuste nimekirjaga) → "Impordi" kinnitusega. Ütleb selgelt, et keegi ei saa kirja.
   API: PLAN.md (`/api/admin/import`). Saada tagasi ainult muudetud liikmed; `importable = false` → impordi nupp kinni.
+  Tehtud 01.01.2027: `views/AdminSheetImportView.vue`, `components/tables/SheetMembersTable.vue` ja `SheetDifferencesTable.vue`,
+  `components/common/SheetProblems.vue`, `utils/sheetImport.js`. Fail hoitakse mälus, et imporditaks just see, mida kontrolliti.
+  Parandatud faili valides jäävad tehtud valikud alles. Kordusi otsib eelvaade ainult leitud kontodelt; enda valitud konto
+  kohta on hoiatus. Sama registrinimega kontot ei saa vahetada (server annaks 169). `meta.allCities`: linna vahetamine menüüs
+  ei lae lehte uuesti. F69 tuleb samale lehele, kui import on tehtud.
 
 - [ ] **F69 · Võrdlus tabeliga** (M) — vajab B66
   Samal lehel pärast importi: laadi uus fail → "Kõik klapib" või erinevused kolmes rühmas (ainult tabelis, ainult rakenduses,

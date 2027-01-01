@@ -174,7 +174,8 @@ export default {
             { label: 'Logid', routeName: 'admin-logs', activeOn: ['admin-logs'] },
             { label: 'Linnad', routeName: 'admin-cities', activeOn: ['admin-cities'] },
             { label: 'Rollid', routeName: 'admin-roles', activeOn: ['admin-roles'] },
-            { label: 'Seadmed', routeName: 'admin-devices', activeOn: ['admin-devices'] }
+            { label: 'Seadmed', routeName: 'admin-devices', activeOn: ['admin-devices'] },
+            { label: 'Laekuri import', routeName: 'admin-import', activeOn: ['admin-import'] }
           ]
         }
       ]

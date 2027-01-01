@@ -56,6 +56,11 @@ export default {
       type: Array,
       required: true
     },
+    // Members the search does not offer, without showing them as chosen
+    excludedIds: {
+      type: Array,
+      default: () => []
+    },
     single: {
       type: Boolean,
       default: false
@@ -74,7 +79,7 @@ export default {
   },
   computed: {
     matches() {
-      return matchingMembers(this.members, this.searchText, this.selectedIds, MAX_MATCHES)
+      return matchingMembers(this.members, this.searchText, [...this.selectedIds, ...this.excludedIds], MAX_MATCHES)
     },
     selected() {
       return this.members.filter(member => this.selectedIds.includes(member.memberId)).sort(byPickerName)

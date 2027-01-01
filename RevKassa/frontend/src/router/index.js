@@ -8,6 +8,7 @@ import LoginView from '@/views/LoginView.vue'
 // meta.admin: needs a password session with an admin right, shows AdminNavigation. meta.page: the right that opens it
 // (backend: AdminPageEnum), in the city chosen in the menu. meta.adminOnly: opens only with the ADMIN role.
 // meta.cityListRoute: the page shows one record of a city; choosing another city goes to that city's list instead.
+// meta.allCities: the page is not about the chosen city, so choosing another one does not load it again.
 // No meta: open to everyone, no navigation (login and password links).
 const routes = [
   { path: '/', name: 'login', component: LoginView },
@@ -44,6 +45,7 @@ const routes = [
   { path: '/admin/devices', name: 'admin-devices', component: () => import('@/views/AdminDevicesView.vue'), meta: { admin: true, page: 'DEVICES' } },
   { path: '/admin/cities', name: 'admin-cities', component: () => import('@/views/AdminCitiesView.vue'), meta: { admin: true, adminOnly: true } },
   { path: '/admin/roles', name: 'admin-roles', component: () => import('@/views/AdminRolesView.vue'), meta: { admin: true, adminOnly: true } },
+  { path: '/admin/import', name: 'admin-import', component: () => import('@/views/AdminSheetImportView.vue'), meta: { admin: true, adminOnly: true, allCities: true } },
   { path: '/admin/logs', name: 'admin-logs', component: () => import('@/views/AdminLogsView.vue'), meta: { admin: true, page: 'LOGS' } },
   { path: '/admin/image-library', name: 'admin-image-library', component: () => import('@/views/AdminImageLibraryView.vue'), meta: { admin: true, page: 'IMAGE_LIBRARY' } },
   { path: '/admin/valve', name: 'admin-valve', component: () => import('@/views/AdminValveView.vue'), meta: { admin: true, page: 'VALVE' } },
