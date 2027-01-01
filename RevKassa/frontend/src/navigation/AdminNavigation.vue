@@ -132,6 +132,7 @@ export default {
             { label: 'Kassa', routeName: 'admin-cash', activeOn: ['admin-cash'] },
             { label: 'Arved', routeName: 'admin-invoices', activeOn: ['admin-invoices'] },
             { label: 'Liikmemaks', routeName: 'admin-fees', activeOn: ['admin-fees'] },
+            { label: 'Repart', routeName: 'admin-reparts', activeOn: ['admin-reparts'] },
             { label: 'Aruanne', routeName: 'admin-reports', activeOn: ['admin-reports'] }
           ]
         },

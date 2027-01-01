@@ -38,6 +38,7 @@ const routes = [
   { path: '/admin/members', name: 'admin-members', component: () => import('@/views/AdminMembersView.vue'), meta: { admin: true, page: 'MEMBERS' } },
   { path: '/admin/members/:id(\\d+)', name: 'admin-member', component: () => import('@/views/AdminMemberView.vue'), meta: { admin: true, page: 'MEMBERS' } },
   { path: '/admin/fees', name: 'admin-fees', component: () => import('@/views/AdminFeesView.vue'), meta: { admin: true, page: 'FEES' } },
+  { path: '/admin/reparts', name: 'admin-reparts', component: () => import('@/views/AdminRepartsView.vue'), meta: { admin: true, page: 'CLAIMS' } },
   { path: '/admin/invoices', name: 'admin-invoices', component: () => import('@/views/AdminInvoicesView.vue'), meta: { admin: true, page: 'INVOICES' } },
   { path: '/admin/events', name: 'admin-events', component: () => import('@/views/AdminEventsView.vue'), meta: { admin: true, page: 'EVENTS' } },
   { path: '/admin/events/:id', name: 'admin-event', component: () => import('@/views/AdminEventView.vue'), meta: { admin: true, page: 'EVENTS', cityListRoute: 'admin-events' } },

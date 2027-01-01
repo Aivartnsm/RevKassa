@@ -624,10 +624,15 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
   kõikjal "30-klubi". Teates on arv, summa ja allikas; link nõuetele lisandub F61-ga. Linnas, kus kuu on juba lisatud, on lehel
   hoiatus ja kinnitus on punane.
 
-- [ ] **F66 · Repart** (M) — vajab B62
+- [x] **F66 · Repart** (M) — vajab B62
   Linn, summa, seletus ja kuupäev → nimekiri. Rea saab eemaldada, summat ja teksti muuta, liikme juurde lisada (nt
   "(+kaaslane)"). "Lisa nõuded" kinnitusega; pärast "Võta tagasi", kuni leht on lahti.
   API: PLAN.md (`/api/admin/reparts`). `withoutResidenceCount > 0` → ütle, mitmel selle linna liikmel on elukoht märkimata.
+  Tehtud 01.01.2027: `views/AdminRepartsView.vue` (Finants → "Repart", õigus `CLAIMS`), `components/tables/RepartRows.vue`,
+  `utils/repart.js`. Kaaslane on eraldi rida täissummaga. Kui pärast nimekirja koostamist ülal summat, selgitust või kuupäeva
+  muudetakse, ei saa lisada enne, kui nimekiri on uuesti koostatud. Pärast "Võta tagasi" tuleb nimekiri koos muudatustega tagasi.
+  Kui lisamise vastus läks kaduma, ei lisa teine katse topelt (182) ja repardi saab ikka tagasi võtta. Nõuete leht loeb
+  aadressist ka otsingu (`?search=`).
 
 - [ ] **F67 · Üritused, konto ja maksed** (M) — vajab B63, B64
   Ürituse tekstid: tasud lähevad nõueteks. Liikme kontol üks saldo linna kohta ja selle all lahtised nõuded tähtajaga, baar kuude

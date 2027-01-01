@@ -98,14 +98,15 @@ export default {
   name: 'AdminClaimsView',
   components: { ClaimForm, ClaimsList, ConfirmModal },
   data() {
-    // The page "Liikmemaks" links to the claims it added by their source, the page "Võlad" to one member's claims
+    // The page "Liikmemaks" links to the claims it added by their source, "Repart" by their text, "Võlad" to one member's claims
     const source = String(this.$route.query.source || '')
+    const search = String(this.$route.query.search || '')
     return {
       canEdit: canEdit('CLAIMS'),
       views: CLAIM_VIEWS,
-      filters: { ...NO_FILTERS, view: 'ALL', memberId: memberIdFromQuery(this.$route.query.member) || '', source: source, sort: '', descending: false },
+      filters: { ...NO_FILTERS, view: 'ALL', memberId: memberIdFromQuery(this.$route.query.member) || '', source: source, search: search, sort: '', descending: false },
       sourceText: source,
-      searchText: '',
+      searchText: search,
       searchTimerId: null,
       members: [],
       cities: [],
