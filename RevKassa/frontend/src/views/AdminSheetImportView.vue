@@ -1,7 +1,7 @@
 <template>
   <main class="admin-page">
     <div class="page-header">
-      <h1>Laekuri import</h1>
+      <h1>Laekuri tabel</h1>
     </div>
 
     <p v-if="isLoading" class="text-muted" role="status">Laen…</p>
@@ -20,6 +20,7 @@
         <router-link :to="{ name: 'admin-members' }" class="btn btn-secondary">Liikmed</router-link>
       </div>
     </section>
+    <SheetComparison v-if="done" :done="done" :cities="activeCities" @event-ended="done = $event" @event-reload="load" />
 
     <template v-if="isReady && !done">
       <section class="card section" aria-labelledby="file-title">
@@ -52,13 +53,13 @@
               {{ plural(preview.unexpectedDifferenceCount, 'tulemus erineb', 'tulemust erineb') }} tabelist. Selgita need enne importi välja:
               pärast importi kehtib rakenduse arvutus.
             </p>
-            <SheetDifferencesTable :differences="unexpectedDifferences" />
+            <SheetDifferencesTable :rows="unexpectedDifferences.map(differenceRow)" />
             <p v-if="unexpectedDifferences.length < preview.unexpectedDifferenceCount" class="text-muted">Näha on esimesed {{ unexpectedDifferences.length }}.</p>
           </template>
           <details v-if="expectedDifferences.length > 0">
             <summary>Tabeli enda teadaolevad vead ({{ expectedDifferences.length }})</summary>
             <p class="text-muted details-text">Nendes kohtades arvutab tabel ise valesti: ta jätab saldost välja viimase nõude ega arvesta nimeta laekumist.</p>
-            <SheetDifferencesTable :differences="expectedDifferences" />
+            <SheetDifferencesTable :rows="expectedDifferences.map(differenceRow)" />
           </details>
         </section>
 
@@ -118,6 +119,7 @@ import AdminCityService from '@/api-services/AdminCityService'
 import AdminMemberService from '@/api-services/AdminMemberService'
 import AdminSheetImportService from '@/api-services/AdminSheetImportService'
 import FigureTiles from '@/components/common/FigureTiles.vue'
+import SheetComparison from '@/components/common/SheetComparison.vue'
 import SheetProblems from '@/components/common/SheetProblems.vue'
 import ConfirmModal from '@/components/modals/ConfirmModal.vue'
 import SheetDifferencesTable from '@/components/tables/SheetDifferencesTable.vue'
@@ -125,14 +127,15 @@ import SheetMembersTable from '@/components/tables/SheetMembersTable.vue'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, plural } from '@/utils/format'
 import {
-  chosenMemberId, countsText, duplicatesOnFoundAccounts, duplicateText, importRequest, isAccountChanged, keepChoices, MAX_FILE_BYTES
+  chosenMemberId, countsText, differenceRow, duplicatesOnFoundAccounts, duplicateText, importRequest, isAccountChanged, keepChoices,
+  MAX_FILE_BYTES
 } from '@/utils/sheetImport'
 
 const ERROR_ALREADY_IMPORTED = 178
 
 export default {
   name: 'AdminSheetImportView',
-  components: { ConfirmModal, FigureTiles, SheetDifferencesTable, SheetMembersTable, SheetProblems },
+  components: { ConfirmModal, FigureTiles, SheetComparison, SheetDifferencesTable, SheetMembersTable, SheetProblems },
   data() {
     return {
       isLoading: false,
@@ -276,6 +279,9 @@ export default {
     },
     countsText(memberCount, claimCount, receiptCount) {
       return countsText(memberCount, claimCount, receiptCount)
+    },
+    differenceRow(difference) {
+      return differenceRow(difference)
     },
     duplicateText(duplicate) {
       return duplicateText(duplicate)

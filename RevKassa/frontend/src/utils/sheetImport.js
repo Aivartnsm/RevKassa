@@ -64,6 +64,11 @@ export function differencePlace(difference) {
   return [difference.registerName, difference.label, difference.row === null ? '' : page + ', rida ' + difference.row].filter(Boolean).join(' · ')
 }
 
+// For SheetDifferencesTable
+export function differenceRow(difference) {
+  return { label: differenceLabel(difference), place: differencePlace(difference), sheet: difference.sheetValue, app: difference.appValue }
+}
+
 // ---- rows already in the app ----
 
 // "Kask, Anu · nõue 15,00 € 01.09.2026 (Liikmemaks) · tabelis rida 2"

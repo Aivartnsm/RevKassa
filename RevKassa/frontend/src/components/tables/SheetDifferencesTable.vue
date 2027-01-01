@@ -1,5 +1,5 @@
 <template>
-  <!-- Where the sheet's own result is not what the app calculates -->
+  <!-- What is not the same in the sheet and in the app -->
   <div class="table-card">
     <table class="data-table">
       <thead>
@@ -10,13 +10,13 @@
         </tr>
       </thead>
       <tbody>
-        <tr v-for="(difference, index) in differences" :key="index">
+        <tr v-for="(row, index) in rows" :key="index">
           <td>
-            <span class="label">{{ labelOf(difference) }}</span>
-            <span class="text-muted place">{{ placeOf(difference) }}</span>
+            <span class="label">{{ row.label }}</span>
+            <span class="text-muted place">{{ row.place }}</span>
           </td>
-          <td>{{ difference.sheetValue || '–' }}</td>
-          <td>{{ difference.appValue || '–' }}</td>
+          <td>{{ row.sheet || '–' }}</td>
+          <td>{{ row.app || '–' }}</td>
         </tr>
       </tbody>
     </table>
@@ -24,22 +24,13 @@
 </template>
 
 <script>
-import { differenceLabel, differencePlace } from '@/utils/sheetImport'
-
 export default {
   name: 'SheetDifferencesTable',
   props: {
-    differences: {
+    // [{ label, place, sheet, app }], all texts
+    rows: {
       type: Array,
       required: true
-    }
-  },
-  methods: {
-    labelOf(difference) {
-      return differenceLabel(difference)
-    },
-    placeOf(difference) {
-      return differencePlace(difference)
     }
   }
 }

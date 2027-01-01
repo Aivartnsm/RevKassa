@@ -642,9 +642,14 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
   kohta on hoiatus. Sama registrinimega kontot ei saa vahetada (server annaks 169). `meta.allCities`: linna vahetamine menüüs
   ei lae lehte uuesti. F69 tuleb samale lehele, kui import on tehtud.
 
-- [ ] **F69 · Võrdlus tabeliga** (M) — vajab B66
+- [x] **F69 · Võrdlus tabeliga** (M) — vajab B66
   Samal lehel pärast importi: laadi uus fail → "Kõik klapib" või erinevused kolmes rühmas (ainult tabelis, ainult rakenduses,
   muudetud) ja liikmed, kelle saldo erineb. Read saab märkida ja tabelist üle võtta; ainult rakenduses olevad read saab
   tabelisse kleepimiseks kopeerida, samuti baari kuusummad. Varasemate võrdluste nimekiri. "Lõpeta paralleelne kasutus" kinnitusega.
   API: PLAN.md (`/api/admin/import/checks` jt). `memberKnown = false` → rida ei saa märkida; `canTakeOver = false` → nupp kinni.
   `cityId` ainult uuel real, kui linna muudeti.
+  Tehtud 01.01.2027: `SheetComparison.vue` (lehel `AdminSheetImportView`, menüüs nüüd "Laekuri tabel"), `SheetCheckRows.vue`,
+  `SheetBarMonths.vue`, `CopyButton.vue`, `utils/sheetCheck.js`. Otsused: vaikimisi pole midagi märgitud; "ainult rakenduses" rea
+  märkimine tähendab kustutamist ja märkimata read lähevad kopeerimisele, nii ei saa sama rida korraga kustutada ja kopeerida.
+  Kopeeritud read on tabeli veergude järjekorras (nimi … kommentaar), kuupäev pp.kk.aaaa ja summa komaga. Baari kuusummad ainult
+  lõppenud kuude kohta, kuupäev kuu viimane päev. Sama faili uuesti võrdlemisel jäävad märgitud read alles, kui need pole muutunud.
