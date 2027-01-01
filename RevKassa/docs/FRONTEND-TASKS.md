@@ -636,7 +636,8 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
 
 - [ ] **F67 · Üritused, konto ja maksed** (M) — vajab B63, B64
   Ürituse tekstid: tasud lähevad nõueteks. Liikme kontol üks saldo linna kohta ja selle all lahtised nõuded tähtajaga, baar kuude
-  kaupa ning laekumised. Maksest teatamine jääb samaks. Arve eelvaates nõuded ja baar.
+  kaupa ning laekumised. Maksest teatamine jääb samaks. Arve eelvaates nõuded ja baar (tulevad kirja sisuga serverist).
+  API: `GET /api/me/claims` (B64). Maksete lehel kinnitamisel ja sisestamisel valikuline laekumise kuupäev (`receiptDate`, vaikimisi täna).
 
 - [x] **F68 · Tabeli import** (M) — vajab B65
   Süsteem → "Laekuri import" (ainult `ADMIN`): fail → eelvaade (mitu liiget, nõuet, laekumist; oletatud linnad ja kontode seosed

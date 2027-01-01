@@ -2,6 +2,7 @@ package ee.revkassa.controller.admin.payment;
 
 import ee.revkassa.controller.admin.payment.dto.AdminPaymentCreateRequestDto;
 import ee.revkassa.controller.admin.payment.dto.AdminPaymentDto;
+import ee.revkassa.controller.admin.payment.dto.PaymentConfirmRequestDto;
 import ee.revkassa.controller.admin.payment.dto.PaymentRejectRequestDto;
 import ee.revkassa.controller.common.CityParam;
 import ee.revkassa.infrastructure.error.ApiError;
@@ -65,9 +66,12 @@ public class AdminPaymentController {
     @PostMapping("/{paymentId}/confirm")
     @Operation(summary = "Confirm a pending payment: its amount goes to the member's balance",
             description = "Admin with a password session, after seeing the money in the bank. Writes exactly one PAYMENT "
-                    + "row to the ledger. Needs the X-XSRF-TOKEN header.")
+                    + "row to the ledger and makes a receipt from the city's bank, dated receiptDate (the day the money "
+                    + "arrived; left out: today). The body may be left out. Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Confirmed"),
+            @ApiResponse(responseCode = "400", description = "receiptDate not between 1990 and 2100 (103) or not a date (104)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Already confirmed or rejected (132), not an admin or "
@@ -79,8 +83,9 @@ public class AdminPaymentController {
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
     })
     public AdminPaymentDto confirmPayment(@PathVariable Long paymentId,
+                                          @RequestBody(required = false) @Valid PaymentConfirmRequestDto paymentConfirmRequest,
                                           @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
-        return paymentService.confirmPayment(paymentId, principal.memberId());
+        return paymentService.confirmPayment(paymentId, paymentConfirmRequest, principal.memberId());
     }
 
     @PostMapping("/{paymentId}/reject")
@@ -111,12 +116,12 @@ public class AdminPaymentController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Enter a payment to the city's account for a member, confirmed at once",
             description = "Admin with a password session, for money seen on the bank statement that nobody reported. "
-                    + "Saved as CONFIRMED with one PAYMENT ledger row. Works for deactivated members too (settling a "
+                    + "Saved as CONFIRMED with one PAYMENT ledger row and a receipt dated receiptDate (left out: today). Works for deactivated members too (settling a "
                     + "debt). Needs the X-XSRF-TOKEN header.")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Payment entered and confirmed"),
             @ApiResponse(responseCode = "400", description = "memberId or amountCents missing or not above 0, reference "
-                    + "over 140 characters (103) or the body cannot be read (104)",
+                    + "over 140 characters, receiptDate not between 1990 and 2100 (103) or the body cannot be read (104)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),

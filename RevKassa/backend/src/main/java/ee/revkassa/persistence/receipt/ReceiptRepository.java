@@ -1,6 +1,7 @@
 package ee.revkassa.persistence.receipt;
 
 import ee.revkassa.persistence.sheetimport.LedgerRow;
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -46,6 +47,11 @@ public interface ReceiptRepository extends JpaRepository<Receipt, Long> {
 
     @Query("select r from Receipt r where r.deletedAt is null and r.member.id in :memberIds order by r.position")
     List<Receipt> findOfMembers(Collection<Long> memberIds);
+
+    // One member's in one city, the newest first
+    @Query("select r from Receipt r where r.deletedAt is null and r.member.id = :memberId and r.city.id = :cityId "
+            + "order by r.receiptDate desc, r.position desc")
+    List<Receipt> findNewestOfMember(Long memberId, Long cityId, Limit limit);
 
     // All of them, to compare with the treasurer's sheet
     @Query("select new ee.revkassa.persistence.sheetimport.LedgerRow(r.id, r.version, r.member.id, r.city.id, r.position, r.amountCents, r.description, "

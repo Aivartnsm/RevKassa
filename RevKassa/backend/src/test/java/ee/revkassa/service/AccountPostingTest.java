@@ -72,7 +72,7 @@ class AccountPostingTest {
         payment.setCity(city);
         payment.setAmountCents(2500L);
 
-        AccountPosting posting = AccountPosting.payment(payment, admin);
+        AccountPosting posting = AccountPosting.payment(payment, null, admin);
 
         assertThat(posting.type()).isEqualTo(AccountEntryTypeEnum.PAYMENT);
         assertThat(posting.city()).isSameAs(city);
@@ -180,8 +180,8 @@ class AccountPostingTest {
             case PURCHASE -> new AccountPosting(member, city, type, amountCents, new Purchase(), null, null, null, "märkus", member);
             case PAYMENT -> new AccountPosting(member, city, type, amountCents, null, new Payment(), null, null, "märkus", admin);
             case MEMBERSHIP_CHARGE -> new AccountPosting(member, city, type, amountCents, null, null, new MembershipCharge(), null, "märkus", null);
-            case CLAIM -> new AccountPosting(member, city, type, amountCents, null, null, null, null, new Claim(), null, null, admin);
-            case RECEIPT -> new AccountPosting(member, city, type, amountCents, null, null, null, null, null, new Receipt(), null, admin);
+            case CLAIM -> new AccountPosting(member, city, type, amountCents, null, null, null, null, new Claim(), null, null, null, admin);
+            case RECEIPT -> new AccountPosting(member, city, type, amountCents, null, null, null, null, null, new Receipt(), null, null, admin);
             case EVENT_PARTICIPANT -> new AccountPosting(member, city, type, amountCents, null, null, null, new EventParticipant(), "märkus", admin);
         };
     }

@@ -11,6 +11,7 @@ import ee.revkassa.persistence.payment.Payment;
 import ee.revkassa.persistence.purchase.Purchase;
 import ee.revkassa.persistence.receipt.Receipt;
 
+import java.time.LocalDate;
 import java.util.Map;
 import java.util.Objects;
 
@@ -21,11 +22,12 @@ import java.util.Objects;
  * Create it with the method for the type; each task adds its own (fee waiver in B24, event fees in B29, ...).
  *
  * @param city      whose balance changes: the city of the purchase, payment, fee or event it comes from
+ * @param receiptDate only for a payment: the day the money arrived, null = the day it is posted
  * @param createdBy the member or admin who caused it; null only when the app itself posts (monthly fee job)
  */
 public record AccountPosting(Member member, City city, AccountEntryTypeEnum type, long amountCents, Purchase purchase,
                              Payment payment, MembershipCharge membershipCharge, EventParticipant eventParticipant, Claim claim,
-                             Receipt receipt, String note, Member createdBy) {
+                             Receipt receipt, LocalDate receiptDate, String note, Member createdBy) {
 
     public AccountPosting {
         Objects.requireNonNull(member, "member");
@@ -50,7 +52,7 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
     // Every type but CLAIM and RECEIPT
     public AccountPosting(Member member, City city, AccountEntryTypeEnum type, long amountCents, Purchase purchase, Payment payment,
                           MembershipCharge membershipCharge, EventParticipant eventParticipant, String note, Member createdBy) {
-        this(member, city, type, amountCents, purchase, payment, membershipCharge, eventParticipant, null, null, note, createdBy);
+        this(member, city, type, amountCents, purchase, payment, membershipCharge, eventParticipant, null, null, null, note, createdBy);
     }
 
     /**
@@ -71,9 +73,9 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
     /**
      * A payment an admin confirmed (or entered as confirmed): its whole amount to the payer's balance.
      */
-    public static AccountPosting payment(Payment payment, Member admin) {
+    public static AccountPosting payment(Payment payment, LocalDate receiptDate, Member admin) {
         return new AccountPosting(payment.getMember(), payment.getCity(), AccountEntryTypeEnum.PAYMENT, payment.getAmountCents(), null,
-                payment, null, null, null, admin);
+                payment, null, null, null, null, receiptDate, null, admin);
     }
 
     /**
@@ -120,7 +122,7 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
      */
     public static AccountPosting claim(Claim claim, long amountCents, String note, Member admin) {
         return new AccountPosting(claim.getMember(), claim.getCity(), AccountEntryTypeEnum.CLAIM, amountCents, null, null, null, null,
-                claim, null, note, admin);
+                claim, null, null, note, admin);
     }
 
     /**
@@ -128,7 +130,7 @@ public record AccountPosting(Member member, City city, AccountEntryTypeEnum type
      */
     public static AccountPosting receipt(Receipt receipt, long amountCents, String note, Member admin) {
         return new AccountPosting(receipt.getMember(), receipt.getCity(), AccountEntryTypeEnum.RECEIPT, amountCents, null, null, null, null,
-                null, receipt, note, admin);
+                null, receipt, null, note, admin);
     }
 
     // Exactly the link the type needs, no other

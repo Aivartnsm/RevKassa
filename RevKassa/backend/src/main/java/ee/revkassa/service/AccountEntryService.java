@@ -14,7 +14,6 @@ import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -63,15 +62,6 @@ public class AccountEntryService {
         }
         Slice<AccountEntry> entries = accountEntryRepository.findMemberEntries(memberId, cityId, PageRequest.of(page, PAGE_SIZE));
         return new AccountEntryPageDto(toAccountEntryDtos(entries.getContent()), page, entries.hasNext());
-    }
-
-    /**
-     * The member's rows in one city after one moment up to and including another, oldest first, described as in the app.
-     * Used for the balance lines of an invoice.
-     */
-    @Transactional(readOnly = true)
-    public List<AccountEntryDto> getMemberEntriesBetween(Long memberId, Long cityId, OffsetDateTime after, OffsetDateTime until) {
-        return toAccountEntryDtos(accountEntryRepository.findMemberEntriesBetween(memberId, cityId, after, until));
     }
 
     private List<AccountEntryDto> toAccountEntryDtos(List<AccountEntry> entries) {

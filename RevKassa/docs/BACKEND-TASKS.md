@@ -418,7 +418,7 @@ implementatsiooniplaan skilliga `skill-loo-backed-taski-implementatsiooni-plaan`
   Valmis, kui: võlts-`Mailer`-iga testid katavad numeratsiooni üle aastavahetuse, ebaõnnestunud
   aadressi, mis teisi ei peata, vahelejätmise põhjused, uuesti saatmise ja kirja sisu.
   Tehtud (kokku lepitud enne ehitamist):
-  - Read algavad viimasest **SENT** arvest, kuid mitte varem kui 60 päeva tagasi (`FAILED` arve algust ei nihuta).
+  - (Muudetud B64-s: read on lahtised nõuded ja baar, mitte saldo ajalugu.) Read algavad viimasest **SENT** arvest, kuid mitte varem kui 60 päeva tagasi (`FAILED` arve algust ei nihuta).
     Kirjas on **Algsaldo** (saldo perioodi alguses) + read + **Lõppsaldo** (= võlg), nii et read summeeruvad;
     ridade tekst on sama mis liikme saldo ajaloos (`AccountEntryService`).
   - Number: `YYYY-NNNN` Tallinna aja aasta järgi, `organisation` rea lukuga (kaks adminit ei saa sama numbrit);
@@ -974,11 +974,17 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   kustutatud või teisele liikmele või linna viidud nõuet üritus ei muuda; kui sellise osaleja tasu tõstetakse, tuleb vahe kohta uus
   nõue. Liige näeb ajaloos "Nõue · <üritus>" ja muutmise märkust.
 
-- [ ] **B64 · Liikme vaade, maksed ja arved** (M) — pärast B58
+- [x] **B64 · Liikme vaade, maksed ja arved** (M) — pärast B58
   `GET /api/me/claims`: liikme nõuded, ostud, laekumised ja saldo linna kaupa (ainult enda omad, ilma laekuri kommentaarita).
   Teatatud makse kinnitamine loob laekumise (allikas "Swed <linn>", kuupäev = laekumise päev); liige ei vali, mille eest maksab.
   Arve (B26) lähtub samast saldost ja loetleb lahtised nõuded tähtajaga ning baari kuude kaupa.
   Valmis, kui: testid katavad kinnitamise, tagasilükkamise, arve sisu (ridade jääk kokku = võlg) ja võõra liikme nõuete keelu.
+  Tehtud 01.01.2027 (`MemberClaimService`), skeem ei muutu. `GET /api/me/claims` näitab linna kaupa lahtisi nõudeid, tasumata baari
+  kuude kaupa ja 20 uusimat laekumist; tasutud nõuded on saldo ajaloos (`/api/me/entries`). Allikat, tehinguliiki ega kommentaari
+  liikmele ei saadeta. Laekumise tegi makse kinnitamine juba B57-st; uus on valikuline `receiptDate` (raha laekumise päev, vaikimisi
+  kinnitamise päev) kinnitamisel ja makse sisestamisel. Ekraanile tuleb see F67-s. Miinusega nõuded vähendavad võlga, aga neil
+  endil jääki pole, seega on nende osa liikmel `creditCents` ja arvel rida "Miinusega nõuded". Uuesti saadetud arve (sama number ja
+  tähtaeg) küsib seda, mida liige praegu võlgneb, sest esimene kiri temani ei jõudnud.
 
 - [x] **B65 · Tabeli import** (L) — pärast B56–B60
   Ainult `ADMIN`: `.xlsx` üleslaadimine (Apache POI, voogedastusega; fail ei jää serverisse) → **eelvaade**, mis midagi ei salvesta →

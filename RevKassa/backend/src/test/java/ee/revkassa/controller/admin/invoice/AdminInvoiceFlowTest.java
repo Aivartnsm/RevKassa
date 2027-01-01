@@ -1,5 +1,11 @@
 package ee.revkassa.controller.admin.invoice;
 
+import ee.revkassa.service.ClaimService;
+import ee.revkassa.service.ClaimData;
+import ee.revkassa.persistence.purchase.PurchaseStatusEnum;
+import ee.revkassa.persistence.purchase.PaymentMethodEnum;
+import ee.revkassa.persistence.purchase.Purchase;
+import ee.revkassa.persistence.claim.ClaimTypeEnum;
 import com.jayway.jsonpath.JsonPath;
 import ee.revkassa.testdata.Organisations;
 import ee.revkassa.infrastructure.mail.MailMessage;
@@ -36,6 +42,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.OffsetDateTime;
+import java.time.LocalDate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -82,6 +90,8 @@ class AdminInvoiceFlowTest {
     private AccountService accountService;
     @Autowired
     private MemberRepository memberRepository;
+    @Autowired
+    private ClaimService claimService;
     @Autowired
     private FakeMailer fakeMailer;
     @Autowired
@@ -326,57 +336,51 @@ class AdminInvoiceFlowTest {
     // ---- email content ----
 
     @Test
-    void email_linesStartAtMost60DaysBackAndAddUpToTheDebt() throws Exception {
+    void email_listsWhatIsLeftOfClaimsWithDueDates_addingUpToTheDebt() throws Exception {
         Member debtor = testSessions.createMember(MemberRoleEnum.MEMBER);
-        debtor.setDisplayName("Ridade Kontroll");
         moveClockTo("2030-04-01T09:00:00Z");
+        adjust(debtor, -400, "tasutud nõue");
         adjust(debtor, -500, "vana võlg");
         moveClockTo("2030-06-05T09:00:00Z");
         adjust(debtor, -1000, "uus võlg");
-        moveClockTo("2030-06-10T09:00:00Z");
-        adjust(debtor, 300, "osaline tasu");
-        moveClockTo("2030-06-15T09:00:00Z");
+        adjust(debtor, 700, "makse");
+        moveClockTo(START);
 
         send(debtor.getId()).andExpect(jsonPath("$[0].invoice.amountCents").value(1200));
 
-        List<String> lines = balanceLinesOf(fakeMailer.last());
-        assertThat(lines).hasSize(4);
-        assertLine(lines.get(0), "16.04.2030", "Algsaldo", "−5,00 €");
-        assertLine(lines.get(1), "05.06.2030", "Parandus · uus võlg", "−10,00 €");
-        assertLine(lines.get(2), "10.06.2030", "Parandus · osaline tasu", "3,00 €");
-        assertLine(lines.get(3), "15.06.2030", "Lõppsaldo", "−12,00 €");
+        assertThat(linesOf(fakeMailer.last())).containsExactly(
+                "Tähtaeg Maksta",
+                "vana võlg · osaliselt tasutud 22.04.2030 2,00 €",
+                "uus võlg 26.06.2030 10,00 €",
+                "Kokku 12,00 €");
+        assertThat(fakeMailer.last().htmlBody()).contains("vana võlg · osaliselt tasutud", "22.04.2030", "Kokku")
+                .doesNotContain("tasutud nõue");
     }
 
     @Test
-    void email_linesStartAtTheLastInvoiceThatReachedTheMember() throws Exception {
-        Member debtor = debtor("Teine Arve", 1000);
-        send(debtor.getId());
-        moveClockTo("2030-06-20T09:00:00Z");
-        adjust(debtor, -250, "pärast arvet");
-        moveClockTo("2030-06-25T09:00:00Z");
+    void email_listsTheUnpaidBarByMonth_withoutADueDate() throws Exception {
+        Member debtor = debtor("Baari Võlgnik", 300);
+        buy(debtor, 250, "2030-05-31T20:59:00Z"); // 23:59 on 31 May in Tallinn
+        buy(debtor, 400, "2030-05-31T21:01:00Z"); // 1 June in Tallinn
+        buy(debtor, 150, "2030-06-14T18:00:00Z");
 
-        send(debtor.getId()).andExpect(jsonPath("$[0].invoice.amountCents").value(1250));
+        send(debtor.getId()).andExpect(jsonPath("$[0].invoice.amountCents").value(1100));
 
-        List<String> lines = balanceLinesOf(fakeMailer.last());
-        assertThat(lines).hasSize(3);
-        assertLine(lines.get(0), "15.06.2030", "Algsaldo", "−10,00 €");
-        assertLine(lines.get(1), "20.06.2030", "Parandus · pärast arvet", "−2,50 €");
-        assertLine(lines.get(2), "25.06.2030", "Lõppsaldo", "−12,50 €");
+        assertThat(linesOf(fakeMailer.last())).containsExactly(
+                "Tähtaeg Maksta", "algvõlg 06.07.2030 3,00 €", "Baar · mai 2030 2,50 €", "Baar · juuni 2030 5,50 €", "Kokku 11,00 €");
     }
 
     @Test
-    void email_failedInvoiceDoesNotMoveTheStartOfTheLines() throws Exception {
-        Member debtor = debtor("Ebaõnnestunud Enne", 1000);
-        moveClockTo("2030-06-20T09:00:00Z");
-        fakeMailer.failNextSend();
-        send(debtor.getId()).andExpect(jsonPath("$[0].status").value("FAILED"));
-        moveClockTo("2030-06-25T09:00:00Z");
+    void email_withANegativeClaim_stillAddsUp() throws Exception {
+        Member debtor = debtor("Miinusega Nõue", 1000);
+        claimService.addClaim(new ClaimData(debtor.getId(), debtor.getHomeCity().getId(), -300, "Soodustus", LocalDate.of(2030, 6, 15),
+                null, null, null, null), ClaimTypeEnum.MANUAL, null, admin.getId());
+        forget();
 
-        send(debtor.getId()).andExpect(jsonPath("$[0].status").value("SENT"));
+        send(debtor.getId()).andExpect(jsonPath("$[0].invoice.amountCents").value(700));
 
-        // The debt was posted on 15.06, before the failed invoice: still listed
-        assertThat(balanceLinesOf(fakeMailer.last()))
-                .anySatisfy(line -> assertLine(line, "15.06.2030", "Parandus · algvõlg", "−10,00 €"));
+        assertThat(linesOf(fakeMailer.last())).containsExactly(
+                "Tähtaeg Maksta", "algvõlg 06.07.2030 10,00 €", "Miinusega nõuded −3,00 €", "Kokku 7,00 €");
     }
 
     // ---- resending ----
@@ -405,6 +409,20 @@ class AdminInvoiceFlowTest {
         assertThat(fakeMailer.last().to()).isEqualTo("parandatud-" + debtor.getId() + "@example.org");
         assertThat(fakeMailer.last().subject()).isEqualTo("Arve 2030-0001 · " + PAYEE);
         assertThat(invoicesOf(debtor)).hasSize(1);
+    }
+
+    // The first email never arrived, so the amount and the lines are today's
+    @Test
+    void resend_asksForWhatIsOwedNow() throws Exception {
+        Member debtor = debtor("Vahepeal Muutus", 900);
+        fakeMailer.failNextSend();
+        Long invoiceId = invoiceIdOf(send(debtor.getId()));
+        adjust(debtor, 500, "osa makstud");
+
+        resend(invoiceId).andExpect(jsonPath("$.amountCents").value(400)).andExpect(jsonPath("$.number").value("2030-0001"));
+
+        assertThat(linesOf(fakeMailer.last())).endsWith("Kokku 4,00 €");
+        assertThat(invoicesOf(debtor)).singleElement().extracting(Invoice::getAmountCents).isEqualTo(400L);
     }
 
     @Test
@@ -657,15 +675,25 @@ class AdminInvoiceFlowTest {
                 .getSingleResult();
     }
 
-    // The lines between "Saldo muutused" and the empty line after them
-    private static List<String> balanceLinesOf(MailMessage email) {
+    // The lines between "Mille eest" and the empty line after them, with single spaces between the columns
+    private static List<String> linesOf(MailMessage email) {
         List<String> lines = email.body().lines().toList();
-        int start = lines.indexOf("Saldo muutused") + 1;
-        return lines.subList(start, lines.subList(start, lines.size()).indexOf("") + start);
+        int start = lines.indexOf("Mille eest") + 1;
+        return lines.subList(start, lines.subList(start, lines.size()).indexOf("") + start).stream()
+                .map(line -> line.strip().replaceAll(" +", " ")).toList();
     }
 
-    private static void assertLine(String line, String date, String description, String amount) {
-        assertThat(line).startsWith(date + "  " + description).endsWith(" " + amount);
+    private void buy(Member member, long cents, String instant) {
+        Purchase purchase = new Purchase();
+        purchase.setMember(entityManager.getReference(Member.class, member.getId()));
+        purchase.setCity(member.getHomeCity());
+        purchase.setTotalCents(cents);
+        purchase.setStatus(PurchaseStatusEnum.COMPLETED);
+        purchase.setPaymentMethod(PaymentMethodEnum.BALANCE);
+        purchase.setCreatedAt(OffsetDateTime.parse(instant));
+        entityManager.persist(purchase);
+        accountService.post(AccountPosting.purchase(member, cents, purchase));
+        forget();
     }
 
     private void forget() {

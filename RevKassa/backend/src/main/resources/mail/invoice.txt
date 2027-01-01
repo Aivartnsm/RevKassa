@@ -12,8 +12,8 @@ IBAN:      [(${iban})]
 Selgitus:  Arve [(${number})]
 Summa:     [(${amount})]
 
-Saldo muutused
-[(${balanceLines})]
+Mille eest
+[(${claimLines})]
 
 Kui oled juba maksnud, teata maksest RevKassas (Konto → Teata maksest) ja admin kinnitab selle.
 See arve on maksenõue, mitte käibemaksuarve.

@@ -151,8 +151,8 @@ Arve e-kirjad
   kuupäevaga. Admin märgib liikmed (vaikimisi kõik, kellel on e-post ja kellele pole viimase
   7 päeva jooksul arvet saadetud), vaatab ühe kirja eelvaadet ja saadab.
 - Arve on maksenõue, mitte käibemaksuarve, ja **saldot ei muuda**. Sellel on number
-  (`2026-0001`, linna ja aasta kaupa), saatmise hetke võlasumma, saldo read eelmisest arvest alates
-  (kuni viimased 60 päeva) algsaldo ja lõppsaldoga (= võlg), maksetähtaeg (14 päeva) ja makseinfo: organisatsiooni nimi, IBAN ja
+  (`2026-0001`, linna ja aasta kaupa), saatmise hetke võlasumma, lahtised nõuded tähtajaga ja tasumata
+  baar kuude kaupa (jäägid kokku = võlg), maksetähtaeg (14 päeva) ja makseinfo: organisatsiooni nimi, IBAN ja
   selgitus "Arve 2026-0001" (mitte viitenumber).
 - Kirjad on **eesti keeles**, eesti vormingutega (`27,40 €`, `30.10.2026`, "Liikmemaks ·
   oktoober 2026"). Liige teatab maksest ikka rakenduses ja admin kinnitab selle tavapäraselt.
@@ -273,6 +273,7 @@ AI abiline (valikuline)
 | `POST /api/purchases?cityId=` | liige | `{lines:[{productId, quantity}]}` → ost selles linnas (ainult selle linna tooted, muidu 404) |
 | `POST /api/purchases/{id}/undo` | liige (oma, ≤10 min) / admin | võta ost tagasi |
 | `GET /api/me/entries?cityId=&page=` | liige | saldo ajalugu, iga rida linnaga (`cityId` puudub → kõik linnad) |
+| `GET /api/me/claims` | liige | linna kaupa `{cityId, cityName, balanceCents, creditCents, claims, barMonths, receipts}`: lahtised nõuded tähtajaga, tasumata baar kuude kaupa, 20 uusimat laekumist; laekuri kommentaari, allikat ja tehinguliiki pole (B64) |
 | `GET /api/me/favourites?cityId=` | liige | lemmiktoodete id-d selles linnas järjekorras |
 | `PUT /api/me/favourites?cityId=` | liige | `{productIds:[...]}` — asendab selle linna järjestatud nimekirja |
 | `GET /api/payments/details?cityId=` | liige | `{recipient, iban, description, cityId, cityName}` pangaülekande jaoks (puudub → tahvlis tahvli linn, mujal kodulinn; ka tahvlis võib valida teise linna) |
@@ -286,8 +287,8 @@ AI abiline (valikuline)
 | `POST /api/admin/stock/write-offs?cityId=` | admin | katki / aegunud |
 | `GET/PUT /api/admin/organisation?cityId=` | admin | `{name, iban, version}` — linna saaja nimi ja IBAN maksete ja arvete jaoks |
 | `GET /api/admin/payments?cityId=&status=PENDING` | admin | linna kinnitamist ootavad maksed |
-| `POST /api/admin/payments/{id}/confirm`, `/reject` | admin | otsusta makse üle |
-| `POST /api/admin/payments?cityId=` | admin | `{memberId, amountCents, reference}` → makse sellele linnale kohe `CONFIRMED` |
+| `POST /api/admin/payments/{id}/confirm`, `/reject` | admin | otsusta makse üle; kinnitamisel valikuline `{receiptDate}` = päev, mil raha laekus (vaikimisi täna) |
+| `POST /api/admin/payments?cityId=` | admin | `{memberId, amountCents, reference, receiptDate?}` → makse sellele linnale kohe `CONFIRMED` |
 | `GET/POST/PUT /api/admin/members?cityId=` | admin | liikmed ja rollid; `balanceCents` valitud linnas; laekuri andmed objektis `treasurer` (puudub = ei muutu; lugemiseks `MEMBERS` õigus); e-post võib puududa: siis ei teki PIN-i ega kutset (B56) |
 | `GET /api/admin/members/{id}/purchases?cityId=` | admin | liikme ostud, uuemad ees (tagasivõtmine: `POST /api/purchases/{id}/undo`) |
 | `POST /api/admin/members/{id}/pin` | admin | määra või lähtesta liikme PIN |

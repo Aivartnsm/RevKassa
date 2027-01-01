@@ -8,7 +8,6 @@ import ee.revkassa.controller.admin.invoice.dto.InvoicePreviewDto;
 import ee.revkassa.controller.admin.invoice.dto.InvoiceSendResultDto;
 import ee.revkassa.controller.admin.invoice.dto.InvoiceSendStatusEnum;
 import ee.revkassa.controller.admin.invoice.dto.InvoiceSkipReasonEnum;
-import ee.revkassa.controller.me.dto.AccountEntryDto;
 import ee.revkassa.infrastructure.config.ClockConfig;
 import ee.revkassa.infrastructure.config.RevkassaProperties;
 import ee.revkassa.infrastructure.error.Error;
@@ -26,6 +25,8 @@ import ee.revkassa.persistence.invoice.InvoiceStatusEnum;
 import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditTargetTypeEnum;
 import ee.revkassa.persistence.city.City;
+import ee.revkassa.persistence.claim.ClaimRepository;
+import ee.revkassa.persistence.claim.ClaimStatusEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.memberbalance.Debtor;
@@ -45,8 +46,12 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -57,8 +62,8 @@ import java.util.stream.Collectors;
  * Invoice emails (B26): a payment request for a member's debt in one city, to that city's IBAN. An invoice never changes a balance; the member reports
  * the payment in the app as usual. Each member is invoiced in a transaction of its own, so one bad address does not
  * stop the others. Numbers run per city and year ("2026-0001") under a lock on the city's organisation row, and a FAILED
- * invoice keeps its city and number when it is resent. The balance lines start at the last invoice that reached the member, at most 60 days
- * back. Logs carry ids and numbers only, never addresses or amounts.
+ * invoice keeps its city and number when it is resent. The lines are what is left of the
+ * member's claims and bar purchases in the city. Logs carry ids and numbers only, never addresses or amounts.
  */
 @Slf4j
 @Service
@@ -67,9 +72,12 @@ public class InvoiceService {
 
     public static final int PAGE_SIZE = 20;
 
-    static final Duration MAX_LINES_PERIOD = Duration.ofDays(60);
     static final Duration RECENTLY_INVOICED = Duration.ofDays(7);
     private static final String NUMBER_FORMAT = "%d-%04d";
+    private static final String BAR = "Baar · ";
+    private static final String PARTLY_SETTLED = " · osaliselt tasutud";
+    private static final String CREDIT = "Miinusega nõuded";
+    private static final DateTimeFormatter MONTH_FORMAT = DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("et"));
 
     private final InvoiceRepository invoiceRepository;
     private final InvoiceMapper invoiceMapper;
@@ -77,7 +85,7 @@ public class InvoiceService {
     private final MemberBalanceRepository memberBalanceRepository;
     private final OrganisationRepository organisationRepository;
     private final CityResolver cityResolver;
-    private final AccountEntryService accountEntryService;
+    private final ClaimRepository claimRepository;
     private final Mailer mailer;
     private final MailTemplates mailTemplates;
     private final RevkassaProperties properties;
@@ -148,8 +156,8 @@ public class InvoiceService {
     }
 
     /**
-     * Same city, number, amount, due date and balance lines as the first attempt, to the member's current address (the usual
-     * fix is a corrected email). Answers with the invoice also when the mail server fails again: then it is still FAILED
+     * Same city, number and due date as the first attempt, to the member's current address (the usual fix is a corrected
+     * email). The amount and the lines are what the member owes now: the first email never reached them. Answers with the invoice also when the mail server fails again: then it is still FAILED
      * with the new error.
      */
     @Transactional
@@ -157,8 +165,10 @@ public class InvoiceService {
         Invoice invoice = getValidInvoiceForUpdateBy(invoiceId);
         Organisation organisation = getConfiguredOrganisation(invoice.getCity());
         validateNotSent(invoice);
-        validateStillInDebt(invoice);
+        long balanceCents = findBalanceIn(invoice.getCity(), invoice.getMember());
+        validateStillInDebt(balanceCents);
         validateHasEmail(invoice.getMember());
+        invoice.setAmountCents(-balanceCents);
         invoice.setEmailTo(invoice.getMember().getEmail());
         send(invoice, organisation);
         recordInAuditLog(invoice, adminId, true);
@@ -265,32 +275,38 @@ public class InvoiceService {
         }
     }
 
-    /**
-     * The member's ledger rows in the city, from the city's last invoice that reached the member before this
-     * one (at most 60 days back) up to the moment this
-     * one was made. The closing balance is the debt; the opening balance is what the lines started from.
-     */
     private InvoiceEmail composeEmail(Invoice invoice, Organisation organisation) {
-        Long memberId = invoice.getMember().getId();
-        OffsetDateTime periodEnd = invoice.getCreatedAt();
-        OffsetDateTime periodStart = periodStartFor(invoice.getCity(), memberId, periodEnd);
-        List<AccountEntryDto> entries = accountEntryService.getMemberEntriesBetween(memberId, invoice.getCity().getId(), periodStart, periodEnd);
-        long entriesTotal = entries.stream().mapToLong(AccountEntryDto::getAmountCents).sum();
-        long openingBalanceCents = -invoice.getAmountCents() - entriesTotal;
         return new InvoiceEmail(invoice.getEmailTo(), invoice.getMember().getDisplayName(), invoice.getNumber(),
                 invoice.getAmountCents(), invoice.getDueDate(), organisation.getName(), organisation.getIban(),
-                periodStart, openingBalanceCents, entries, periodEnd);
+                createLines(invoice));
+    }
+
+    /**
+     * What is left of the member's claims in the city, in the order receipts cover them, and of the bar by month. Claims
+     * with a negative amount lower the debt but have nothing left themselves, so their part is a line of its own: the
+     * lines always add up to the invoice's amount.
+     */
+    private List<InvoiceLine> createLines(Invoice invoice) {
+        Long memberId = invoice.getMember().getId();
+        Long cityId = invoice.getCity().getId();
+        List<InvoiceLine> lines = new ArrayList<>();
+        claimRepository.findOpenClaims(memberId, cityId, true).forEach(claim -> lines.add(new InvoiceLine(
+                describe(claim.getDescription(), claim.getStatus()), claim.getDueDate(), claim.getRemainingCents())));
+        claimRepository.findOpenBarMonths(memberId, cityId, true).forEach(bar -> lines.add(new InvoiceLine(
+                describe(BAR + MONTH_FORMAT.format(YearMonth.parse(bar.getMonth())), bar.getStatus()), null, bar.getRemainingCents())));
+        long difference = invoice.getAmountCents() - lines.stream().mapToLong(InvoiceLine::amountCents).sum();
+        if (difference != 0) {
+            lines.add(new InvoiceLine(CREDIT, null, difference));
+        }
+        return lines;
+    }
+
+    private static String describe(String description, ClaimStatusEnum status) {
+        return status == ClaimStatusEnum.PARTLY_SETTLED ? description + PARTLY_SETTLED : description;
     }
 
     private MailMessage toMailMessage(InvoiceEmail email) {
         return mailTemplates.render(email.to(), email.subject(), "invoice", email.variables());
-    }
-
-    private OffsetDateTime periodStartFor(City city, Long memberId, OffsetDateTime periodEnd) {
-        OffsetDateTime earliest = periodEnd.minus(MAX_LINES_PERIOD);
-        return invoiceRepository.findLastSentCreatedAt(city.getId(), memberId, periodEnd)
-                .filter(lastSent -> lastSent.isAfter(earliest))
-                .orElse(earliest);
     }
 
     private InvoiceSendResultDto toSendResult(Invoice invoice) {
@@ -328,8 +344,8 @@ public class InvoiceService {
     }
 
     // A member who has paid the city meanwhile must not get an old payment request
-    private void validateStillInDebt(Invoice invoice) {
-        if (findBalanceIn(invoice.getCity(), invoice.getMember()) >= 0) {
+    private static void validateStillInDebt(long balanceCents) {
+        if (balanceCents >= 0) {
             throw new ForbiddenException(Error.MEMBER_NOT_IN_DEBT);
         }
     }

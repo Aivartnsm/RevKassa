@@ -415,7 +415,7 @@ Kui tasu on 0, rida ei kirjutata.
 | number | text not null | `YYYY-NNNN` linna ja aasta kaupa, unikaalne `(city_id, number)`; ka makse selgitus |
 | member_id | bigint not null FK member | |
 | email_to | text not null | kasutatud aadress, kopeeritud liikmelt |
-| amount_cents | bigint not null | > 0, võlg selles linnas saatmise hetkel (`-balance_cents`) |
+| amount_cents | bigint not null | > 0, võlg selles linnas saatmise hetkel (`-balance_cents`); uuesti saatmisel uuendatakse |
 | due_date | date not null | |
 | status | text not null | `SENT` \| `FAILED` |
 | error | text | SMTP viga, kui `FAILED` |

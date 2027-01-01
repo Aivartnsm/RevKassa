@@ -1,10 +1,9 @@
 package ee.revkassa.infrastructure.mail;
 
-import ee.revkassa.controller.me.dto.AccountEntryDto;
 import ee.revkassa.infrastructure.config.RevkassaProperties;
-import ee.revkassa.persistence.organisation.Organisation;
 import ee.revkassa.persistence.organisation.OrganisationRepository;
 import ee.revkassa.service.InvoiceEmail;
+import ee.revkassa.service.InvoiceLine;
 
 import java.io.IOException;
 import java.lang.reflect.Proxy;
@@ -12,10 +11,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Renders every email with sample data into HTML files that open in a browser (or IntelliJ's preview), with the
@@ -54,31 +51,19 @@ public final class MailPreviews {
         System.out.println("Email preview: " + file.toAbsolutePath());
     }
 
-    // Only findById is called: the organisation name for the footer
+    // Only findNames is called: the organisation name for the footer
     private static OrganisationRepository sampleOrganisationRepository() {
-        Organisation organisation = new Organisation();
-        organisation.setName("MTÜ Revelia");
         return (OrganisationRepository) Proxy.newProxyInstance(MailPreviews.class.getClassLoader(),
                 new Class<?>[]{OrganisationRepository.class},
-                (proxy, method, methodArgs) -> "findById".equals(method.getName()) ? Optional.of(organisation) : null);
+                (proxy, method, methodArgs) -> "findNames".equals(method.getName()) ? List.of("MTÜ Revelia") : null);
     }
 
     private static InvoiceEmail sampleInvoice() {
-        OffsetDateTime start = OffsetDateTime.parse("2026-11-01T10:00:00+02:00");
-        List<AccountEntryDto> entries = List.of(
-                entry(start.plusDays(2), "2 × Saku Originaal", -500),
-                entry(start.plusDays(5), "Makse · pangaülekanne", 1000),
-                entry(start.plusDays(9), "Liikmemaks · november 2026", -500),
-                entry(start.plusDays(14), "1 × Õllenaut IPA, 2 × Saku 0,0", -850));
+        List<InvoiceLine> lines = List.of(
+                new InvoiceLine("Liikmemaks · osaliselt tasutud", LocalDate.parse("2026-11-22"), 500),
+                new InvoiceLine("Jõulupidu 2026", LocalDate.parse("2026-12-20"), 1500),
+                new InvoiceLine("Baar · november 2026", null, 740));
         return new InvoiceEmail("kaspar@example.org", "Kaspar Kask", "2026-0004", 2740, LocalDate.parse("2026-12-14"),
-                "MTÜ Revelia", "EE382200221020145685", start, -1890, entries, start.plusDays(29));
-    }
-
-    private static AccountEntryDto entry(OffsetDateTime at, String description, long amountCents) {
-        AccountEntryDto entry = new AccountEntryDto();
-        entry.setCreatedAt(at);
-        entry.setDescription(description);
-        entry.setAmountCents(amountCents);
-        return entry;
+                "MTÜ Revelia", "EE382200221020145685", lines);
     }
 }

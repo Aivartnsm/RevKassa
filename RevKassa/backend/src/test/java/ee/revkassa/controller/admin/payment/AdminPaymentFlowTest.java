@@ -1,5 +1,8 @@
 package ee.revkassa.controller.admin.payment;
 
+import ee.revkassa.service.AccountService;
+import ee.revkassa.service.AccountPosting;
+import ee.revkassa.persistence.receipt.Receipt;
 import com.jayway.jsonpath.JsonPath;
 import ee.revkassa.persistence.accountentry.AccountEntry;
 import ee.revkassa.persistence.accountentry.AccountEntryTypeEnum;
@@ -26,6 +29,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.ZoneId;
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,6 +57,8 @@ class AdminPaymentFlowTest {
     private TestSessions testSessions;
     @Autowired
     private EntityManager entityManager;
+    @Autowired
+    private AccountService accountService;
 
     private Member member;
     private MockHttpSession memberSession;
@@ -148,6 +155,66 @@ class AdminPaymentFlowTest {
         send(get("/api/me/payments").param("status", "CONFIRMED"), memberSession)
                 .andExpect(jsonPath("$[0].paymentId").value(Math.toIntExact(paymentId)));
         send(get("/api/me/payments"), memberSession).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void confirm_makesAReceiptOfTheCitysBank_datedToday_coveringTheOldestClaims() throws Exception {
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1500, "vana võlg", admin));
+        accountService.post(AccountPosting.adjustment(member, member.getHomeCity(), -1000, "uus võlg", admin));
+        long paymentId = report(2000, "detsember");
+
+        send(post("/api/admin/payments/" + paymentId + "/confirm"), adminSession).andExpect(status().isOk());
+
+        Receipt receipt = receiptOfThisTest();
+        assertThat(receipt.getSource()).isEqualTo("Swed " + member.getHomeCity().getName());
+        assertThat(receipt.getAmountCents()).isEqualTo(2000);
+        assertThat(receipt.getDescription()).isEqualTo("detsember");
+        assertThat(receipt.getReceiptDate()).isEqualTo(LocalDate.now(ZoneId.of("Europe/Tallinn")));
+        mockMvc.perform(get("/api/me/claims").session(memberSession))
+                .andExpect(jsonPath("$[0].balanceCents").value(-500))
+                .andExpect(jsonPath("$[0].claims.length()").value(1))
+                .andExpect(jsonPath("$[0].claims[0].description").value("uus võlg"))
+                .andExpect(jsonPath("$[0].claims[0].remainingCents").value(500));
+    }
+
+    @Test
+    void confirmAndEnter_withTheDayTheMoneyArrived_dateTheReceipt() throws Exception {
+        long paymentId = report(2000, null);
+
+        sendJson(post("/api/admin/payments/" + paymentId + "/confirm"), adminSession, "{\"receiptDate\":\"2026-11-30\"}").andExpect(status().isOk());
+        assertThat(receiptOfThisTest().getReceiptDate()).isEqualTo("2026-11-30");
+
+        enter("{\"memberId\":" + admin.getId() + ",\"amountCents\":700,\"receiptDate\":\"2026-10-31\"}").andExpect(status().isCreated());
+        assertThat(entityManager.createQuery("select r.receiptDate from Receipt r where r.member.id = :id", LocalDate.class)
+                .setParameter("id", admin.getId()).getSingleResult()).isEqualTo("2026-10-31");
+    }
+
+    @Test
+    void confirm_withAWrongDate_returns400AndStaysPending() throws Exception {
+        long paymentId = report(2000, null);
+        String confirm = "/api/admin/payments/" + paymentId + "/confirm";
+
+        sendJson(post(confirm), adminSession, "{\"receiptDate\":\"0206-11-30\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(103));
+        sendJson(post(confirm), adminSession, "{\"receiptDate\":\"eile\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errorCode").value(104));
+
+        assertThat(ledgerRowsOf(paymentId)).isEmpty();
+    }
+
+    @Test
+    void reject_makesNoReceipt() throws Exception {
+        long paymentId = report(2000, null);
+
+        send(post("/api/admin/payments/" + paymentId + "/reject"), adminSession).andExpect(status().isOk());
+
+        assertThat(entityManager.createQuery("select count(r) from Receipt r where r.member.id = :id", Long.class)
+                .setParameter("id", member.getId()).getSingleResult()).isZero();
+    }
+
+    private Receipt receiptOfThisTest() {
+        return entityManager.createQuery("select r from Receipt r where r.member.id = :id", Receipt.class)
+                .setParameter("id", member.getId()).getSingleResult();
     }
 
     @Test

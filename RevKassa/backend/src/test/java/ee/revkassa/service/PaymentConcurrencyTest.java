@@ -85,7 +85,7 @@ class PaymentConcurrencyTest {
         Long paymentId = report();
         List<Callable<?>> tasks = new ArrayList<>();
         for (int i = 0; i < 6; i++) {
-            tasks.add(() -> decideOrError(() -> paymentService.confirmPayment(paymentId, admin.getId())));
+            tasks.add(() -> decideOrError(() -> paymentService.confirmPayment(paymentId, null, admin.getId())));
         }
 
         List<Object> results = runAtOnce(tasks);
@@ -100,7 +100,7 @@ class PaymentConcurrencyTest {
         Long paymentId = report();
         List<Callable<?>> tasks = new ArrayList<>();
         for (int i = 0; i < 3; i++) {
-            tasks.add(() -> decideOrError(() -> paymentService.confirmPayment(paymentId, admin.getId())));
+            tasks.add(() -> decideOrError(() -> paymentService.confirmPayment(paymentId, null, admin.getId())));
             tasks.add(() -> decideOrError(() -> paymentService.rejectPayment(paymentId, null, admin.getId())));
         }
 

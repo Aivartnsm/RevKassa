@@ -41,15 +41,18 @@ class ClaimRecorder {
     /**
      * Links the new row to its claim or receipt, making or changing that first. Purchases have none, and CLAIM and
      * RECEIPT rows already carry theirs.
+     *
+     * @param receiptDate the day a payment arrived; null = the row's own day
      */
-    void linkTo(AccountEntry entry) {
+    void linkTo(AccountEntry entry, LocalDate receiptDate) {
         switch (entry.getType()) {
             case PURCHASE, PURCHASE_REVERSAL, CLAIM, RECEIPT -> {
             }
-            case PAYMENT -> entry.setReceipt(addReceipt(entry, BANK_SOURCE_PREFIX + entry.getCity().getName(), entry.getPayment().getReference()));
+            case PAYMENT -> entry.setReceipt(addReceipt(entry, BANK_SOURCE_PREFIX + entry.getCity().getName(), entry.getPayment().getReference(),
+                    receiptDate != null ? receiptDate : dayOf(entry)));
             case ADJUSTMENT -> {
                 if (entry.getAmountCents() > 0) {
-                    entry.setReceipt(addReceipt(entry, CORRECTION_SOURCE, entry.getNote()));
+                    entry.setReceipt(addReceipt(entry, CORRECTION_SOURCE, entry.getNote(), dayOf(entry)));
                 } else {
                     entry.setClaim(addClaim(entry, ClaimTypeEnum.MANUAL, CORRECTION_SOURCE, entry.getNote()));
                 }
@@ -75,13 +78,13 @@ class ClaimRecorder {
         return claim.map(Claim::getAmountCents).filter(amountCents -> amountCents > 0).orElse(0L);
     }
 
-    private Receipt addReceipt(AccountEntry entry, String source, String description) {
+    private Receipt addReceipt(AccountEntry entry, String source, String description, LocalDate receiptDate) {
         Receipt receipt = new Receipt();
         receipt.setMember(entry.getMember());
         receipt.setCity(entry.getCity());
         receipt.setAmountCents(entry.getAmountCents());
         receipt.setDescription(description);
-        receipt.setReceiptDate(dayOf(entry));
+        receipt.setReceiptDate(receiptDate);
         receipt.setSource(source);
         receipt.setCreatedBy(entry.getCreatedBy());
         receipt.setCreatedAt(entry.getCreatedAt());

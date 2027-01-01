@@ -37,7 +37,7 @@ public class AccountService {
     @Transactional
     public long post(AccountPosting posting) {
         AccountEntry entry = createEntry(posting);
-        claimRecorder.linkTo(entry);
+        claimRecorder.linkTo(entry, posting.receiptDate());
         accountEntryRepository.save(entry);
         Long memberId = posting.member().getId();
         Long cityId = posting.city().getId();

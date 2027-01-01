@@ -19,15 +19,6 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
             + "where i.city.id = :cityId and i.number like :yearPrefix")
     Optional<Integer> findLastNumberOfYear(Long cityId, String yearPrefix);
 
-    // The start of the next invoice's balance lines: the city's last invoice that reached the member before the given
-    // moment
-    @Query("""
-            select max(i.createdAt) from Invoice i
-            where i.city.id = :cityId and i.member.id = :memberId
-              and i.status = ee.revkassa.persistence.invoice.InvoiceStatusEnum.SENT
-              and i.createdAt < :before""")
-    Optional<OffsetDateTime> findLastSentCreatedAt(Long cityId, Long memberId, OffsetDateTime before);
-
     // Each listed member's newest invoice from the city, whatever its status
     @Query("""
             select i from Invoice i

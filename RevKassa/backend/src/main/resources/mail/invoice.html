@@ -45,15 +45,19 @@
     </tr>
   </table>
 
-  <h2 style="margin: 0 0 8px; font-size: 17px; color: #0B0D0C;">Saldo muutused</h2>
+  <h2 style="margin: 0 0 8px; font-size: 17px; color: #0B0D0C;">Mille eest</h2>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"
          style="margin: 0 0 20px; font-size: 14px; border-collapse: collapse;">
-    <tr th:each="line : ${lines}" th:style="${line.balance} ? 'font-weight: bold;' : ''">
-      <td style="padding: 6px 10px 6px 0; border-bottom: 1px solid #E3E8E5; white-space: nowrap; color: #5F6B66;"
-          th:text="${line.date}">01.06.2030</td>
-      <td style="padding: 6px 10px 6px 0; border-bottom: 1px solid #E3E8E5;" th:text="${line.description}">Ost</td>
-      <td align="right" th:style="${line.negative} ? 'padding: 6px 0; border-bottom: 1px solid #E3E8E5; white-space: nowrap; color: #B3261E;' : 'padding: 6px 0; border-bottom: 1px solid #E3E8E5; white-space: nowrap; color: #0F7A3E;'"
-          th:text="${line.amount}">−3,00 €</td>
+    <tr style="color: #5F6B66;">
+      <td style="padding: 6px 10px 6px 0; border-bottom: 1px solid #E3E8E5;"></td>
+      <td style="padding: 6px 10px 6px 0; border-bottom: 1px solid #E3E8E5; white-space: nowrap;">Tähtaeg</td>
+      <td align="right" style="padding: 6px 0; border-bottom: 1px solid #E3E8E5; white-space: nowrap;">Maksta</td>
+    </tr>
+    <tr th:each="line : ${lines}" th:style="${line.total} ? 'font-weight: bold;' : ''">
+      <td style="padding: 6px 10px 6px 0; border-bottom: 1px solid #E3E8E5;" th:text="${line.description}">Liikmemaks</td>
+      <td style="padding: 6px 10px 6px 0; border-bottom: 1px solid #E3E8E5; white-space: nowrap; color: #5F6B66;" th:text="${line.dueDate}">01.06.2030</td>
+      <td align="right" style="padding: 6px 0; border-bottom: 1px solid #E3E8E5; white-space: nowrap;"
+          th:text="${line.amount}">3,00 €</td>
     </tr>
   </table>
 

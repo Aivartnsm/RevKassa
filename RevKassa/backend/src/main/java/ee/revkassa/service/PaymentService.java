@@ -2,6 +2,7 @@ package ee.revkassa.service;
 
 import ee.revkassa.controller.admin.payment.dto.AdminPaymentCreateRequestDto;
 import ee.revkassa.controller.admin.payment.dto.AdminPaymentDto;
+import ee.revkassa.controller.admin.payment.dto.PaymentConfirmRequestDto;
 import ee.revkassa.controller.admin.payment.dto.PaymentRejectRequestDto;
 import ee.revkassa.controller.payment.dto.PaymentCreateRequestDto;
 import ee.revkassa.controller.payment.dto.PaymentDetailsDto;
@@ -30,13 +31,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
 /**
  * Members pay by ordinary bank transfer to the organisation's IBAN and then report the payment here. A reported payment
  * is only PENDING: the balance and the ledger stay untouched until an admin sees the money in the bank and confirms it.
- * Confirming writes exactly one PAYMENT ledger row; an admin may also enter a payment as confirmed at once.
+ * Confirming writes exactly one PAYMENT ledger row, which makes a receipt dated the day the money arrived; what it covers
+ * follows from the order of the claims, nobody chooses it. An admin may also enter a payment as confirmed at once.
  * Deciding locks the payer's member row first (the same lock order as purchases), so two decisions on one payment
  * run one after the other and the second sees the first.
  * A payment belongs to the city whose IBAN it was paid to and changes the balance there; deciding never changes the city.
@@ -79,7 +82,7 @@ public class PaymentService {
         Payment payment = paymentRepository.save(
                 createPayment(member, getPaymentCity(member, deviceToken, cityId), request.getAmountCents(), request.getReference(),
                         PaymentStatusEnum.PENDING));
-        recordInAuditLog(memberId, AuditActionEnum.PAYMENT_REPORTED, payment);
+        recordInAuditLog(memberId, AuditActionEnum.PAYMENT_REPORTED, payment, null);
         log.info("Payment reported: paymentId={}, memberId={}, cityId={}", payment.getId(), memberId,
                 payment.getCity().getId());
         return paymentMapper.toPaymentDto(payment);
@@ -105,13 +108,14 @@ public class PaymentService {
     }
 
     @Transactional
-    public AdminPaymentDto confirmPayment(Long paymentId, Long adminId) {
+    public AdminPaymentDto confirmPayment(Long paymentId, PaymentConfirmRequestDto request, Long adminId) {
         Member payer = getValidMemberForUpdateBy(getValidPayerIdBy(paymentId));
         Member admin = getValidMemberBy(adminId);
         Payment payment = getValidPendingPaymentBy(paymentId);
         markDecided(payment, PaymentStatusEnum.CONFIRMED, admin, null);
-        accountService.post(AccountPosting.payment(payment, admin));
-        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_CONFIRMED, payment);
+        LocalDate receiptDate = request == null ? null : request.getReceiptDate();
+        accountService.post(AccountPosting.payment(payment, receiptDate, admin));
+        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_CONFIRMED, payment, receiptDate);
         log.info("Payment confirmed: paymentId={}, memberId={}, adminId={}", paymentId, payer.getId(), adminId);
         return paymentMapper.toAdminPaymentDto(payment);
     }
@@ -122,7 +126,7 @@ public class PaymentService {
         Member admin = getValidMemberBy(adminId);
         Payment payment = getValidPendingPaymentBy(paymentId);
         markDecided(payment, PaymentStatusEnum.REJECTED, admin, request == null ? null : clean(request.getNote()));
-        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_REJECTED, payment);
+        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_REJECTED, payment, null);
         log.info("Payment rejected: paymentId={}, memberId={}, adminId={}", paymentId, payer.getId(), adminId);
         return paymentMapper.toAdminPaymentDto(payment);
     }
@@ -137,8 +141,8 @@ public class PaymentService {
                 PaymentStatusEnum.CONFIRMED);
         markDecided(payment, PaymentStatusEnum.CONFIRMED, admin, null);
         paymentRepository.save(payment);
-        accountService.post(AccountPosting.payment(payment, admin));
-        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_ENTERED, payment);
+        accountService.post(AccountPosting.payment(payment, request.getReceiptDate(), admin));
+        recordInAuditLog(adminId, AuditActionEnum.PAYMENT_ENTERED, payment, request.getReceiptDate());
         log.info("Payment entered as confirmed: paymentId={}, memberId={}, cityId={}, adminId={}", payment.getId(),
                 payer.getId(), city.getId(), adminId);
         return paymentMapper.toAdminPaymentDto(payment);
@@ -147,12 +151,13 @@ public class PaymentService {
     // ---- helpers ----
 
     // Named by the payer, so the log can be searched by the member's name
-    private void recordInAuditLog(Long actorId, AuditActionEnum action, Payment payment) {
+    private void recordInAuditLog(Long actorId, AuditActionEnum action, Payment payment, LocalDate receiptDate) {
         auditLogService.record(actorId, AuditEntry.of(action)
                 .target(AuditTargetTypeEnum.PAYMENT, payment.getId(), payment.getMember().getDisplayName())
                 .details(new AuditDetails()
                         .addEuro("summa", payment.getAmountCents())
                         .add("selgitus", payment.getReference())
+                        .add("laekus", receiptDate == null ? null : AuditDetails.date(receiptDate))
                         .add("põhjus", payment.getDecisionNote()))
                 .city(payment.getCity()));
     }

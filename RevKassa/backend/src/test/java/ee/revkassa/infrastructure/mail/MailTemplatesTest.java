@@ -100,18 +100,18 @@ class MailTemplatesTest {
     }
 
     @Test
-    void invoice_htmlHasOneRowPerBalanceLine() {
+    void invoice_htmlHasOneRowPerLine() {
         List<Map<String, Object>> lines = List.of(
-                Map.of("date", "01.06.2030", "description", "Algsaldo", "amount", "0,00 €", "negative", false, "balance", true),
-                Map.of("date", "02.06.2030", "description", "Õlu", "amount", "−3,00 €", "negative", true, "balance", false),
-                Map.of("date", "15.06.2030", "description", "Lõppsaldo", "amount", "−3,00 €", "negative", true, "balance", true));
+                Map.of("description", "Õlu <b>", "dueDate", "", "amount", "1,00 €", "total", false),
+                Map.of("description", "Jõulupidu", "dueDate", "02.06.2030", "amount", "2,00 €", "total", false),
+                Map.of("description", "Kokku", "dueDate", "", "amount", "3,00 €", "total", true));
         MailMessage email = render("invoice", Map.of("memberName", "Mari Tamm", "number", "2030-0001", "amount", "3,00 €",
                 "dueDate", "29.06.2030", "payeeName", "MTÜ Revelia", "iban", "EE38 2200 2210 2014 5685",
-                "balanceLines", "LINES", "lines", lines));
+                "claimLines", "LINES", "lines", lines));
 
-        assertThat(email.body()).contains("Saldo muutused\nLINES\n").contains("Selgitus:  Arve 2030-0001\n");
-        assertThat(email.htmlBody().split("<tr style=\"font-weight: bold;\">", -1)).hasSize(3);
-        assertThat(email.htmlBody()).contains(">Õlu</td>").contains("color: #B3261E;").contains(">Ava RevKassa</a>");
+        assertThat(email.body()).contains("Mille eest\nLINES\n").contains("Selgitus:  Arve 2030-0001\n");
+        assertThat(email.htmlBody().split("<tr style=\"font-weight: bold;\">", -1)).hasSize(2);
+        assertThat(email.htmlBody()).contains(">Õlu &lt;b&gt;</td>").contains(">02.06.2030</td>").contains(">Ava RevKassa</a>");
     }
 
     private MailMessage render(String template, Map<String, Object> variables) {

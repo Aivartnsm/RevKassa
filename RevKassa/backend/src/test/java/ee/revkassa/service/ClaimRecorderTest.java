@@ -74,7 +74,7 @@ class ClaimRecorderTest {
         payment.setReportedAt(OffsetDateTime.now());
         entityManager.persist(payment);
 
-        accountService.post(AccountPosting.payment(payment, admin));
+        accountService.post(AccountPosting.payment(payment, null, admin));
 
         assertThat(query("select r.amountCents || ' ' || r.source || ' ' || r.description from Receipt r where r.member.id = :id"))
                 .containsExactly("2000 Swed " + member.getHomeCity().getName() + " detsember");
