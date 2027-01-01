@@ -13,11 +13,11 @@
     <p v-if="loadError" class="alert-danger" role="alert">{{ loadError }}</p>
     <p v-if="pageError" class="alert-danger" role="alert">{{ pageError }}</p>
 
-    <!-- A payment the admin saw on the bank statement or got in cash: confirmed at once -->
+    <!-- A payment the admin saw on the bank statement: confirmed at once -->
     <form v-if="isFormOpen" class="panel payment-form" novalidate @submit.prevent="createPayment">
       <div class="form-intro">
         <strong>Makse, mille admin kohe kinnitab</strong>
-        <span class="text-muted">Nt ülekanne, mida nägid pangas enne, kui liige jõudis sellest teatada, või sularaha. Saldo uueneb kohe.</span>
+        <span class="text-muted">Nt ülekanne, mida nägid pangas enne, kui liige jõudis sellest teatada. Saldo uueneb kohe. Sularaha lisa Laekumiste lehel, kus saab valida allika.</span>
       </div>
       <label class="field field--member">
         Liige
@@ -34,6 +34,10 @@
       <label class="field field--reference">
         Selgitus (valikuline)
         <input v-model.trim="newPayment.reference" class="input-compact" maxlength="140" placeholder="nt panga väljavõte 16.10">
+      </label>
+      <label class="field field--date">
+        Laekus panka
+        <input v-model="newPayment.receiptDate" class="input-compact" type="date" :max="today" :aria-invalid="formInvalidField === 'receiptDate'">
       </label>
       <p v-if="formError" class="form-error form-message" role="alert">{{ formError }}</p>
       <div class="form-buttons">
@@ -66,6 +70,12 @@
           </div>
         </div>
         <div v-else-if="canEdit" class="row-buttons">
+          <label class="field field--date">
+            Laekus panka
+            <input class="input-compact" type="date" :max="today" :value="receiptDateOf(payment)" :disabled="decidingId !== null"
+                   :aria-label="'Laekus panka: ' + payment.memberName" :aria-invalid="invalidDateId === payment.paymentId"
+                   @input="receiptDates[payment.paymentId] = $event.target.value">
+          </label>
           <button type="button" class="btn btn-secondary" :disabled="decidingId !== null" @click="startReject(payment)">Lükka tagasi</button>
           <button type="button" class="btn btn-primary btn-confirm" :disabled="decidingId !== null" @click="confirm(payment)">Kinnita</button>
         </div>
@@ -85,6 +95,8 @@
 import AdminMemberService from '@/api-services/AdminMemberService'
 import AdminPaymentService from '@/api-services/AdminPaymentService'
 import { canEdit } from '@/utils/adminRights'
+import { receiptDateProblem } from '@/utils/claims'
+import { todayInTallinn } from '@/utils/dateRanges'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { PAYMENTS_CHANGED_EVENT } from '@/utils/events'
 import { formatDate, formatEuro, parseEuroInput } from '@/utils/format'
@@ -108,8 +120,12 @@ export default {
       decidingId: null,
       rejectingId: null,
       rejectNote: '',
+      today: todayInTallinn(),
+      // The dates the admin changed, by payment id; the others arrived today
+      receiptDates: {},
+      invalidDateId: null,
       isFormOpen: false,
-      newPayment: { memberId: null, amount: '', reference: '' },
+      newPayment: { memberId: null, amount: '', reference: '', receiptDate: '' },
       isCreating: false,
       formError: '',
       formInvalidField: ''
@@ -129,8 +145,18 @@ export default {
         .catch(error => this.loadError = getErrorMessageFor(error))
         .finally(() => this.isLoading = false)
     },
+    receiptDateOf(payment) {
+      return this.receiptDates[payment.paymentId] ?? this.today
+    },
+    // An unchanged date is left to the server, so a page open over midnight does not send yesterday
     confirm(payment) {
-      this.decide(payment, AdminPaymentService.confirmPayment(payment.paymentId), 'kinnitatud')
+      const receiptDate = this.receiptDates[payment.paymentId] ?? null
+      this.pageError = receiptDate === null ? '' : receiptDateProblem(receiptDate)
+      this.invalidDateId = this.pageError === '' ? null : payment.paymentId
+      if (this.pageError !== '') {
+        return
+      }
+      this.decide(payment, AdminPaymentService.confirmPayment(payment.paymentId, receiptDate), 'kinnitatud')
     },
     startReject(payment) {
       this.rejectingId = payment.paymentId
@@ -142,7 +168,7 @@ export default {
     },
     openPaymentForm() {
       this.isFormOpen = true
-      this.newPayment = { memberId: null, amount: '', reference: '' }
+      this.newPayment = { memberId: null, amount: '', reference: '', receiptDate: todayInTallinn() }
       this.formError = ''
       this.formInvalidField = ''
       if (this.members.length === 0) {
@@ -153,14 +179,21 @@ export default {
     },
     createPayment() {
       const amountCents = parseEuroInput(this.newPayment.amount)
-      this.formInvalidField = this.newPayment.memberId === null ? 'member' : (amountCents === null || amountCents === 0 ? 'amount' : '')
-      this.formError = { member: 'Vali liige.', amount: 'Sisesta summa eurodes, nt 20,00.', '': '' }[this.formInvalidField]
+      const dateProblem = receiptDateProblem(this.newPayment.receiptDate)
+      if (this.newPayment.memberId === null) {
+        this.formInvalidField = 'member'
+      } else if (amountCents === null || amountCents === 0) {
+        this.formInvalidField = 'amount'
+      } else {
+        this.formInvalidField = dateProblem === '' ? '' : 'receiptDate'
+      }
+      this.formError = { member: 'Vali liige.', amount: 'Sisesta summa eurodes, nt 20,00.', receiptDate: dateProblem, '': '' }[this.formInvalidField]
       if (this.formError !== '') {
         return
       }
       this.isCreating = true
       const reference = this.newPayment.reference === '' ? null : this.newPayment.reference
-      AdminPaymentService.createPayment({ memberId: this.newPayment.memberId, amountCents: amountCents, reference: reference })
+      AdminPaymentService.createPayment({ memberId: this.newPayment.memberId, amountCents: amountCents, reference: reference, receiptDate: this.newPayment.receiptDate })
         .then(response => {
           this.successMessage = 'Makse sisestatud ja kinnitatud: ' + response.data.memberName + ' · '
             + formatEuro(response.data.amountCents) + '. Saldo uuenes.'
@@ -250,6 +283,10 @@ export default {
   flex: 0 1 140px;
 }
 
+.field--date {
+  flex: 0 1 170px;
+}
+
 .field--reference {
   flex: 3 1 240px;
 }
@@ -299,7 +336,15 @@ export default {
 
 .row-buttons {
   display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 8px;
+}
+
+/* A fixed width, so that the buttons stay on the same line */
+.row-buttons .field--date {
+  flex: 0 0 auto;
+  width: 160px;
 }
 
 .btn-confirm {

@@ -9,6 +9,10 @@ export default {
   getEntries(page) {
     return axios.get('/api/me/entries', { params: { page: page } })
   },
+  // What is owed, per city: [{ cityId, cityName, balanceCents, creditCents, claims, barMonths, receipts }]
+  getClaims() {
+    return axios.get('/api/me/claims')
+  },
   // 204; wrong current PIN 143, PIN taken 144, same as current 145, too many tries 429
   changePin(currentPin, newPin) {
     return axios.put('/api/me/pin', { currentPin: currentPin, newPin: newPin })

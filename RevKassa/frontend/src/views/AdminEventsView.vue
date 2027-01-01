@@ -6,7 +6,7 @@
     </div>
     <p v-if="canEdit" class="text-muted intro">
       Loo üritus, määra osalustasu iga liikmetaseme jaoks ja ava registreerimine – liikmed saavad ise rakenduses
-      registreeruda, sina saad lisada ja eemaldada. Osalustasu läheb osaleja saldole, kui võtad tasud.
+      registreeruda, sina saad lisada ja eemaldada. Kui võtad tasud, lisatakse igale osalejale nõue.
     </p>
 
     <section v-if="isFormOpen" class="panel" aria-label="Uus üritus">

@@ -86,7 +86,7 @@
     <ConfirmModal v-if="participantToRemove" title="Eemaldada osaleja?" :is-danger="true" :is-busy="isBusy"
                   :text="removeText" confirm-label="Eemalda" @event-confirm="remove" @event-cancel="participantToRemove = null" />
     <ConfirmModal v-if="isChargeConfirmOpen" title="Võtta tasud?" :is-busy="isBusy"
-                  :text="plural(event.unchargedCount, 'osaleja', 'osalejat') + ' saldolt võetakse kokku ' + formatEuro(event.unchargedCents) + '. Hiljem lisatud osalejate tasud saab võtta uuesti.'"
+                  :text="plural(event.unchargedCount, 'osaleja saab', 'osalejat saavad') + ' nõude, kokku ' + formatEuro(event.unchargedCents) + '. Tähtaeg on ' + chargeDueDate + '. Hiljem lisatud osalejate tasud saab võtta uuesti.'"
                   confirm-label="Võta tasud" @event-confirm="charge" @event-cancel="isChargeConfirmOpen = false" />
   </section>
 </template>
@@ -96,10 +96,11 @@ import AdminEventService from '@/api-services/AdminEventService'
 import AdminMemberService from '@/api-services/AdminMemberService'
 import StatusPill from '@/components/common/StatusPill.vue'
 import ConfirmModal from '@/components/modals/ConfirmModal.vue'
+import { dueDateFor } from '@/utils/claims'
 import { todayInTallinn } from '@/utils/dateRanges'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { feeInPeriod, periodOn } from '@/utils/eventFees'
-import { centsToEuroInput, formatEuro, parseEuroInput, plural } from '@/utils/format'
+import { centsToEuroInput, formatDate, formatEuro, parseEuroInput, plural } from '@/utils/format'
 
 const MAX_FEE_CENTS = 1000000
 
@@ -157,10 +158,14 @@ export default {
     selectedFeesCents() {
       return this.candidates.filter(member => this.selectedIds.includes(member.memberId)).reduce((sum, member) => sum + this.feeFor(member), 0)
     },
+    // The server counts it the same way from today
+    chargeDueDate() {
+      return formatDate(dueDateFor(todayInTallinn()))
+    },
     removeText() {
       const participant = this.participantToRemove
       return participant.displayName + ' eemaldatakse üritusest.' + (participant.charged
-        ? ' Võetud tasu ' + formatEuro(participant.feeCents) + ' tagastatakse saldole.' : '')
+        ? ' Tema tasu nõue kustutatakse; juba makstud raha jääb tema saldole.' : '')
     }
   },
   methods: {
@@ -201,7 +206,7 @@ export default {
       this.feeEdit = { amount: centsToEuroInput(participant.feeCents), note: '', error: '' }
       this.clearMessages()
     },
-    // A charged fee is corrected on the balance at once, with the note
+    // A charged fee's claim changes too, with the note
     saveFee(participant) {
       const feeCents = parseEuroInput(this.feeEdit.amount)
       if (feeCents === null || feeCents > MAX_FEE_CENTS) {
@@ -226,7 +231,7 @@ export default {
     charge() {
       const cents = this.event.unchargedCents
       this.run(AdminEventService.changeStatus(this.event.eventId, 'charge'), response => {
-        this.successMessage = 'Tasud võetud: ' + formatEuro(cents) + ' osalejate saldodelt.'
+        this.successMessage = 'Tasud võetud: osalejatele lisati nõuded, kokku ' + formatEuro(cents) + '.'
         this.isChargeConfirmOpen = false
         this.$emit('event-updated', response.data)
       }, () => this.isChargeConfirmOpen = false)

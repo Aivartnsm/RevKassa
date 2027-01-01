@@ -13,8 +13,10 @@
                  :aria-label="hasManyCities ? 'Saldo: ' + balance.cityName : 'Saldo'">
           <div class="balance-heading">{{ headingOf(balance) }}{{ hasManyCities ? ' · ' + balance.cityName : '' }}</div>
           <div class="balance-amount">{{ formatEuro(Math.abs(balance.balanceCents)) }}</div>
-          <div class="text-muted balance-note">Sisaldab oste (ka külalistele), liikmemaksu ja ürituste tasusid.</div>
+          <div class="text-muted balance-note">Sisaldab oste (ka külalistele), liikmemaksu, ürituste tasusid ja teisi nõudeid.</div>
         </section>
+        <MemberClaims v-if="claimsIn(balance.cityId)" :city-claims="claimsIn(balance.cityId)"
+                      :city-name="hasManyCities ? balance.cityName : ''" />
         <PaymentPanel :city-id="balance.cityId" :city-name="hasManyCities ? balance.cityName : ''"
                       @event-reported="addPendingPayment" />
       </template>
@@ -81,6 +83,7 @@
 <script>
 import MeService from '@/api-services/MeService'
 import PaymentService from '@/api-services/PaymentService'
+import MemberClaims from '@/components/common/MemberClaims.vue'
 import PaymentPanel from '@/components/common/PaymentPanel.vue'
 import ChangePasswordForm from '@/components/forms/ChangePasswordForm.vue'
 import ChangePinForm from '@/components/forms/ChangePinForm.vue'
@@ -95,10 +98,12 @@ const REJECTED_SHOWN = 3
 
 export default {
   name: 'AccountView',
-  components: { ChangePasswordForm, ChangePinForm, PaymentPanel },
+  components: { ChangePasswordForm, ChangePinForm, MemberClaims, PaymentPanel },
   data() {
     return {
       balances: [],
+      // What each balance is made of, one item per city with any rows
+      claims: [],
       pendingPayments: [],
       rejectedPayments: [],
       entries: [],
@@ -117,14 +122,15 @@ export default {
     }
   },
   methods: {
-    // A fresh balance, the pending payments and the first page of history together
+    // A fresh balance, what it is made of, the pending payments and the first page of history together
     load() {
       this.isLoading = true
       this.loadError = ''
       Promise.all([MeService.getMe(), PaymentService.getMyPayments('PENDING'), PaymentService.getMyPayments('REJECTED'),
-        MeService.getEntries(0)])
-        .then(([me, pending, rejected, entries]) => {
+        MeService.getEntries(0), MeService.getClaims()])
+        .then(([me, pending, rejected, entries, claims]) => {
           saveSession(me.data)
+          this.claims = claims.data
           this.pendingPayments = pending.data
           this.rejectedPayments = rejected.data.slice(0, REJECTED_SHOWN)
           this.setEntries(entries.data, false)
@@ -138,6 +144,9 @@ export default {
         .then(response => this.setEntries(response.data, true))
         .catch(error => this.loadError = getErrorMessageFor(error))
         .finally(() => this.isLoading = false)
+    },
+    claimsIn(cityId) {
+      return this.claims.find(cityClaims => cityClaims.cityId === cityId)
     },
     toneOf(balance) {
       if (balance.balanceCents < 0) {

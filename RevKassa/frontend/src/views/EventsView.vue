@@ -2,7 +2,7 @@
   <main class="events-page">
     <h1>Üritused</h1>
     <p class="text-muted intro">
-      Registreerudes lisatakse osalustasu sinu saldole, kui admin tasud võtab – summa sõltub sinu liikmetasemest.
+      Osalustasu lisatakse sulle nõudena, kui admin tasud võtab – summa sõltub sinu liikmetasemest.
       Loobuda saab ainult admini kaudu.
     </p>
 
@@ -30,7 +30,9 @@
 
         <template v-if="event.signedUp">
           <p class="text-muted">
-            {{ event.charged ? 'Tasu on saldolt võetud.' : 'Tasu lisatakse saldole, kui admin tasud võtab.' }}
+            <template v-if="event.feeCents > 0">
+              {{ event.charged ? 'Tasu on lisatud nõudena, vaata Konto lehelt.' : 'Tasu lisatakse nõudena, kui admin tasud võtab.' }}
+            </template>
             Loobumiseks võta ühendust adminiga.
           </p>
         </template>
@@ -38,7 +40,7 @@
           <p v-if="isPinSession" class="pin-hint">Registreerumiseks logi oma seadmes sisse e-posti ja parooliga.</p>
           <div v-else-if="confirmingId === event.eventId" class="confirm-box">
             <p>
-              Tasu <strong>{{ event.feeCents === 0 ? '0 €' : formatEuro(event.feeCents) }}</strong> lisatakse sinu saldole ({{ event.cityName }}),
+              Tasu <strong>{{ event.feeCents === 0 ? '0 €' : formatEuro(event.feeCents) }}</strong> lisatakse sulle nõudena ({{ event.cityName }}),
               kui admin tasud võtab. Registreerumist saad tühistada ainult admini kaudu.
             </p>
             <div class="confirm-buttons">

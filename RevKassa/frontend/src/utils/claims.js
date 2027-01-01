@@ -1,4 +1,4 @@
-import { addDaysToDay } from '@/utils/dateRanges'
+import { addDaysToDay, todayInTallinn } from '@/utils/dateRanges'
 import { centsToEuroInput, parseSignedEuroInput } from '@/utils/format'
 
 // A claim is due this many days after its date (the server's revkassa.claim.due-days)
@@ -154,6 +154,14 @@ export function claimRequest(form, memberId) {
 // Kept from a claim just added, so the next one is quick to enter
 export function formAfterAdding(form) {
   return { ...form, memberIds: [], amount: '' }
+}
+
+// The day a payment reached the bank: '' or what is wrong with it
+export function receiptDateProblem(date, today = todayInTallinn()) {
+  if (!isInRange(date)) {
+    return 'Kontrolli laekumise kuupäeva.'
+  }
+  return date > today ? 'Laekumise kuupäev ei saa olla tulevikus.' : ''
 }
 
 // Also for a receipt's date; ISO dates compare as text

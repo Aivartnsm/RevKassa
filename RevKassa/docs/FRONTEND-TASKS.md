@@ -634,10 +634,15 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
   Kui lisamise vastus läks kaduma, ei lisa teine katse topelt (182) ja repardi saab ikka tagasi võtta. Nõuete leht loeb
   aadressist ka otsingu (`?search=`).
 
-- [ ] **F67 · Üritused, konto ja maksed** (M) — vajab B63, B64
+- [x] **F67 · Üritused, konto ja maksed** (M) — vajab B63, B64
   Ürituse tekstid: tasud lähevad nõueteks. Liikme kontol üks saldo linna kohta ja selle all lahtised nõuded tähtajaga, baar kuude
   kaupa ning laekumised. Maksest teatamine jääb samaks. Arve eelvaates nõuded ja baar (tulevad kirja sisuga serverist).
   API: `GET /api/me/claims` (B64). Maksete lehel kinnitamisel ja sisestamisel valikuline laekumise kuupäev (`receiptDate`, vaikimisi täna).
+  Tehtud 02.01.2027. `MemberClaims.vue` ja `utils/memberClaims.js`: iga linna saldo all "Mille eest" – lahtised nõuded (üle tähtaja
+  punasega), baar kuude kaupa ja "Miinusega nõuded", mis kokku annavad võla; üle 7 rea korral näidatakse 6 ja "Näita kõiki".
+  Laekumised (20 viimast) on kokku pandud. Nõuded on serveri järjekorras: makse katab enne need, mis lisati varem, mitte vanema
+  kuupäevaga. Maksete lehel "Laekus panka" igal real ja vormil; tulevikukuupäeva ei lubata; muutmata kuupäev jääb kinnitamisel
+  serveri otsustada. Sularaha suunab vorm Laekumiste lehele, sest makse läheb alati kirja pangaülekandena. Arve eelvaade muutmist ei vajanud.
 
 - [x] **F68 · Tabeli import** (M) — vajab B65
   Süsteem → "Laekuri import" (ainult `ADMIN`): fail → eelvaade (mitu liiget, nõuet, laekumist; oletatud linnad ja kontode seosed

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  claimColumns, claimFormFor, claimParams, claimRequest, findClaimProblem, formAfterAdding, isOverdue, nextSort, statusesOf, withClaimDate
+  claimColumns, claimFormFor, claimParams, claimRequest, findClaimProblem, formAfterAdding, isOverdue, nextSort, receiptDateProblem, statusesOf,
+  withClaimDate
 } from './claims'
 
 const FORM = { memberIds: [1, 2], amount: '15', description: ' Kommers ', claimDate: '2026-12-30', dueDate: '2027-01-20', source: '', transactionType: ' ', note: ' ' }
@@ -19,6 +20,19 @@ describe('due date', () => {
     const emptied = withClaimDate(FORM, '')
     expect(emptied.dueDate).toBe('')
     expect(withClaimDate(emptied, '2027-02-01').dueDate).toBe('2027-02-22')
+  })
+})
+
+describe('receiptDateProblem', () => {
+  it('takesTodayAndEarlier', () => {
+    expect(receiptDateProblem('2027-01-01', '2027-01-01')).toBe('')
+    expect(receiptDateProblem('2026-12-20', '2027-01-01')).toBe('')
+  })
+
+  it('refusesEmptyFutureAndMistypedYears', () => {
+    expect(receiptDateProblem('', '2027-01-01')).toBe('Kontrolli laekumise kuupäeva.')
+    expect(receiptDateProblem('0202-12-20', '2027-01-01')).toBe('Kontrolli laekumise kuupäeva.')
+    expect(receiptDateProblem('2027-01-02', '2027-01-01')).toBe('Laekumise kuupäev ei saa olla tulevikus.')
   })
 })
 

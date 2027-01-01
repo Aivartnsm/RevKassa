@@ -132,7 +132,7 @@ export default {
     status() {
       return EVENT_STATUS[this.event.status]
     },
-    // Closing charges what is left; cancelling returns what was charged
+    // Closing charges what is left; cancelling deletes the claims of what was charged
     actionText() {
       const event = this.event
       switch (this.pendingAction) {
@@ -143,10 +143,10 @@ export default {
           return 'Liikmed ei näe üritust enam. Seda saab teha ainult siis, kui osalejaid pole.'
         case 'close':
           return (event.unchargedCount > 0
-            ? 'Võtmata tasud (' + plural(event.unchargedCount, 'osaleja', 'osalejat') + ', ' + formatEuro(event.unchargedCents) + ') võetakse saldodelt. '
+            ? 'Võtmata tasud (' + plural(event.unchargedCount, 'osaleja', 'osalejat') + ', ' + formatEuro(event.unchargedCents) + ') lisatakse osalejatele nõuetena. '
             : '') + 'Pärast seda üritust ja osalejaid muuta ei saa; eelarve tegelikke summasid saab veel sisestada.'
         case 'cancel':
-          return 'Liikmed ei näe üritust enam. Juba võetud osalustasud tagastatakse osalejate saldodele. Tühistamist tagasi võtta ei saa.'
+          return 'Liikmed ei näe üritust enam. Juba võetud osalustasude nõuded kustutatakse; makstud raha jääb osalejate saldodele. Tühistamist tagasi võtta ei saa.'
         default:
           return ''
       }
