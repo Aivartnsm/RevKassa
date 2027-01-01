@@ -15,7 +15,7 @@
         <h2 id="add-title" class="panel-title">Lisa laekumine{{ cityLabel }}</h2>
         <span v-if="entered.count > 0" class="entered" role="status">{{ enteredText }}</span>
       </div>
-      <ReceiptForm ref="addForm" :members="members" :sources="sources" :duplicates="duplicates" :is-saving="isSaving" :error-message="addError"
+      <ReceiptForm ref="addForm" :member-id="addMemberId" :members="members" :sources="sources" :duplicates="duplicates" :is-saving="isSaving" :error-message="addError"
                    @event-save="addReceipt" @event-changed="duplicates = []" @event-cancel="isAddOpen = false" />
     </section>
 
@@ -51,7 +51,7 @@
       </label>
       <label class="field field--search">
         Otsing
-        <input v-model="searchText" class="input-compact" type="search" maxlength="100" placeholder="nimi, mis, tehinguliik…">
+        <input v-model="searchText" class="input-compact" type="search" maxlength="100" placeholder="nimi, mis, kommentaar…">
       </label>
       <button v-if="hasFilters" type="button" class="btn btn-secondary" @click="clearFilters">Tühjenda</button>
     </form>
@@ -91,6 +91,7 @@ import ReceiptsList from '@/components/tables/ReceiptsList.vue'
 import { adminCityLabel, getAdminCityId } from '@/utils/adminCity'
 import { canEdit } from '@/utils/adminRights'
 import { nextSort } from '@/utils/claims'
+import { memberIdFromQuery } from '@/utils/debts'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro, plural } from '@/utils/format'
 import { byPickerName, pickerName } from '@/utils/memberPicker'
@@ -105,11 +106,13 @@ export default {
   name: 'AdminReceiptsView',
   components: { ConfirmModal, ReceiptForm, ReceiptSourcesPanel, ReceiptsList },
   data() {
+    // The page "Võlad" links here to add a receipt of one member
+    const addMemberId = canEdit('RECEIPTS') ? memberIdFromQuery(this.$route.query.add) : null
     return {
       canEdit: canEdit('RECEIPTS'),
       statuses: RECEIPT_STATUSES,
       unknownPayer: UNKNOWN_PAYER,
-      filters: { ...NO_FILTERS, sort: '', descending: false },
+      filters: { ...NO_FILTERS, payer: addMemberId || '', sort: '', descending: false },
       searchText: '',
       searchTimerId: null,
       members: [],
@@ -125,7 +128,8 @@ export default {
       successMessage: '',
       pageError: '',
       isSourcesOpen: false,
-      isAddOpen: false,
+      isAddOpen: addMemberId !== null,
+      addMemberId: addMemberId,
       // What was entered since the form was opened, to compare with the bank statement
       entered: { count: 0, totalCents: 0 },
       duplicates: [],
@@ -227,6 +231,7 @@ export default {
     },
     openAddForm() {
       this.isAddOpen = true
+      this.addMemberId = null
       this.entered = { count: 0, totalCents: 0 }
       this.duplicates = []
       this.addError = ''

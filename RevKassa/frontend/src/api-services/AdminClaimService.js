@@ -6,7 +6,7 @@ export default {
   getClaims(params, page) {
     return axios.get('/api/admin/claims', { params: withAdminCity({ ...params, page: page }) })
   },
-  // One or more claims, all or none: [{ memberId, amountCents, description, claimDate, dueDate, source, note }]
+  // One or more claims, all or none: [{ memberId, amountCents, description, claimDate, dueDate, source, transactionType, note }]
   addClaims(claims) {
     return axios.post('/api/admin/claims', { claims: claims }, { params: withAdminCity() })
   },

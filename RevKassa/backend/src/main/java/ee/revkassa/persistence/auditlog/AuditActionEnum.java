@@ -25,6 +25,7 @@ public enum AuditActionEnum {
     MEMBER_UPDATED(AuditCategoryEnum.MEMBER),
 
     BALANCE_ADJUSTED(AuditCategoryEnum.BALANCE),
+    SHEET_IMPORTED(AuditCategoryEnum.BALANCE),
 
     PAYMENT_REPORTED(AuditCategoryEnum.PAYMENT),
     PAYMENT_CONFIRMED(AuditCategoryEnum.PAYMENT),

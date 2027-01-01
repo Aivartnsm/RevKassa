@@ -31,6 +31,10 @@
       Tehinguliik
       <input v-model="form.transactionType" class="input-compact" maxlength="100" placeholder="võib tühi olla">
     </label>
+    <label class="field field--wide">
+      Kommentaar
+      <input v-model="form.note" class="input-compact" maxlength="500" placeholder="võib tühi olla">
+    </label>
     <label v-if="cities.length > 1 && receipt" class="field">
       Linn
       <select v-model="form.cityId" class="input-compact">
@@ -71,6 +75,11 @@ export default {
       type: Object,
       default: null
     },
+    // The payer a new receipt starts with
+    memberId: {
+      type: Number,
+      default: null
+    },
     members: {
       type: Array,
       required: true
@@ -101,8 +110,9 @@ export default {
   // event-save: the request and whether a possible duplicate is accepted; event-changed: the duplicates no longer apply
   emits: ['event-save', 'event-changed', 'event-cancel'],
   data() {
+    const form = receiptFormFor(this.receipt, todayInTallinn())
     return {
-      form: receiptFormFor(this.receipt, todayInTallinn()),
+      form: this.memberId === null ? form : { ...form, memberIds: [this.memberId] },
       validationMessage: '',
       invalidField: ''
     }
@@ -163,7 +173,9 @@ export default {
     }
   },
   mounted() {
-    if (!this.receipt) {
+    if (this.memberId !== null) {
+      this.$refs.amountInput.focus()
+    } else if (!this.receipt) {
       this.$refs.picker.focus()
     }
   }

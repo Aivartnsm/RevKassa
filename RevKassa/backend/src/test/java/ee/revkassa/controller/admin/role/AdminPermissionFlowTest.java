@@ -283,11 +283,27 @@ class AdminPermissionFlowTest {
 
     @ParameterizedTest
     @CsvSource({"POST,/api/admin/roles", "GET,/api/admin/roles", "PUT,/api/admin/organisation", "POST,/api/admin/cities",
-            "PUT,/api/admin/cities/1", "POST,/api/admin/levels", "PUT,/api/admin/levels/1", "DELETE,/api/admin/levels/1"})
+            "PUT,/api/admin/cities/1", "GET,/api/admin/import"})
     void everyRight_stillDoesNotOpenAdminOnly(String method, String path) throws Exception {
         giveEveryPage(null, PermissionLevelEnum.EDIT);
 
         assertDenied(sendJson(request(HttpMethod.valueOf(method), path), session, "{}"));
+    }
+
+    // B65: the treasurer keeps the list of statuses; the right in any one city is enough, as for the members
+    @Test
+    void memberManager_changesLevels_butAViewerDoesNot() throws Exception {
+        giveRole(other, AdminPageEnum.MEMBERS, PermissionLevelEnum.EDIT);
+
+        String created = bodyOf(sendJson(post("/api/admin/levels"), session, "{\"name\":\"Tase " + UUID.randomUUID() + "\"}").andExpect(status().isCreated()));
+        send(delete("/api/admin/levels/" + JsonPath.<Integer>read(created, "$.levelId")), session).andExpect(status().isNoContent());
+
+        Member viewer = testSessions.createMember(MemberRoleEnum.MEMBER);
+        giveRole(viewer, null, AdminPageEnum.MEMBERS, PermissionLevelEnum.VIEW);
+        giveRole(viewer, null, AdminPageEnum.FEES, PermissionLevelEnum.EDIT);
+        MockHttpSession viewerSession = testSessions.passwordSession(viewer);
+        assertDenied(sendJson(post("/api/admin/levels"), viewerSession, "{\"name\":\"Kuri tase\"}"));
+        assertDenied(send(delete("/api/admin/levels/1"), viewerSession));
     }
 
     @Test

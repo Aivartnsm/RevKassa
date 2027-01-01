@@ -24,6 +24,10 @@
       Allikas
       <input v-model="form.source" class="input-compact" maxlength="100" placeholder="võib tühi olla">
     </label>
+    <label class="field">
+      Tehinguliik
+      <input v-model="form.transactionType" class="input-compact" maxlength="100" placeholder="võib tühi olla">
+    </label>
     <label class="field field--wide">
       Kommentaar
       <input v-model="form.note" class="input-compact" maxlength="500" placeholder="võib tühi olla">

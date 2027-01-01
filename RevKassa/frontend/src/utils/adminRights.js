@@ -19,7 +19,7 @@ export function canEdit(page, cityId = getAdminCityId()) {
   return permissionsIn(cityId).some(permission => permission.page === page && permission.level === LEVEL_EDIT)
 }
 
-// Cities, roles, levels and payment details are changed only by the ADMIN role
+// Cities, roles and payment details are changed only by the ADMIN role
 export function isAdmin() {
   return isAdminSession(getSession())
 }

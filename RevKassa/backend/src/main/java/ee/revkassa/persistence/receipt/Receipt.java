@@ -60,6 +60,9 @@ public class Receipt {
     @Column(name = "transaction_type", length = Integer.MAX_VALUE)
     private String transactionType;
 
+    @Column(name = "note", length = Integer.MAX_VALUE)
+    private String note;
+
     // null = written by the app itself (monthly fee job)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "created_by")

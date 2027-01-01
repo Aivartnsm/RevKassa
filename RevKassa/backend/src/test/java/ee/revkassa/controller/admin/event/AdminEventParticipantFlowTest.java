@@ -380,7 +380,7 @@ class AdminEventParticipantFlowTest {
         charge().andExpect(status().isOk());
         Claim claim = claimOf(member);
         claimService.updateClaim(claim.getId(), claim.getVersion(), new ClaimData(member.getId(), claim.getCity().getId(), 400,
-                claim.getDescription(), claim.getClaimDate(), claim.getDueDate(), null, null), member.getId());
+                claim.getDescription(), claim.getClaimDate(), claim.getDueDate(), null, null, null), member.getId());
         forget();
 
         removeParticipant(member).andExpect(status().isOk());

@@ -433,7 +433,7 @@ class AdminDuesFlowTest {
     }
 
     private Claim claim(Member member, String description) {
-        claimService.addClaim(new ClaimData(member.getId(), city.getId(), 1500, description, DATE.plusDays(3), null, null, null),
+        claimService.addClaim(new ClaimData(member.getId(), city.getId(), 1500, description, DATE.plusDays(3), null, null, null, null),
                 ClaimTypeEnum.MANUAL, null, admin.getId());
         forget();
         return claims().getLast();

@@ -30,6 +30,7 @@ public class ClaimDto implements Serializable {
     // null while something remains
     private LocalDate settledOn;
     private String source;
+    private String transactionType;
     private String note;
     private ClaimTypeEnum type;
     private Long version;

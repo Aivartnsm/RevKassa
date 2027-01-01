@@ -5,13 +5,14 @@
     <template #cell="{ column, row }">
       <StatusPill v-if="column === 'status'" :label="statusOf(row).label" :tone="statusOf(row).tone" />
       <template v-else>{{ cellText(column, row) }}</template>
+      <span v-if="column === 'description' && row.note" class="text-muted note">{{ row.note }}</span>
     </template>
     <template #card="{ row }">
       <div class="card-line">
         <strong :class="{ 'text-muted': !row.memberId }">{{ nameOf(row) }}</strong>
         <strong class="amount" :class="{ 'text-debt': row.amountCents < 0 }">{{ formatEuro(row.amountCents) }}</strong>
       </div>
-      <div v-if="row.description">{{ row.description }}</div>
+      <div v-if="row.description || row.note">{{ row.description }}<span v-if="row.note" class="text-muted note">{{ row.note }}</span></div>
       <div class="card-line">
         <StatusPill :label="statusOf(row).label" :tone="statusOf(row).tone" />
         <span v-if="row.unusedCents > 0">Ettemaks {{ formatEuro(row.unusedCents) }}</span>
@@ -138,5 +139,10 @@ export default {
 :deep(.text-cell) {
   min-width: 120px;
   overflow-wrap: anywhere;
+}
+
+.note {
+  display: block;
+  font-size: 14px;
 }
 </style>

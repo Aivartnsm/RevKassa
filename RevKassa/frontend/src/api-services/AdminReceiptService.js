@@ -6,7 +6,7 @@ export default {
   getReceipts(params, page) {
     return axios.get('/api/admin/receipts', { params: withAdminCity({ ...params, page: page }) })
   },
-  // { memberId (null = unknown payer), amountCents, description, receiptDate, source, transactionType }
+  // { memberId (null = unknown payer), amountCents, description, receiptDate, source, transactionType, note }
   addReceipt(receipt) {
     return axios.post('/api/admin/receipts', { receipts: [receipt] }, { params: withAdminCity() })
   },

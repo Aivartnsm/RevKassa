@@ -62,6 +62,10 @@ public class Claim {
     @Column(name = "source", length = Integer.MAX_VALUE)
     private String source;
 
+    // The treasurer's sheet calls it "Tehinguliik"; imported claims have the month there
+    @Column(name = "transaction_type", length = Integer.MAX_VALUE)
+    private String transactionType;
+
     @Column(name = "note", length = Integer.MAX_VALUE)
     private String note;
 

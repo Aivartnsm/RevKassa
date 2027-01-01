@@ -38,5 +38,7 @@ public interface ReceiptRow {
 
     String getTransactionType();
 
+    String getNote();
+
     Long getVersion();
 }

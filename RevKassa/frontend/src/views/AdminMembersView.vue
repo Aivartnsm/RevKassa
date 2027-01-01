@@ -3,7 +3,7 @@
     <div class="page-header">
       <h1>Liikmed</h1>
       <div class="page-actions">
-        <button v-if="isAdmin" type="button" class="btn btn-secondary" @click="isLevelsOpen = !isLevelsOpen">Liikmetasemed</button>
+        <button v-if="canEdit" type="button" class="btn btn-secondary" @click="isLevelsOpen = !isLevelsOpen">Liikmetasemed</button>
         <button v-if="canEdit" type="button" class="btn btn-primary btn-header" @click="openCreateForm">Lisa liige</button>
       </div>
     </div>
@@ -116,7 +116,7 @@ import LevelsPanel from '@/components/forms/LevelsPanel.vue'
 import MemberForm from '@/components/forms/MemberForm.vue'
 import NewPinModal from '@/components/modals/NewPinModal.vue'
 import { adminCityLabel } from '@/utils/adminCity'
-import { canEdit, canManageMember, isAdmin } from '@/utils/adminRights'
+import { canEdit, canManageMember } from '@/utils/adminRights'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro } from '@/utils/format'
 import { formerLabel, searchMembers } from '@/utils/memberTreasurer'
@@ -128,8 +128,6 @@ export default {
   data() {
     return {
       canEdit: canEdit('MEMBERS'),
-      // Only an admin changes the levels
-      isAdmin: isAdmin(),
       members: [],
       searchText: '',
       showsFormer: false,

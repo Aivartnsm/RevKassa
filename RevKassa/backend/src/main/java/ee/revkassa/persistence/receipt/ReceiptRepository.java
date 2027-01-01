@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -42,6 +43,9 @@ public interface ReceiptRepository extends JpaRepository<Receipt, Long> {
     @Query("select r.city.id from Receipt r where r.id = :id and r.deletedAt is null")
     Optional<Long> findCityId(Long id);
 
+    @Query("select r from Receipt r where r.deletedAt is null and r.member.id in :memberIds order by r.position")
+    List<Receipt> findOfMembers(Collection<Long> memberIds);
+
     // Deleted receipts too: they keep the source's name for the history
     @Query("select count(r) > 0 from Receipt r where lower(r.source) = lower(:source)")
     boolean isSourceUsed(String source);
@@ -75,7 +79,7 @@ public interface ReceiptRepository extends JpaRepository<Receipt, Long> {
                    r.description as "description", r.receipt_date as "receiptDate",
                    case when m.id is not null then cast(s.received as bigint) end as "runningCents",
                    cast(s.unused as bigint) as "unusedCents", s.status as "status", r.source as "source",
-                   r.transaction_type as "transactionType", r.version as "version"
+                   r.transaction_type as "transactionType", r.note as "note", r.version as "version"
             from used s
             join receipt r on r.id = s.id
             left join member m on m.id = r.member_id
@@ -93,7 +97,7 @@ public interface ReceiptRepository extends JpaRepository<Receipt, Long> {
               and (cast(:until as date) is null or r.receipt_date < :until)
               and (cast(:source as text) is null or lower(r.source) = lower(:source))
               and (cast(:pattern as text) is null or lower(concat_ws(chr(10), m.display_name, m.register_name, r.description, r.source,
-                   r.transaction_type)) like :pattern escape '\\')
+                   r.transaction_type, r.note)) like :pattern escape '\\')
             order by case when not :descending then k.text_key end, case when :descending then k.text_key end desc nulls last,
                      case when not :descending then k.number_key end, case when :descending then k.number_key end desc nulls last,
                      case when not :descending then k.date_key end, case when :descending then k.date_key end desc nulls last,

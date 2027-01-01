@@ -9,5 +9,5 @@ import java.time.LocalDate;
  * @param dueDate     null = claimDate + revkassa.claim.due-days
  */
 public record ClaimData(Long memberId, Long cityId, long amountCents, String description, LocalDate claimDate, LocalDate dueDate,
-                        String source, String note) {
+                        String source, String transactionType, String note) {
 }

@@ -9,5 +9,5 @@ import java.time.LocalDate;
  * @param amountCents positive = money for the member; negative = paid back to them
  */
 public record ReceiptData(Long memberId, Long cityId, long amountCents, String description, LocalDate receiptDate, String source,
-                          String transactionType) {
+                          String transactionType, String note) {
 }

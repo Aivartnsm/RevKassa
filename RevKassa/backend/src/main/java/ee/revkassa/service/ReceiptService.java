@@ -66,7 +66,7 @@ public class ReceiptService {
      * @param unknownPayerOnly receipts without a member
      * @param month            of the receipt date
      * @param source           the whole source, any case
-     * @param search           part of the member's names, the description, source or transaction type, any case
+     * @param search           part of the member's names, the description, source, transaction type or note, any case
      * @param sort             null = the newest first
      */
     @Transactional(readOnly = true)
@@ -158,11 +158,11 @@ public class ReceiptService {
 
     // What the activity log compares; read before the receipt is changed
     private record LoggedValues(String memberName, String cityName, Long amountCents, String description, LocalDate receiptDate, String source,
-                                String transactionType) {
+                                String transactionType, String note) {
 
         static LoggedValues of(Receipt receipt) {
             return new LoggedValues(nameOf(receipt.getMember()), receipt.getCity().getName(), receipt.getAmountCents(), receipt.getDescription(),
-                    receipt.getReceiptDate(), receipt.getSource(), receipt.getTransactionType());
+                    receipt.getReceiptDate(), receipt.getSource(), receipt.getTransactionType(), receipt.getNote());
         }
 
         AuditDetails describeChangesTo(LoggedValues after) {
@@ -173,7 +173,8 @@ public class ReceiptService {
                     .change("mis", description, after.description)
                     .change("kuupäev", AuditDetails.date(receiptDate), AuditDetails.date(after.receiptDate))
                     .change("allikas", source, after.source)
-                    .change("tehinguliik", transactionType, after.transactionType);
+                    .change("tehinguliik", transactionType, after.transactionType)
+                    .change("kommentaar", note, after.note);
         }
     }
 
@@ -190,7 +191,7 @@ public class ReceiptService {
         String source = cleanText(request.getSource());
         return new ReceiptData(request.getMemberId(), cityId, request.getAmountCents(), cleanText(request.getDescription()), request.getReceiptDate(),
                 source == null || source.equals(presentSource) ? source : receiptSourceService.getValidActiveSourceNameBy(source),
-                cleanText(request.getTransactionType()));
+                cleanText(request.getTransactionType()), cleanText(request.getNote()));
     }
 
     private static AuditDetails describe(Receipt receipt) {
@@ -199,7 +200,8 @@ public class ReceiptService {
                 .add("mis", receipt.getDescription())
                 .add("kuupäev", AuditDetails.date(receipt.getReceiptDate()))
                 .add("allikas", receipt.getSource())
-                .add("tehinguliik", receipt.getTransactionType());
+                .add("tehinguliik", receipt.getTransactionType())
+                .add("kommentaar", receipt.getNote());
     }
 
     // Named by the payer, so the log can be searched by the member's name
@@ -224,6 +226,7 @@ public class ReceiptService {
         receipt.setReceiptDate(data.receiptDate());
         receipt.setSource(data.source());
         receipt.setTransactionType(data.transactionType());
+        receipt.setNote(data.note());
     }
 
     // The amount is the balance's change: positive = the member owes less

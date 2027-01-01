@@ -8,6 +8,7 @@ import ee.revkassa.infrastructure.exception.ForbiddenException;
 import ee.revkassa.infrastructure.exception.PrimaryKeyNotFoundException;
 import ee.revkassa.infrastructure.exception.TooManyAttemptsException;
 import ee.revkassa.infrastructure.mail.MailSendFailedException;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -35,6 +36,8 @@ import java.util.Map;
 @Slf4j
 @RestControllerAdvice
 public class RestExceptionHandler {
+
+    private static final String SHEET_IMPORT_PATH = "/api/admin/import";
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
     @ExceptionHandler(PrimaryKeyNotFoundException.class)
@@ -126,11 +129,11 @@ public class RestExceptionHandler {
         return createApiError(Error.INVALID_REQUEST);
     }
 
-    // A picture over the upload limit (spring.servlet.multipart.max-file-size)
+    // A picture or the treasurer's sheet over the upload limit (spring.servlet.multipart.max-file-size)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ApiError handleMaxUploadSizeExceededException() {
-        return createApiError(Error.IMAGE_INVALID);
+    public ApiError handleMaxUploadSizeExceededException(HttpServletRequest request) {
+        return createApiError(request.getRequestURI().startsWith(SHEET_IMPORT_PATH) ? Error.SHEET_INVALID : Error.IMAGE_INVALID);
     }
 
     // An upload without its file part, or not a multipart request at all

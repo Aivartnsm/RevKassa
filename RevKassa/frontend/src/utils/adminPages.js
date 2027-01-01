@@ -9,6 +9,8 @@ export const ADMIN_PAGE_GROUPS = [
       { page: 'PAYMENTS', label: 'Maksed', routeName: 'admin-payments' },
       { page: 'CLAIMS', label: 'Nõuded', routeName: 'admin-claims' },
       { page: 'RECEIPTS', label: 'Laekumised', routeName: 'admin-receipts' },
+      { page: 'DEBTS', label: 'Võlad', routeName: 'admin-debts' },
+      { page: 'MONTHLY_INCOME', label: 'Igakuised tulud', routeName: 'admin-monthly-income' },
       { page: 'CASH', label: 'Kassa', routeName: 'admin-cash' },
       { page: 'INVOICES', label: 'Arved', routeName: 'admin-invoices' },
       { page: 'FEES', label: 'Liikmemaks', routeName: 'admin-fees' },

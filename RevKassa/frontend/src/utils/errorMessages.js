@@ -71,6 +71,10 @@ const MESSAGES_BY_ERROR_CODE = {
   172: 'Selle allikaga on juba laekumisi, nime ei saa muuta. Lülita see välja ja lisa uus.',
   173: 'Liikmemaksude nimekiri on vahepeal muutunud. Vaata see üle ja lisa uuesti.',
   174: 'Selle kuu liikmemaks on selles linnas juba lisatud. Vaata nimekiri üle.',
+  175: 'See fail ei ole laekuri tabel või on selles mõni leht või veerg puudu.',
+  176: 'Mõnda tabeli rida ei saa importida. Paranda need tabelis ja kontrolli uuesti.',
+  177: 'See ei ole sama fail, mida kontrollisid. Kontrolli uuesti.',
+  178: 'Laekuri tabel on juba imporditud.',
   500: GENERIC_ERROR_MESSAGE
 }
 

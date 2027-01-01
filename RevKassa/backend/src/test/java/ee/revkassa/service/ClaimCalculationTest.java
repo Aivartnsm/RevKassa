@@ -279,7 +279,7 @@ class ClaimCalculationTest {
     @Test
     void receiptOfAnUnknownPayer_changesNoBalance_untilThePayerIsSet() {
         claim(1000, DAY_1);
-        Long receipt = receiptService.addReceipt(new ReceiptData(null, city.getId(), 1000, "selgitus", DAY_5, "Sularaha", null), admin.getId());
+        Long receipt = receiptService.addReceipt(new ReceiptData(null, city.getId(), 1000, "selgitus", DAY_5, "Sularaha", null, null), admin.getId());
 
         assertThat(claims()).containsExactly("1000 OPEN null");
         assertThat(receiptRepository.findStates(null, city.getId(), true)).filteredOn(state -> state.getReceiptId().equals(receipt))
@@ -445,11 +445,11 @@ class ClaimCalculationTest {
     }
 
     private static ClaimData claimData(Member member, City city, long amountCents, LocalDate day) {
-        return new ClaimData(member.getId(), city.getId(), amountCents, "Testnõue", day, null, "Test", null);
+        return new ClaimData(member.getId(), city.getId(), amountCents, "Testnõue", day, null, "Test", null, null);
     }
 
     private static ReceiptData receiptData(Member member, City city, long amountCents, LocalDate day) {
-        return new ReceiptData(member.getId(), city.getId(), amountCents, "selgitus", day, "Sularaha", null);
+        return new ReceiptData(member.getId(), city.getId(), amountCents, "selgitus", day, "Sularaha", null, null);
     }
 
     private Purchase purchase(long totalCents, PaymentMethodEnum paymentMethod) {

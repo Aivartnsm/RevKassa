@@ -518,7 +518,7 @@ Reeglid vt BACKEND-TASKS.md Verstapost 13. Admini menüü on vasakul külgribal,
   Tehtud: õigused loeb `utils/adminRights.js` (`canView`, `canEdit`, `canOpenRoute`) menüüs valitud linna järgi; marsruudil on
   `meta.page` või `meta.adminOnly`. Uus admini leht vajab ühte neist. Linna vahetus lehel, mida seal vaadata ei tohi, viib
   esimesele lubatud lehele. `components/common/AdminLink.vue` näitab keelatud lehe lingi asemel teksti. Ainult adminile
-  jäävad linnad, rollid, liikmetasemed, ühingu andmete muutmine, ostu tühistamine ning admini või rolliga liikme andmed.
+  jäävad linnad, rollid, ühingu andmete muutmine, ostu tühistamine ning admini või rolliga liikme andmed.
 
 ## Verstapost 14 — Laekuri tabel (28.12.2026)
 
@@ -541,7 +541,7 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
     Ainult vaatamisõigusega näeb andmeid tekstina.
   - E-postita liige: kutse nuppu pole ja loomise teade ei räägi kutsest; admin saab anda PIN-i, millega saab tahvlis sisse, ja
     vihje ütleb seda. Adminil peab e-post olema (168).
-  - Tasemete paneelis (ainult admin) "Maksab liikmemaksu" ja "Reparti osa". Logi uutes ridades "35€ klubi" → "30-klubi".
+  - Tasemete paneelis (`MEMBERS` muutmisõigus, B65) "Maksab liikmemaksu" ja "Reparti osa". Logi uutes ridades "35€ klubi" → "30-klubi".
   - Andmebaasi skripti pole vaja.
   Tehtud 30.12.2026: `MemberTreasurerFields` (vormi rühm), `utils/memberTreasurer.js` (vorm ↔ päring, kontroll, otsing),
   `LevelsPanel` read "Maksab liikmemaksu" ja "Reparti osa". Serveris muutus ainult logi tekst.
@@ -585,15 +585,33 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
   Tehtud 30.12.2026: `AdminReceiptsView`, `ReceiptForm`, `ReceiptSourcesPanel`, `ReceiptsList`, `utils/receipts.js`. Nõuete ja
   laekumiste ühine tabel ja telefonikaardid on nüüd `RecordsTable`-is.
 
-- [ ] **F63 · Võlad** (M) — vajab B59
+- [x] **F63 · Võlad** (M) — vajab B59
   Viis arvu ja IBAN-id üleval; nimekiri vasakul, valitud liikme lahtised nõuded paremal (telefonis liikme all). Võlg punane, ettemaks
   roheline. Baar on detailis kuude kaupa. Laekuri kommentaar ja kokkulepe muudetakse
   kohapeal. Liikme juurest "Lisa laekumine" ja "Kõik nõuded".
+  Otsused (01.01.2027):
+  - Leht näitab menüüs valitud linna, nagu Nõuded ja Laekumised; kõigi linnade koondit lehel pole.
+  - Liikme detail on nimekirja kõrval alates laiusest 1200 px, kitsamal liikme rea all. Valitud liige on aadressis (`?member=`), et
+    "tagasi" avaks sama liikme. Teise linna liikme aadress avab lehe ilma valikuta.
+  - Saldo märk on nimekirjas nagu tabelis (+ = võlg), detailis sõnaga "Võlg" või "Ettemaks".
+  - "Lisa laekumine" avab Laekumiste lehe vormi, liige ees ja nimekiri tema järgi filtreeritud (`?add=`); seal kehtib ka topelt
+    sisestamise kontroll. "Kõik nõuded" avab Nõuded liikme filtriga (`?member=`). Mõlemad ainult vastava õigusega.
+  - Väljaarvatud ja surnud võlglaste arv ja summa on ühe reana arvude all.
+  Tehtud 01.01.2027: `AdminDebtsView`, `DebtsList`, `DebtDetail`, `DebtCommentForm`, `AdminDebtService`, `utils/debts.js`. Leht on
+  menüüs Laekumiste järel ja rollide vormis (`DEBTS`). Serveri muudatust ega skripti pole.
 
-- [ ] **F64 · Igakuised tulud** (M) — vajab B60
+- [x] **F64 · Igakuised tulud** (M) — vajab B60
   Kuu ja allika valik, neli arvu, nõuded nime järgi, tulpgraafik 10 suurimaga (CSS, ilma teegita), viimased 20 kuud, allikate
   võrdlus, detailne nimekiri. Lüliti "Ilma baarita". Valik jääb aadressiribale.
   Eraldi arv "Baar sularahas", mis ei kuulu nelja arvu sisse.
+  Otsused (01.01.2027):
+  - Leht näitab menüüs valitud linna, nagu teised laekuri lehed; kõigi linnade koondit lehel pole.
+  - Aadressis on `month`, `source` ja `withoutBar=1`; valimata kuu = uusim. Allika või baari valiku muutmisel jääb näidatav kuu samaks.
+  - Graafikul on ainult positiivsed summad (0 € ja parandused on tabelis), summa iga tulba juures.
+  - Detailses nimekirjas on allika enda nimi, selle puudumisel rühm "Muu". Telefonis keritakse seda tabelit külgsuunas.
+  Tehtud 01.01.2027: `AdminMonthlyIncomeView`, `ClaimNamesChart`, `IncomeTotalsTable`, `FigureTiles` (ka Võlgade lehel),
+  `AdminMonthlyIncomeService`, `utils/monthlyIncome.js`. Leht on menüüs Võlgade järel ja rollide vormis (`MONTHLY_INCOME`).
+  Serveri muudatust ega skripti pole.
 
 - [x] **F65 · Liikmemaks** (M) — vajab B61
   Senise lehe asemel: kuupäev (vaikimisi kuu 1. päev), mall nimede, summade ja selgitustega, rea saab enne lisamist välja jätta,
@@ -617,6 +635,7 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
 - [ ] **F68 · Tabeli import** (M) — vajab B65
   Süsteem → "Laekuri import" (ainult `ADMIN`): fail → eelvaade (mitu liiget, nõuet, laekumist; oletatud linnad ja kontode seosed
   muudetavad; tundmatud nimed; võrdlus tabeliga erinevuste nimekirjaga) → "Impordi" kinnitusega. Ütleb selgelt, et keegi ei saa kirja.
+  API: PLAN.md (`/api/admin/import`). Saada tagasi ainult muudetud liikmed; `importable = false` → impordi nupp kinni.
 
 - [ ] **F69 · Võrdlus tabeliga** (M) — vajab B66
   Samal lehel pärast importi: laadi uus fail → "Kõik klapib" või erinevused kolmes rühmas (ainult tabelis, ainult rakenduses,

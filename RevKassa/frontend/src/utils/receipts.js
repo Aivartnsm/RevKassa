@@ -57,7 +57,7 @@ export function receiptParams(filters) {
 // receipt = null: a new one
 export function receiptFormFor(receipt, today) {
   if (!receipt) {
-    return { memberIds: [], isPayerUnknown: false, amount: '', description: '', receiptDate: today, source: '', transactionType: '' }
+    return { memberIds: [], isPayerUnknown: false, amount: '', description: '', receiptDate: today, source: '', transactionType: '', note: '' }
   }
   return {
     memberIds: receipt.memberId ? [receipt.memberId] : [],
@@ -67,6 +67,7 @@ export function receiptFormFor(receipt, today) {
     receiptDate: receipt.receiptDate,
     source: receipt.source || '',
     transactionType: receipt.transactionType || '',
+    note: receipt.note || '',
     cityId: receipt.cityId
   }
 }
@@ -93,7 +94,8 @@ export function receiptRequest(form) {
     description: form.description.trim() || null,
     receiptDate: form.receiptDate,
     source: form.source || null,
-    transactionType: form.transactionType.trim() || null
+    transactionType: form.transactionType.trim() || null,
+    note: form.note.trim() || null
   }
 }
 

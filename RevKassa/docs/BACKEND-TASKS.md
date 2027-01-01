@@ -969,7 +969,7 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   Arve (B26) lähtub samast saldost ja loetleb lahtised nõuded tähtajaga ning baari kuude kaupa.
   Valmis, kui: testid katavad kinnitamise, tagasilükkamise, arve sisu (ridade jääk kokku = võlg) ja võõra liikme nõuete keelu.
 
-- [ ] **B65 · Tabeli import** (L) — pärast B56–B60
+- [x] **B65 · Tabeli import** (L) — pärast B56–B60
   Ainult `ADMIN`: `.xlsx` üleslaadimine (Apache POI, voogedastusega; fail ei jää serverisse) → **eelvaade**, mis midagi ei salvesta →
   kinnitamine ühes transaktsioonis. Lehed "Andmed", "Nõuded", "Laekumised"; tühjad read jäetakse vahele, `position` = rea number,
   lahtri märkused lähevad `note`-i, allika ja tehinguliigi tekst jääb muutmata.
@@ -985,6 +985,17 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   hilisemad muudatused tulevad B66 kaudu. Rakenduses juba olevad ostud ja nõuded jäävad alles, järjekorras imporditute järel.
   Valmis, kui: test impordib väikese väljamõeldud faili ja leiab sisse pandud erinevuse, teist importi ei lubata ning
   päris failiga (käsitsi, andmebaasi koopias) on erinevusi ainult punktist 10.
+  Tehtud 01.01.2027, skript `2027-01-01_tabeli-import.sql` (**käivita enne uue versiooni käivitamist**). `GET /api/admin/import` (kas on
+  tehtud), `POST …/preview`, `POST …` (fail + `fileHash` eelvaatest + muudetud valikud; teine fail 409/177, teine import 403/178).
+  Otsused: `er` = välja arvatud, tase `base_status`-est; `juhtser` on ajutine: tase `base_status`-est ja märge "juhtsitud". Liikme staatust
+  ja tasemete nimekirja muudab nüüd igaüks, kellel on `MEMBERS` muutmisõigus. Nõudel on uus väli "Tehinguliik" ja laekumisel kommentaar
+  (nimeta veerg G). Kirjelduseta nõue = "selgituseta". Mitme inimese ühine või loetamatu e-post jääb tühjaks. Rakenduses juba olevad
+  nõuded jäävad; eelvaade hoiatab samasuguste eest (liige, summa, kuupäev). Loetamatu summa või kuupäev ja korduv nimi peatavad impordi.
+  Konto leitakse enne registrinime, siis e-posti järgi; kontole jääb tema nimi, kodulinn, roll ja PIN. Välja arvatud, surnud ja registrist
+  puuduv uus liige on mitteaktiivne. Saldorea kuupäev on nõude või laekumise oma (ajalugu ja arve näitavad õiget kuud).
+  Kiirus: read lisab `SheetImportWriter` hulgi, mitte `ClaimService`; impordi ajal saab rakendust lugeda, aga mitte muuta. Eelvaade
+  arvutab Javas (`SheetCalculation`), sest andmebaasis ridu veel pole; test kontrollib, et SQL annab pärast sama.
+  Päris fail koopias: 3 erinevust, kõik punktist 10 (nimeta laekumise jääk ja staatus, viimane nõue saldost väljas).
 
 - [ ] **B66 · Paralleelne kasutus tabeliga** (L) — pärast B65
   Kuni laekur kasutab ka tabelit, laeb ta aeg-ajalt üles uue `.xlsx` faili (ainult `ADMIN`; fail ei jää serverisse, tabelisse ei

@@ -84,6 +84,7 @@ import ClaimsList from '@/components/tables/ClaimsList.vue'
 import { adminCityLabel, getAdminCityId } from '@/utils/adminCity'
 import { canEdit } from '@/utils/adminRights'
 import { CLAIM_STATUSES, CLAIM_VIEWS, claimParams, nextSort, statusesOf } from '@/utils/claims'
+import { memberIdFromQuery } from '@/utils/debts'
 import { getErrorMessageFor } from '@/utils/errorMessages'
 import { formatEuro, plural } from '@/utils/format'
 import { byPickerName, pickerName } from '@/utils/memberPicker'
@@ -97,12 +98,12 @@ export default {
   name: 'AdminClaimsView',
   components: { ClaimForm, ClaimsList, ConfirmModal },
   data() {
-    // The page "Liikmemaks" links to the claims it added by their source
+    // The page "Liikmemaks" links to the claims it added by their source, the page "Võlad" to one member's claims
     const source = String(this.$route.query.source || '')
     return {
       canEdit: canEdit('CLAIMS'),
       views: CLAIM_VIEWS,
-      filters: { ...NO_FILTERS, view: 'ALL', source: source, sort: '', descending: false },
+      filters: { ...NO_FILTERS, view: 'ALL', memberId: memberIdFromQuery(this.$route.query.member) || '', source: source, sort: '', descending: false },
       sourceText: source,
       searchText: '',
       searchTimerId: null,

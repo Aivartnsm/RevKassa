@@ -119,7 +119,7 @@ class ClaimRecorderTest {
 
     @Test
     void treasurersClaim_isDescribedInTheMembersHistory() {
-        ClaimData data = new ClaimData(member.getId(), member.getHomeCity().getId(), 900, "Ruumi rent", LocalDate.of(2026, 3, 1), null, null, null);
+        ClaimData data = new ClaimData(member.getId(), member.getHomeCity().getId(), 900, "Ruumi rent", LocalDate.of(2026, 3, 1), null, null, null, null);
         Long claimId = claimService.addClaim(data, ClaimTypeEnum.MANUAL, null, admin.getId());
         claimService.deleteClaim(claimId, 0L, admin.getId());
 

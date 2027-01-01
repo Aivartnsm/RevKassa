@@ -74,6 +74,10 @@ public enum Error {
     RECEIPT_SOURCE_IN_USE("This receipt source is already used by receipts and cannot be renamed.", 172),
     DUES_LIST_CHANGED("The list of membership fees has changed. Load it again.", 173),
     DUES_ALREADY_ADDED("This month's membership fees have already been added.", 174),
+    SHEET_INVALID("This file is not the treasurer's sheet, or a page or heading in it is missing.", 175),
+    SHEET_ROWS_INVALID("Some rows of the sheet cannot be imported. Correct them in the sheet and check it again.", 176),
+    SHEET_CHANGED("This is not the file that was checked. Check it again.", 177),
+    SHEET_ALREADY_IMPORTED("The treasurer's sheet has already been imported.", 178),
     UNEXPECTED_ERROR("Something went wrong, try again", 500);
 
     private final String message;

@@ -127,6 +127,8 @@ export default {
             { label: 'Maksed', routeName: 'admin-payments', activeOn: ['admin-payments', 'admin-organisation'] },
             { label: 'Nõuded', routeName: 'admin-claims', activeOn: ['admin-claims'] },
             { label: 'Laekumised', routeName: 'admin-receipts', activeOn: ['admin-receipts'] },
+            { label: 'Võlad', routeName: 'admin-debts', activeOn: ['admin-debts'] },
+            { label: 'Igakuised tulud', routeName: 'admin-monthly-income', activeOn: ['admin-monthly-income'] },
             { label: 'Kassa', routeName: 'admin-cash', activeOn: ['admin-cash'] },
             { label: 'Arved', routeName: 'admin-invoices', activeOn: ['admin-invoices'] },
             { label: 'Liikmemaks', routeName: 'admin-fees', activeOn: ['admin-fees'] },

@@ -68,7 +68,7 @@ public class ClaimService {
      *
      * @param month  of the claim date
      * @param source the whole source, any case
-     * @param search part of the member's names, the description, source or note, any case
+     * @param search part of the member's names, the description, source, transaction type or note, any case
      * @param sort   null = the newest first; the settled view by description and then the day it was settled
      */
     @Transactional(readOnly = true)
@@ -170,11 +170,11 @@ public class ClaimService {
 
     // What the activity log compares; read before the claim is changed
     private record LoggedValues(String memberName, String cityName, Long amountCents, String description, LocalDate claimDate, LocalDate dueDate,
-                                String source, String note) {
+                                String source, String transactionType, String note) {
 
         static LoggedValues of(Claim claim) {
             return new LoggedValues(claim.getMember().getDisplayName(), claim.getCity().getName(), claim.getAmountCents(), claim.getDescription(),
-                    claim.getClaimDate(), claim.getDueDate(), claim.getSource(), claim.getNote());
+                    claim.getClaimDate(), claim.getDueDate(), claim.getSource(), claim.getTransactionType(), claim.getNote());
         }
 
         AuditDetails describeChangesTo(LoggedValues after) {
@@ -186,6 +186,7 @@ public class ClaimService {
                     .change("kuupäev", AuditDetails.date(claimDate), AuditDetails.date(after.claimDate))
                     .change("tähtaeg", AuditDetails.date(dueDate), AuditDetails.date(after.dueDate))
                     .change("allikas", source, after.source)
+                    .change("tehinguliik", transactionType, after.transactionType)
                     .change("kommentaar", note, after.note);
         }
     }
@@ -200,7 +201,7 @@ public class ClaimService {
 
     private static ClaimData toClaimData(ClaimRequestDto request, Long cityId) {
         return new ClaimData(request.getMemberId(), cityId, request.getAmountCents(), request.getDescription().strip(), request.getClaimDate(),
-                request.getDueDate(), cleanText(request.getSource()), cleanText(request.getNote()));
+                request.getDueDate(), cleanText(request.getSource()), cleanText(request.getTransactionType()), cleanText(request.getNote()));
     }
 
     private static AuditDetails describe(Claim claim) {
@@ -210,6 +211,7 @@ public class ClaimService {
                 .add("kuupäev", AuditDetails.date(claim.getClaimDate()))
                 .add("tähtaeg", AuditDetails.date(claim.getDueDate()))
                 .add("allikas", claim.getSource())
+                .add("tehinguliik", claim.getTransactionType())
                 .add("kommentaar", claim.getNote());
     }
 
@@ -235,6 +237,7 @@ public class ClaimService {
         claim.setClaimDate(data.claimDate());
         claim.setDueDate(data.dueDate() != null ? data.dueDate() : data.claimDate().plusDays(properties.claim().dueDays()));
         claim.setSource(data.source());
+        claim.setTransactionType(data.transactionType());
         claim.setNote(data.note());
     }
 

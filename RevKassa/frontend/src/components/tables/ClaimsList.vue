@@ -22,6 +22,7 @@
         <template v-if="row.settledOn">tasutud {{ formatDate(row.settledOn) }}</template>
         <template v-else>tähtaeg {{ formatDate(row.dueDate) }}</template>
         <template v-if="row.source"> · {{ row.source }}</template>
+        <template v-if="row.transactionType"> · {{ row.transactionType }}</template>
       </div>
     </template>
     <template #edit="{ row }"><slot name="edit" :claim="row" /></template>

@@ -87,7 +87,7 @@ public class DuesService {
         String source = SOURCE_FORMAT.format(LocalDate.now(clock));
         UUID batchId = rows.size() > 1 ? UUID.randomUUID() : null;
         rows.forEach(row -> claimService.addClaim(new ClaimData(row.getMemberId(), city.getId(), row.getAmountCents(), row.getDescription(),
-                request.getDate(), null, source, null), ClaimTypeEnum.DUES, batchId, adminId));
+                request.getDate(), null, source, null, null), ClaimTypeEnum.DUES, batchId, adminId));
         long totalCents = rows.stream().mapToLong(DuesRowDto::getAmountCents).sum();
         log.info("Membership fees added: cityId={}, date={}, count={}, adminId={}", city.getId(), request.getDate(), rows.size(), adminId);
         return new DuesCreateResponseDto(rows.size(), totalCents, source);

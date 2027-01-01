@@ -392,6 +392,8 @@ CREATE TABLE claim (
     claim_date   date        NOT NULL,
     due_date     date        NOT NULL,
     source       text,
+    -- "Tehinguliik"; imporditud nõuetel kuu (B65)
+    transaction_type text,
     note         text,
     type         text        NOT NULL,
     batch_id     uuid,
@@ -419,6 +421,7 @@ CREATE TABLE receipt (
     -- tekst, mitte viide: imporditud read jäävad muutmata; rühm leitakse receipt_source nime järgi, muidu OTHER
     source           text,
     transaction_type text,
+    note             text,
     created_by       bigint,
     created_at       timestamptz NOT NULL DEFAULT now(),
     version          bigint      NOT NULL DEFAULT 0,
@@ -450,6 +453,21 @@ CREATE TABLE account_entry (
     CONSTRAINT ck_account_entry_note CHECK (type NOT IN ('ADJUSTMENT', 'MEMBERSHIP_FEE_WAIVER') OR note IS NOT NULL),
     -- iga rida peale ostude kuulub ühe nõude või laekumise juurde (B57)
     CONSTRAINT ck_account_entry_claim_or_receipt CHECK (num_nonnulls(claim_id, receipt_id) = CASE WHEN type IN ('PURCHASE', 'PURCHASE_REVERSAL') THEN 0 ELSE 1 END)
+);
+
+-- Table: sheet_import (laekuri tabeli import, B65: kõige rohkem üks rida, sest imporditakse üks kord)
+CREATE TABLE sheet_import (
+    id               bigint      GENERATED ALWAYS AS IDENTITY,
+    -- SHA-256 failist, hex; faili ennast ei salvestata
+    file_hash        text        NOT NULL,
+    member_count     int         NOT NULL,
+    claim_count      int         NOT NULL,
+    receipt_count    int         NOT NULL,
+    -- mitu tabeli tulemust erines rakenduse arvutusest
+    difference_count int         NOT NULL,
+    created_by       bigint      NOT NULL,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT sheet_import_pk PRIMARY KEY (id)
 );
 
 -- Table: audit_log (tegevuste logi, ainult lisatav). Who did what with what; written in the same transaction as the
@@ -669,6 +687,7 @@ ALTER TABLE receipt ADD CONSTRAINT fk_receipt_created_by FOREIGN KEY (created_by
 ALTER TABLE receipt ADD CONSTRAINT fk_receipt_deleted_by FOREIGN KEY (deleted_by) REFERENCES member (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_claim_id FOREIGN KEY (claim_id) REFERENCES claim (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_receipt_id FOREIGN KEY (receipt_id) REFERENCES receipt (id);
+ALTER TABLE sheet_import ADD CONSTRAINT fk_sheet_import_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);
@@ -710,6 +729,8 @@ CREATE UNIQUE INDEX ux_claim_position ON claim (position);
 CREATE INDEX ix_claim_member_id_city_id_position ON claim (member_id, city_id, position);
 CREATE INDEX ix_claim_batch_id ON claim (batch_id);
 CREATE UNIQUE INDEX ux_receipt_position ON receipt (position);
+-- kõige rohkem üks rida
+CREATE UNIQUE INDEX ux_sheet_import_once ON sheet_import ((true));
 CREATE INDEX ix_receipt_member_id_city_id_position ON receipt (member_id, city_id, position);
 CREATE UNIQUE INDEX ux_receipt_source_name ON receipt_source (lower(name));
 CREATE UNIQUE INDEX ux_purchase_position ON purchase (position);

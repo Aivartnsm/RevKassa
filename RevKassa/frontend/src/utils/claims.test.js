@@ -3,7 +3,7 @@ import {
   claimColumns, claimFormFor, claimParams, claimRequest, findClaimProblem, formAfterAdding, isOverdue, nextSort, statusesOf, withClaimDate
 } from './claims'
 
-const FORM = { memberIds: [1, 2], amount: '15', description: ' Kommers ', claimDate: '2026-12-30', dueDate: '2027-01-20', source: '', note: ' ' }
+const FORM = { memberIds: [1, 2], amount: '15', description: ' Kommers ', claimDate: '2026-12-30', dueDate: '2027-01-20', source: '', transactionType: ' ', note: ' ' }
 
 describe('due date', () => {
   it('newClaim_isDueIn21Days', () => {
@@ -49,12 +49,12 @@ describe('findClaimProblem', () => {
 describe('claimRequest', () => {
   it('textsAreTrimmed_emptyIsNull', () => {
     expect(claimRequest({ ...FORM, amount: '−5,50', dueDate: '' }, 2)).toEqual({
-      memberId: 2, amountCents: -550, description: 'Kommers', claimDate: '2026-12-30', dueDate: null, source: null, note: null
+      memberId: 2, amountCents: -550, description: 'Kommers', claimDate: '2026-12-30', dueDate: null, source: null, transactionType: null, note: null
     })
   })
 
   it('savedClaim_comesBackUnchanged', () => {
-    const claim = { memberId: 3, amountCents: -550, description: 'Parandus', claimDate: '2026-01-02', dueDate: '2026-01-05', source: 'käsitsi', note: null }
+    const claim = { memberId: 3, amountCents: -550, description: 'Parandus', claimDate: '2026-01-02', dueDate: '2026-01-05', source: 'käsitsi', transactionType: '01-2026', note: null }
     expect(claimRequest(claimFormFor({ ...claim, cityId: 1 }), 3)).toEqual(claim)
   })
 

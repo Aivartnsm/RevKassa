@@ -12,7 +12,8 @@ import java.time.Clock;
 import java.time.OffsetDateTime;
 
 /**
- * The money ledger. post() is the only way a balance changes: it adds an account_entry row and changes
+ * The money ledger. post() is the only way a balance changes (only SheetImportWriter adds the rows of the treasurer's
+ * sheet in bulk, by the same rule): it adds an account_entry row and changes
  * the member's balance in that city (member_balance) by the same amount in the same transaction, so a balance is always
  * the sum of the member's rows in the city. Cities never mix: a debt in one is not covered by a prepayment in another.
  * The balance is changed with one SQL statement, so parallel postings to the same member never lose an update and

@@ -40,6 +40,8 @@ public interface ClaimRow {
 
     String getSource();
 
+    String getTransactionType();
+
     String getNote();
 
     ClaimTypeEnum getType();

@@ -45,6 +45,9 @@ public class ClaimRequestDto implements Serializable {
     @Size(max = MAX_SOURCE_LENGTH)
     private String source;
 
+    @Size(max = MAX_SOURCE_LENGTH)
+    private String transactionType;
+
     @Size(max = MAX_TEXT_LENGTH)
     private String note;
 

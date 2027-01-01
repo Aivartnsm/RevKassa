@@ -156,6 +156,8 @@ Vilistlaskogu), konvent, elukoht, väljaarvamise kuupäev, kokkulepe laekuriga, 
 reparti vabastuse lõpp, elus. Vabastus kehtib lõpukuupäevani; "x" on tähtajatu. Tegevkonvendi ja vilistlaskogu liige on
 see, kes on elus, sellest üksusest ja väljaarvamise kuupäevata.
 
+Staatus `er` = välja arvatud ja `juhtser` = ajutiselt juhtsitud: taseme annab siis `base_status`, juhtser ei ole välja arvatud.
+
 Ülejäänud (sünni- ja surmaaeg, kodune aadress, telefon, akadeemilised vanemad, coetus, ametid, eriala, valve- ja
 koosolekute vabastused, kvoorum) ükski laekuri leht ei kasuta ja **neid ei impordita**.
 

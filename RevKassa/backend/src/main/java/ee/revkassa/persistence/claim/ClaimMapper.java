@@ -25,6 +25,7 @@ public interface ClaimMapper {
     @Mapping(source = "status", target = "status")
     @Mapping(source = "settledOn", target = "settledOn")
     @Mapping(source = "source", target = "source")
+    @Mapping(source = "transactionType", target = "transactionType")
     @Mapping(source = "note", target = "note")
     @Mapping(source = "type", target = "type")
     @Mapping(source = "version", target = "version")

@@ -4,7 +4,6 @@ import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelCreateReq
 import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelDto;
 import ee.revkassa.controller.admin.membershiplevel.dto.MembershipLevelUpdateRequestDto;
 import ee.revkassa.infrastructure.error.ApiError;
-import ee.revkassa.infrastructure.security.AdminOnly;
 import ee.revkassa.infrastructure.security.CityScopeEnum;
 import ee.revkassa.infrastructure.security.MemberPrincipal;
 import ee.revkassa.infrastructure.security.RequiresPermission;
@@ -33,14 +32,15 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 
 @RestController
-@AdminOnly
+// Shared by all cities, like the members: the right in any one city is enough
+@RequiresPermission(value = AdminPageEnum.MEMBERS, city = CityScopeEnum.SHARED)
 @RequestMapping("/api/admin/levels")
 @RequiredArgsConstructor
 public class AdminMembershipLevelController {
 
     private final MembershipLevelService membershipLevelService;
 
-    // These pages show the levels; only an admin changes them, they are shared by all cities
+    // These pages show the levels; changing them needs the right to edit members
     @GetMapping
     @RequiresPermission(value = {AdminPageEnum.MEMBERS, AdminPageEnum.FEES, AdminPageEnum.EVENTS, AdminPageEnum.VALVE}, city = CityScopeEnum.SHARED)
     @Operation(summary = "All membership levels, active and inactive, in display order",
@@ -50,7 +50,7 @@ public class AdminMembershipLevelController {
             @ApiResponse(responseCode = "200", description = "OK"),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "403", description = "Not an admin password session (118)",
+            @ApiResponse(responseCode = "403", description = "Not an admin password session (118), no right to any page that shows levels (167)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
@@ -69,8 +69,8 @@ public class AdminMembershipLevelController {
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
-            @ApiResponse(responseCode = "403", description = "Name already used (135), not an admin password session "
-                    + "or CSRF token missing (118)",
+            @ApiResponse(responseCode = "403", description = "Name already used (135), no right to edit members (167), not an "
+                    + "admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "500", description = "Unexpected server error",
                     content = @Content(schema = @Schema(implementation = ApiError.class)))
@@ -92,7 +92,7 @@ public class AdminMembershipLevelController {
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Name already used (135), last active level (137), "
-                    + "not an admin password session or CSRF token missing (118)",
+                    + "no right to edit members (167), not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "No such level (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
@@ -117,7 +117,7 @@ public class AdminMembershipLevelController {
             @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "403", description = "Level in use (136), last active level (137), "
-                    + "not an admin password session or CSRF token missing (118)",
+                    + "no right to edit members (167), not an admin password session or CSRF token missing (118)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),
             @ApiResponse(responseCode = "404", description = "No such level (101)",
                     content = @Content(schema = @Schema(implementation = ApiError.class))),

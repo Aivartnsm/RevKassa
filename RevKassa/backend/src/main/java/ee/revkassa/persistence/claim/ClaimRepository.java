@@ -73,6 +73,9 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
     @Query("select c.city.id from Claim c where c.id = :id and c.deletedAt is null")
     Optional<Long> findCityId(Long id);
 
+    @Query("select c from Claim c where c.deletedAt is null and c.member.id in :memberIds order by c.position")
+    List<Claim> findOfMembers(Collection<Long> memberIds);
+
     // The claim a charged monthly fee made; empty when the treasurer deleted it or moved it to another member or city
     @Query("select c from Claim c where c.deletedAt is null and exists (select e.id from AccountEntry e "
             + "where e.claim = c and e.membershipCharge.id = :membershipChargeId and e.member = c.member and e.city = c.city) "
@@ -128,7 +131,8 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
                    m.register_name as "registerName", t.id as "cityId", t.name as "cityName", c.amount_cents as "amountCents",
                    c.description as "description", c.claim_date as "claimDate", c.due_date as "dueDate",
                    cast(s.owed as bigint) as "runningCents", cast(s.remaining as bigint) as "remainingCents", s.status as "status",
-                   s.settled_on as "settledOn", c.source as "source", c.note as "note", c.type as "type", c.version as "version"
+                   s.settled_on as "settledOn", c.source as "source", c.transaction_type as "transactionType",
+                   c.note as "note", c.type as "type", c.version as "version"
             from settled s
             join claim c on c.id = s.claim_id
             join member m on m.id = c.member_id
@@ -147,7 +151,7 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
               and (cast(:until as date) is null or c.claim_date < :until)
               and (cast(:source as text) is null or lower(c.source) = lower(:source))
               and (cast(:pattern as text) is null
-                   or lower(concat_ws(chr(10), m.display_name, m.register_name, c.description, c.source, c.note)) like :pattern escape '\\')
+                   or lower(concat_ws(chr(10), m.display_name, m.register_name, c.description, c.source, c.transaction_type, c.note)) like :pattern escape '\\')
             order by case when not :descending then k.text_key end, case when :descending then k.text_key end desc nulls last,
                      case when not :descending then k.number_key end, case when :descending then k.number_key end desc nulls last,
                      case when not :descending then k.date_key end, case when :descending then k.date_key end desc nulls last,

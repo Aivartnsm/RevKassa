@@ -24,6 +24,7 @@ public interface ReceiptMapper {
     @Mapping(source = "status", target = "status")
     @Mapping(source = "source", target = "source")
     @Mapping(source = "transactionType", target = "transactionType")
+    @Mapping(source = "note", target = "note")
     @Mapping(source = "version", target = "version")
     ReceiptDto toReceiptDto(ReceiptRow row);
 

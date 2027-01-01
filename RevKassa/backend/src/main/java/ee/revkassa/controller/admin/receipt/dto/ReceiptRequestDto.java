@@ -40,6 +40,9 @@ public class ReceiptRequestDto implements Serializable {
     @Size(max = ClaimRequestDto.MAX_SOURCE_LENGTH)
     private String transactionType;
 
+    @Size(max = ClaimRequestDto.MAX_TEXT_LENGTH)
+    private String note;
+
     // Reported as field "dateInRange" in ApiError.fieldErrors; catches a mistyped year
     @AssertTrue(message = "must be between 1990 and 2100")
     @SuppressWarnings("unused") // called by Bean Validation

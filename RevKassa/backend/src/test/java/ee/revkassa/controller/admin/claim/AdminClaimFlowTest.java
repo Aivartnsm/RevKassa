@@ -230,6 +230,18 @@ class AdminClaimFlowTest {
                 .doesNotContain("kuupäev", "linn", "liige");
     }
 
+    // B65
+    @Test
+    void transactionType_isSavedShownSearchedAndLogged() throws Exception {
+        long id = add(home, claim(anna, 1500, "Rent", "2026-03-01").replaceFirst("}$", ",\"transactionType\":\" 03-2026 \"}")).getFirst();
+
+        send(claimsOf(anna), adminSession).andExpect(jsonPath("$.claims[0].transactionType").value("03-2026"));
+        assertThat(descriptions(claimsOf(anna).param("search", "03-20"))).containsExactly("Rent");
+        // Left out = emptied
+        update(id, anna, home, 1500, "Rent", 0, adminSession).andExpect(jsonPath("$.transactionType").isEmpty());
+        assertThat(logOf("CLAIM").getLast()).contains("tehinguliik 03-2026 → –");
+    }
+
     @Test
     void outdatedVersion_returns409_andChangesNothing() throws Exception {
         long id = add(home, claim(anna, 1500, "Rent", "2026-03-01")).getFirst();

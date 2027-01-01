@@ -28,5 +28,6 @@ public class ReceiptDto implements Serializable {
     private ReceiptStatusEnum status;
     private String source;
     private String transactionType;
+    private String note;
     private Long version;
 }

@@ -340,7 +340,7 @@ class AdminMembershipChargeFlowTest {
     }
 
     private static ClaimData dataOf(Claim claim, Member member, long amountCents) {
-        return new ClaimData(member.getId(), claim.getCity().getId(), amountCents, claim.getDescription(), claim.getClaimDate(), claim.getDueDate(), null, null);
+        return new ClaimData(member.getId(), claim.getCity().getId(), amountCents, claim.getDescription(), claim.getClaimDate(), claim.getDueDate(), null, null, null);
     }
 
     // ---- helpers ----

@@ -4,7 +4,7 @@ import {
 } from './receipts'
 
 const FORM = {
-  memberIds: [3], isPayerUnknown: false, amount: '15', description: ' liikmemaks ', receiptDate: '2026-12-30', source: 'Swed Tartu', transactionType: ' '
+  memberIds: [3], isPayerUnknown: false, amount: '15', description: ' liikmemaks ', receiptDate: '2026-12-30', source: 'Swed Tartu', transactionType: ' ', note: ' '
 }
 
 describe('findReceiptProblem', () => {
@@ -26,19 +26,19 @@ describe('findReceiptProblem', () => {
 
 describe('form and request', () => {
   it('savedReceipt_comesBackUnchanged', () => {
-    const receipt = { memberId: null, amountCents: -550, description: null, receiptDate: '2026-01-02', source: 'Vana', transactionType: 'MK' }
+    const receipt = { memberId: null, amountCents: -550, description: null, receiptDate: '2026-01-02', source: 'Vana', transactionType: 'MK', note: 'Üle vaadatud' }
     expect(receiptRequest(receiptFormFor({ ...receipt, cityId: 1 }))).toEqual(receipt)
   })
 
   it('textsAreTrimmed_emptyIsNull', () => {
     expect(receiptRequest(FORM)).toEqual({
-      memberId: 3, amountCents: 1500, description: 'liikmemaks', receiptDate: '2026-12-30', source: 'Swed Tartu', transactionType: null
+      memberId: 3, amountCents: 1500, description: 'liikmemaks', receiptDate: '2026-12-30', source: 'Swed Tartu', transactionType: null, note: null
     })
   })
 
   it('afterAdding_onlyTheDateAndSourceStay', () => {
     expect(receiptFormAfterAdding({ ...FORM, isPayerUnknown: true, memberIds: [] })).toEqual({
-      memberIds: [], isPayerUnknown: false, amount: '', description: '', receiptDate: '2026-12-30', source: 'Swed Tartu', transactionType: ''
+      memberIds: [], isPayerUnknown: false, amount: '', description: '', receiptDate: '2026-12-30', source: 'Swed Tartu', transactionType: '', note: ''
     })
   })
 })

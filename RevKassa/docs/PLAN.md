@@ -303,21 +303,24 @@ AI abiline (valikuline)
 | `GET /api/admin/fees/charges?cityId=&month=2026-10` | admin | vanad automaatsed kuutasud selles linnas, `months` = kõik kuud; ilma kuuta viimane |
 | `POST /api/admin/fees/charges/{id}/waive` | admin | `{note}` → kompenseeriv rida |
 | `GET /api/admin/claims?view=&cityId=&memberId=&month=&status=&source=&search=&sort=&descending=&page=` | admin | nõuded, 50 lehel; `view`: `ALL` \| `OPEN` (jääk > 0, väljaarvatuteta) \| `SETTLED`; jääk, staatus ja tasumise kuupäev koos baariga, baari oste nimekirjas pole; ilma `cityId`-ta kõik linnad (B58) |
-| `POST /api/admin/claims?cityId=` | admin | `{claims:[{memberId, amountCents, description, claimDate, dueDate?, source?, note?}]}` — kuni 200, kõik või mitte midagi |
+| `POST /api/admin/claims?cityId=` | admin | `{claims:[{memberId, amountCents, description, claimDate, dueDate?, source?, transactionType?, note?}]}` — kuni 200, kõik või mitte midagi |
 | `PUT /api/admin/claims/{id}`, `DELETE …?version=` | admin | kogu nõue koos `cityId` ja `version`-iga (vananenud → 409); teise linna viimine vajab õigust mõlemas |
 | `GET /api/admin/receipts?…&unknownPayerOnly=` | admin | laekumised samade filtritega (ilma `view`-ta); kasutamata osa ja staatus koos baariga |
-| `POST /api/admin/receipts?cityId=`, `PUT/DELETE /api/admin/receipts/{id}` | admin | nagu nõuded; `memberId` võib puududa (maksja teadmata), `source` on aktiivne allikas nimekirjast |
+| `POST /api/admin/receipts?cityId=`, `PUT/DELETE /api/admin/receipts/{id}` | admin | nagu nõuded; `memberId` võib puududa (maksja teadmata), `source` on aktiivne allikas nimekirjast, `note` laekuri kommentaar |
 | `GET/POST /api/admin/receipt-sources`, `PUT …/{id}` | admin | laekumise allikad `{name, reportGroup, active}`, ühised kõigile linnadele; kasutatud allika nime ei saa muuta |
 | `GET /api/admin/debts?cityId=` | admin | võlgade ülevaade (B59): päise arvud, `ibans`, `members` (tegevkonvent alati, teised saldo või lahtise nõudega); väljaarvatud ja surnud ainult arvudes `formerDebtorCount`, `formerDebtCents`; `owedCents` + = võlg; ilma `cityId`-ta liikme linnad kokku |
 | `GET /api/admin/debts/{memberId}?cityId=` | admin | `{member, claims, barMonths}` — lahtised nõuded ja tasumata baar kuude kaupa; mujalt linnast liige → 404 |
 | `PUT /api/admin/debts/{memberId}/comment?cityId=` | admin | `{agreement, comment, version}` — laekuri kokkulepe ja kommentaar, ühised kõigile linnadele (vananenud → 409) |
 | `GET /api/admin/monthly-income?month=&source=&cityId=&withoutBar=` | admin | igakuised tulud (B60): `months`, `totals`, `claimNames`, `recentMonths` (20), `sources`, `claims`, eraldi `barCashCents`; `source`: `SWED_TARTU` \| `SWED_TALLINN` \| `OTHER`; kuuta = uusim kuu; `withoutBar=true` = tabeli arvutus; ilma `cityId`-ta kõik linnad |
+| `GET /api/admin/import` | `ADMIN` | kas laekuri tabel on imporditud, millal, kes, mitu rida (B65) |
+| `POST /api/admin/import/preview` | `ADMIN` | multipart `file` (.xlsx, 5 MB) → `fileHash`, `members` (linn, selle põhjus, konto), `problems`, `duplicates`, `differences`; midagi ei salvestata |
+| `POST /api/admin/import` | `ADMIN` | multipart `file` + `request` `{fileHash, members:[{registerName, cityId, memberId?}]}` (ainult muudetud liikmed) → kõik ühes transaktsioonis, üks kord |
 | `GET /api/admin/invoices/candidates?cityId=` | admin | linna negatiivse saldoga liikmed, e-post, viimane arve |
 | `GET /api/admin/invoices/preview?cityId=&memberId=` | admin | kirja pealkiri ja sisu nagu see saadetaks |
 | `POST /api/admin/invoices?cityId=` | admin | `{memberIds:[...]}` → saadab, tulemus liikme kaupa |
 | `GET /api/admin/invoices?cityId=&memberId=&page=` | admin | linna arved (kõik või ühe liikme), uuemad ees, 20 lehel |
 | `POST /api/admin/invoices/{id}/resend` | admin | ebaõnnestunud kirja uus katse |
-| `GET/POST/PUT /api/admin/levels` | admin | liikmetasemed (nimi, järjekord, aktiivne, `treasurer: {paysDues, repartPercent}`) |
+| `GET/POST/PUT /api/admin/levels` | admin | liikmetasemed, muudab `MEMBERS` muutmisõigus (B65) (nimi, järjekord, aktiivne, `treasurer: {paysDues, repartPercent}`) |
 | `DELETE /api/admin/levels/{id}` | admin | kustuta kasutamata tase (kasutusel olev → ainult kasutusest maha) |
 | `GET/POST/PUT /api/admin/cities` | admin | linnad (nimi, aktiivne; ei kustutata, vähemalt üks aktiivne); liikme vormis `homeCityId` (B51) |
 | `GET/POST /api/admin/roles` | admin | rollid: `{name, cityId?, permissions:[{page, level: VIEW\|EDIT}]}` (`cityId` puudub = kõik linnad), vastuses ka `memberCount` ja `version` (B54) |
@@ -366,10 +369,10 @@ Puuduv õigus → 403 koodiga 167; ilma ühegi õiguseta (ka PIN-iga) → 403 ko
 | `DELIVERY` / `STOCKTAKE` | `stock/deliveries` / `stock/stocktake`, `stock/write-offs` |
 | `IMAGE_LIBRARY` | `image-library`, ühine kõigile linnadele (`GET` ka `PRODUCTS`) |
 | `EVENTS` | `events` koos osalejate, eelarve ja abilisega |
-| `MEMBERS` | `members`, ühine kõigile linnadele (nimekirja `GET` ka `PAYMENTS`, `EVENTS`, `LOGS`, `CLAIMS`, `RECEIPTS`: liikme valik) |
+| `MEMBERS` | `members` ja `levels`, ühised kõigile linnadele (nimekirja `GET` ka `PAYMENTS`, `EVENTS`, `LOGS`, `CLAIMS`, `RECEIPTS`: liikme valik) |
 | `LOGS` | `logs` (ilma `cityId`-ta ainult kõigi linnade rollile) |
 | iga leht | `GET cities`; `GET levels` lehtedele `MEMBERS`, `FEES`, `EVENTS`, `VALVE` |
-| ainult `ADMIN` | `roles`, `members/{id}/roles`, linnade ja tasemete muutmine, `PUT organisation` (IBAN), `ADMIN`-i või rolliga liikme andmete, PIN-i ja kutse muutmine, `ADMIN` rolli andmine |
+| ainult `ADMIN` | `roles`, `members/{id}/roles`, linnade muutmine, `import`, `PUT organisation` (IBAN), `ADMIN`-i või rolliga liikme andmete, PIN-i ja kutse muutmine, `ADMIN` rolli andmine |
 
 Uus admini otspunkt vajab `@RequiresPermission` või `@AdminOnly` märgist ja linnaga kirje id tee sees rida `AdminRecordCities`-is.
 Frontend peidab sama tabeli järgi menüü lehed ja muutmise nupud (`utils/adminRights.js`); otsustab alati server.

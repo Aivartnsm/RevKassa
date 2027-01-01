@@ -5,7 +5,7 @@ describe('adminPages', () => {
   it('everyPageOfTheBackendOnce', () => {
     const pages = ADMIN_PAGE_GROUPS.flatMap(group => group.pages).map(({ page }) => page)
 
-    expect(pages).toEqual(['DASHBOARD', 'PAYMENTS', 'CLAIMS', 'RECEIPTS', 'CASH', 'INVOICES', 'FEES', 'REPORTS', 'PRODUCTS', 'DELIVERY',
+    expect(pages).toEqual(['DASHBOARD', 'PAYMENTS', 'CLAIMS', 'RECEIPTS', 'DEBTS', 'MONTHLY_INCOME', 'CASH', 'INVOICES', 'FEES', 'REPORTS', 'PRODUCTS', 'DELIVERY',
       'STOCKTAKE', 'VALVE', 'IMAGE_LIBRARY', 'EVENTS', 'MEMBERS', 'LOGS', 'DEVICES'])
   })
 
@@ -14,7 +14,7 @@ describe('adminPages', () => {
 
     expect(levels.CASH).toBe('EDIT')
     expect(levels.PAYMENTS).toBe('')
-    expect(Object.keys(levels)).toHaveLength(17)
+    expect(Object.keys(levels)).toHaveLength(19)
   })
 
   it('toPermissions_closedPagesAreNotSent', () => {

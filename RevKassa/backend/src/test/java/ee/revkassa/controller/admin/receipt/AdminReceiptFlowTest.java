@@ -248,6 +248,18 @@ class AdminReceiptFlowTest {
         return sendJson(put("/api/admin/receipt-sources/" + id), adminSession, source(name, group, active));
     }
 
+    // B65
+    @Test
+    void note_isSavedShownSearchedAndLogged() throws Exception {
+        String withNote = receipt(anna, 1500, "2026-03-01", null).replaceFirst("}$", ",\"note\":\" Vaata üle \"}");
+        long id = add(withNote, receipt(anna, 700, "2026-03-02", null)).getFirst();
+
+        assertThat(amounts(receiptsOf(anna).param("search", "VAATA"))).containsExactly(1500);
+        update(id, withNote.replace("Vaata üle", "Korras"), 0).andExpect(jsonPath("$.note").value("Korras"));
+        assertThat(entityManager.createQuery("select a.details from AuditLog a where a.targetId = :id and cast(a.action as string) = 'RECEIPT_UPDATED'",
+                String.class).setParameter("id", id).getSingleResult()).isEqualTo("kommentaar Vaata üle → Korras");
+    }
+
     // ---- helpers ----
 
     private Member member(String name, String registerName) {

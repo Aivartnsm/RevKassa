@@ -57,6 +57,7 @@ erDiagram
     member ||--o{ event_participant : attends
     event_participant ||--o{ account_entry : "EVENT_FEE rows"
     event ||--o{ event_budget_line : budget
+    member ||--o| sheet_import : imported
     member ||--o{ trusted_device : "registered by"
     member ||--o{ password_token : "set-password links"
 ```
@@ -262,6 +263,7 @@ Rea puudumine tähendab saldot 0. Linnade saldod ei tasaarveldu: võlga ühes li
 | claim_date | date not null | |
 | due_date | date not null | vaikimisi `claim_date` + `revkassa.claim.due-days` (21) |
 | source | text | nt "Lisatud 01.12", "Parandus" |
+| transaction_type | text | "Tehinguliik"; imporditud nõuetel kuu, nt "11-2026" (B65) |
 | note | text | laekuri märkus |
 | type | text not null | `MANUAL` \| `DUES` \| `REPART` \| `EVENT` \| `IMPORT` |
 | batch_id | uuid | koos lisatud nõuetel sama |
@@ -284,6 +286,7 @@ Jääki, staatust ja täieliku tasumise kuupäeva ei salvestata: `ClaimRepositor
 | receipt_date | date not null | |
 | source | text | allika nimi; tekst, mitte viide, et imporditud read jääksid muutmata |
 | transaction_type | text | tehinguliik |
+| note | text | laekuri kommentaar (B65) |
 | created_by, created_at, version, deleted_at, deleted_by | | nagu `claim` |
 
 Kasutamata osa ja staatus: `ReceiptRepository.findStates` (LAEKURI-TABEL.md 2, 11).
@@ -295,6 +298,19 @@ Kasutamata osa ja staatus: `ReceiptRepository.findStates` (LAEKURI-TABEL.md 2, 1
 | name | text not null | `lower(name)` unikaalne |
 | report_group | text not null | `SWED_TARTU` \| `SWED_TALLINN` \| `OTHER`; nimekirjas puuduv allikas loeb rühma `OTHER` |
 | active | boolean not null | |
+
+### sheet_import (laekuri tabeli import, B65)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| file_hash | text not null | SHA-256 failist, hex; faili ei salvestata |
+| member_count, claim_count, receipt_count | int not null | mitu rida imporditi |
+| difference_count | int not null | mitu tabeli tulemust erines rakenduse arvutusest |
+| created_by | bigint not null FK member | admin |
+| created_at | timestamptz not null | |
+
+Kõige rohkem üks rida: imporditakse üks kord. Imporditud ridade `position` on rea number tabelis; rakenduse varasemad nõuded,
+laekumised ja ostud nihutatakse samas järjekorras nende järele. Imporditud saldoridade `created_at` on nõude või laekumise kuupäev.
 
 ### stock_movement (laopearaamat)
 | veerg | tüüp | märkused |
@@ -587,6 +603,7 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `account_entry (member_id, created_at desc)` — liikme ajalugu; `(claim_id)`, `(receipt_id)`, `(event_participant_id)`
 - `claim (position)`, `receipt (position)`, `purchase (position)` unikaalsed; `claim` ja `receipt (member_id, city_id, position)`; `claim (batch_id)`
 - `receipt_source (lower(name))` unikaalne
+- `sheet_import ((true))` unikaalne — teist importi ei saa teha
 - `stock_movement (product_id, created_at desc)`
 - `cash_movement (city_id, created_at desc, id desc)`; `cash_movement (purchase_id, type)` unikaalne, kui `purchase_id` pole null
 - `member_favourite (member_id, position)` unikaalne

@@ -33,6 +33,7 @@ const COLUMNS = {
   remaining: { key: 'remaining', label: 'Jääk', sort: 'REMAINING', isNumber: true },
   status: { key: 'status', label: 'Staatus' },
   source: { key: 'source', label: 'Allikas', sort: 'SOURCE' },
+  transactionType: { key: 'transactionType', label: 'Tehinguliik' },
   month: { key: 'month', label: 'Tunnus' },
   settledOn: { key: 'settledOn', label: 'Tasutud', sort: 'SETTLED_ON' },
   settledMonth: { key: 'settledMonth', label: 'Tasumise kuu' }
@@ -40,7 +41,7 @@ const COLUMNS = {
 
 // The columns of the treasurer's sheets "Nõuded", "Tasumata nõuded" and "Täidetud nõuded"
 const VIEW_COLUMNS = {
-  ALL: ['member', 'amount', 'description', 'claimDate', 'dueDate', 'running', 'remaining', 'status', 'source'],
+  ALL: ['member', 'amount', 'description', 'claimDate', 'dueDate', 'running', 'remaining', 'status', 'source', 'transactionType'],
   OPEN: ['member', 'amount', 'description', 'claimDate', 'remaining', 'status', 'dueDate'],
   SETTLED: ['description', 'month', 'member', 'claimDate', 'amount', 'settledOn', 'settledMonth']
 }
@@ -90,7 +91,7 @@ export function dueDateFor(claimDate) {
 // claim = null: a new one
 export function claimFormFor(claim, today) {
   if (!claim) {
-    return { memberIds: [], amount: '', description: '', claimDate: today, dueDate: dueDateFor(today), source: '', note: '' }
+    return { memberIds: [], amount: '', description: '', claimDate: today, dueDate: dueDateFor(today), source: '', transactionType: '', note: '' }
   }
   return {
     memberIds: [claim.memberId],
@@ -99,6 +100,7 @@ export function claimFormFor(claim, today) {
     claimDate: claim.claimDate,
     dueDate: claim.dueDate,
     source: claim.source || '',
+    transactionType: claim.transactionType || '',
     note: claim.note || '',
     cityId: claim.cityId
   }
@@ -144,6 +146,7 @@ export function claimRequest(form, memberId) {
     claimDate: form.claimDate,
     dueDate: form.dueDate || null,
     source: form.source.trim() || null,
+    transactionType: form.transactionType.trim() || null,
     note: form.note.trim() || null
   }
 }

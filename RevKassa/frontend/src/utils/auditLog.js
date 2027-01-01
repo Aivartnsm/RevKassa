@@ -88,6 +88,7 @@ const ACTION_LABELS = {
   ROLE_UPDATED: 'Muutis rolli',
   ROLE_DELETED: 'Kustutas rolli',
   MEMBER_ROLES_SAVED: 'Muutis liikme rolle',
+  SHEET_IMPORTED: 'Importis laekuri tabeli',
   CLAIM_ADDED: 'Lisas nõude',
   CLAIM_UPDATED: 'Muutis nõuet',
   CLAIM_DELETED: 'Kustutas nõude',
