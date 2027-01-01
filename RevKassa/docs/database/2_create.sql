@@ -467,7 +467,30 @@ CREATE TABLE sheet_import (
     difference_count int         NOT NULL,
     created_by       bigint      NOT NULL,
     created_at       timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT sheet_import_pk PRIMARY KEY (id)
+    -- paralleelne kasutus tabeliga on lõpetatud (B66)
+    parallel_ended_at timestamptz,
+    parallel_ended_by bigint,
+    CONSTRAINT sheet_import_pk PRIMARY KEY (id),
+    CONSTRAINT ck_sheet_import_parallel_ended CHECK ((parallel_ended_at IS NULL) = (parallel_ended_by IS NULL))
+);
+
+-- Table: sheet_check (võrdlused laekuri tabeliga paralleelse kasutuse ajal, B66)
+CREATE TABLE sheet_check (
+    id                  bigint      GENERATED ALWAYS AS IDENTITY,
+    -- SHA-256 failist, hex; faili ennast ei salvestata
+    file_hash           text        NOT NULL,
+    only_in_sheet_count int         NOT NULL,
+    only_in_app_count   int         NOT NULL,
+    changed_count       int         NOT NULL,
+    -- liikmed, kelle ridade järjekord on teine
+    order_count         int         NOT NULL,
+    balance_count       int         NOT NULL,
+    month_count         int         NOT NULL,
+    -- "Baar kk-aaaa" read, mille summa pole rakenduse baari kuusumma
+    bar_count           int         NOT NULL,
+    created_by          bigint      NOT NULL,
+    created_at          timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT sheet_check_pk PRIMARY KEY (id)
 );
 
 -- Table: audit_log (tegevuste logi, ainult lisatav). Who did what with what; written in the same transaction as the
@@ -688,6 +711,8 @@ ALTER TABLE receipt ADD CONSTRAINT fk_receipt_deleted_by FOREIGN KEY (deleted_by
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_claim_id FOREIGN KEY (claim_id) REFERENCES claim (id);
 ALTER TABLE account_entry ADD CONSTRAINT fk_account_entry_receipt_id FOREIGN KEY (receipt_id) REFERENCES receipt (id);
 ALTER TABLE sheet_import ADD CONSTRAINT fk_sheet_import_created_by FOREIGN KEY (created_by) REFERENCES member (id);
+ALTER TABLE sheet_import ADD CONSTRAINT fk_sheet_import_parallel_ended_by FOREIGN KEY (parallel_ended_by) REFERENCES member (id);
+ALTER TABLE sheet_check ADD CONSTRAINT fk_sheet_check_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE cash_movement ADD CONSTRAINT fk_cash_movement_purchase_id FOREIGN KEY (purchase_id) REFERENCES purchase (id);

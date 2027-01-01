@@ -646,3 +646,5 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
   Samal lehel pärast importi: laadi uus fail → "Kõik klapib" või erinevused kolmes rühmas (ainult tabelis, ainult rakenduses,
   muudetud) ja liikmed, kelle saldo erineb. Read saab märkida ja tabelist üle võtta; ainult rakenduses olevad read saab
   tabelisse kleepimiseks kopeerida, samuti baari kuusummad. Varasemate võrdluste nimekiri. "Lõpeta paralleelne kasutus" kinnitusega.
+  API: PLAN.md (`/api/admin/import/checks` jt). `memberKnown = false` → rida ei saa märkida; `canTakeOver = false` → nupp kinni.
+  `cityId` ainult uuel real, kui linna muudeti.

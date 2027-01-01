@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.claim;
 
+import ee.revkassa.persistence.sheetimport.LedgerRow;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -75,6 +76,11 @@ public interface ClaimRepository extends JpaRepository<Claim, Long> {
 
     @Query("select c from Claim c where c.deletedAt is null and c.member.id in :memberIds order by c.position")
     List<Claim> findOfMembers(Collection<Long> memberIds);
+
+    // All of them, to compare with the treasurer's sheet
+    @Query("select new ee.revkassa.persistence.sheetimport.LedgerRow(c.id, c.version, c.member.id, c.city.id, c.position, c.amountCents, c.description, "
+            + "c.claimDate, c.dueDate, c.source, c.transactionType, c.note) from Claim c where c.deletedAt is null order by c.position")
+    List<LedgerRow> findLedgerRows();
 
     // The claim a charged monthly fee made; empty when the treasurer deleted it or moved it to another member or city
     @Query("select c from Claim c where c.deletedAt is null and exists (select e.id from AccountEntry e "

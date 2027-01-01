@@ -8,6 +8,6 @@ import java.util.Optional;
 public interface SheetImportRepository extends JpaRepository<SheetImport, Long> {
 
     // There is one at most
-    @Query("select i from SheetImport i join fetch i.createdBy")
+    @Query("select i from SheetImport i join fetch i.createdBy left join fetch i.parallelEndedBy")
     Optional<SheetImport> findDone();
 }

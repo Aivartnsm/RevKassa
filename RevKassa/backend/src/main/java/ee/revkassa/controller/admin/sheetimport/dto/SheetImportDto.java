@@ -16,4 +16,7 @@ public class SheetImportDto implements Serializable {
     private Integer receiptCount;
     // How many results of the sheet differed from the app's calculation
     private Integer differenceCount;
+    // When the sheet stopped being used beside the app; null = still in use
+    private OffsetDateTime parallelEndedAt;
+    private String parallelEndedBy;
 }

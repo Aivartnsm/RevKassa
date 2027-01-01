@@ -315,6 +315,11 @@ AI abiline (valikuline)
 | `GET /api/admin/import` | `ADMIN` | kas laekuri tabel on imporditud, millal, kes, mitu rida (B65) |
 | `POST /api/admin/import/preview` | `ADMIN` | multipart `file` (.xlsx, 5 MB) → `fileHash`, `members` (linn, selle põhjus, konto), `problems`, `duplicates`, `differences`; midagi ei salvestata |
 | `POST /api/admin/import` | `ADMIN` | multipart `file` + `request` `{fileHash, members:[{registerName, cityId, memberId?}]}` (ainult muudetud liikmed) → kõik ühes transaktsioonis, üks kord |
+| `GET /api/admin/import/checks` | `ADMIN` | 50 viimast võrdlust tabeliga: aeg, kes, erinevuste arvud (B66) |
+| `POST /api/admin/import/checks` | `ADMIN` | multipart `file` → `onlyInSheet`, `onlyInApp`, `changed`, `reorderedMembers`, `balances`, `months`, `barMonths`, `summary`; salvestab ainult arvud |
+| `POST /api/admin/import/take-over` | `ADMIN` | multipart `file` + `request` `{fileHash, rows:[{kind, row?, id?, version?, cityId?}]}`: ainult `row` = lisa, ainult `id` = kustuta, mõlemad = muuda; vastus on uus võrdlus; rida vahepeal muutunud 409 (181) |
+| `POST /api/admin/import/end-parallel-use` | `ADMIN` | lõpetab võrdlemise, tagasi võtta ei saa |
+| `GET /api/admin/import/bar-months?month=2026-12` | `ADMIN` | baari kuusummad liikme kaupa, linnad kokku |
 | `GET /api/admin/invoices/candidates?cityId=` | admin | linna negatiivse saldoga liikmed, e-post, viimane arve |
 | `GET /api/admin/invoices/preview?cityId=&memberId=` | admin | kirja pealkiri ja sisu nagu see saadetaks |
 | `POST /api/admin/invoices?cityId=` | admin | `{memberIds:[...]}` → saadab, tulemus liikme kaupa |

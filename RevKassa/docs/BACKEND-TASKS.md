@@ -997,7 +997,7 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   arvutab Javas (`SheetCalculation`), sest andmebaasis ridu veel pole; test kontrollib, et SQL annab pärast sama.
   Päris fail koopias: 3 erinevust, kõik punktist 10 (nimeta laekumise jääk ja staatus, viimane nõue saldost väljas).
 
-- [ ] **B66 · Paralleelne kasutus tabeliga** (L) — pärast B65
+- [x] **B66 · Paralleelne kasutus tabeliga** (L) — pärast B65
   Kuni laekur kasutab ka tabelit, laeb ta aeg-ajalt üles uue `.xlsx` faili (ainult `ADMIN`; fail ei jää serverisse, tabelisse ei
   kirjutata). Vastus näitab: read ainult tabelis, read ainult rakenduses, muudetud read, ja iga liikme saldo mõlemas (tabel 11,
   ilma baarita, linnad liidetud) ning kuude kokkuvõtte erinevused. Read seotakse liikme, summa, kuupäeva ja teksti järgi;
@@ -1008,3 +1008,12 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   `GET` baari kuusummad liikme kaupa tabelisse kopeerimiseks.
   Valmis, kui: testid katavad kõik kolm erinevuse liiki, kaks ühesugust rida, "Baar" rea, sama faili teistkordse võrdluse (0
   erinevust pärast ülevõtmist) ja lõpetatud kasutuse.
+  Tehtud 01.01.2027, skript `2027-01-01_tabeli-vordlus.sql` (**käivita enne uue versiooni käivitamist**). API: PLAN.md.
+  Otsused: üks erinevus (summa, kuupäev kuni 14 päeva, tekst, laekumisel ka allikas või leitud maksja) = muudetud rida, kaks
+  erinevust = kaks eri rida; nii ei peeta järgmise kuu ega teise liikme liikmemaksu samaks reaks. Nõude allikat, tehinguliiki ja
+  kommentaari ei võrrelda; muudetud real jääb tühja lahtri korral rakenduse tekst alles. Uue liikme read saab üle võtta pärast seda,
+  kui ta on rakenduses sama registrinimega. Uue rea linn on see, kus liikmel on kõige rohkem ridu (importimisel valitud linn).
+  Järjekord: iga liikme ühised read vahetavad omavahel kohad, ostud ja ainult rakenduses olevad read jäävad paigale
+  (`SheetImportWriter.reorder`). Loetamatu rida tabelis keelab ülevõtmise, muidu paistaks see kustutatud reana. Ülevõetud rea
+  saldorida on tehtud ülevõtmise päeval, nagu käsitsi muudatusel.
+  Päris fail koopias: kohe pärast importi 0 erinevust tabeli ridades; rakenduses varem olnud read on "ainult rakenduses".

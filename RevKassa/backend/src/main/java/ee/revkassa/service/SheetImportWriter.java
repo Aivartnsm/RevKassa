@@ -8,6 +8,7 @@ import ee.revkassa.persistence.member.MainUnitEnum;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRepository;
 import ee.revkassa.persistence.member.MemberRoleEnum;
+import ee.revkassa.persistence.sheetimport.LedgerRow;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.Types;
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +50,28 @@ public class SheetImportWriter {
     // Until the import ends the app can read but not change these, so no purchase or claim lands between the moved rows
     public void lockTables() {
         jdbcTemplate.execute(LOCK);
+    }
+
+    /**
+     * Puts each member's rows in the given order. They only change places with each other, so the member's other rows and
+     * bar purchases stay where they were.
+     *
+     * @param members the rows of one member in each
+     */
+    public void reorder(SheetRowKindEnum kind, Collection<List<LedgerRow>> members) {
+        String table = kind == SheetRowKindEnum.CLAIM ? "claim" : "receipt";
+        List<Object[]> moved = new ArrayList<>();
+        for (List<LedgerRow> rows : members) {
+            List<Long> places = rows.stream().map(LedgerRow::position).sorted().toList();
+            for (int i = 0; i < rows.size(); i++) {
+                if (!places.get(i).equals(rows.get(i).position())) {
+                    moved.add(new Object[]{-places.get(i), rows.get(i).id()});
+                }
+            }
+        }
+        // Through negative numbers, as in moveRowsBehindSheet
+        jdbcTemplate.batchUpdate("update " + table + " set position = ? where id = ?", moved);
+        jdbcTemplate.update("update " + table + " set position = -position where position < 0");
     }
 
     public void write(SheetData sheet, SheetImportPlan plan, Long adminId) {

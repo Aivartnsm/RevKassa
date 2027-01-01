@@ -54,7 +54,7 @@ public class SheetImportPlanner {
     public SheetImportPlan plan(SheetData sheet, List<SheetMemberChoiceDto> choices) {
         List<SheetProblem> problems = new ArrayList<>(sheet.problems());
         List<City> cities = cityRepository.findAllActive();
-        City defaultCity = findCity(DEFAULT_CITY, cities).orElseGet(cityResolver::getFirstActiveCity);
+        City defaultCity = getDefaultCity(cities);
         Map<String, SheetPerson> people = findImportedPeople(sheet, problems);
         Map<String, SheetMemberChoiceDto> choicesByName = toChoicesByName(choices, people.keySet());
         Accounts accounts = new Accounts(memberRepository.findAllMembers());
@@ -231,6 +231,11 @@ public class SheetImportPlanner {
     private record CityChoice(City city, SheetCityReasonEnum reason) {
     }
 
+    // For rows that nothing else is known about
+    City getDefaultCity(List<City> cities) {
+        return findCity(DEFAULT_CITY, cities).orElseGet(cityResolver::getFirstActiveCity);
+    }
+
     private static CityChoice guessCity(SheetPerson person, Map<City, Long> paid, List<City> cities, City defaultCity) {
         Optional<City> convent = person == null ? Optional.empty() : findCity(person.convent(), cities);
         if (convent.isPresent()) {
@@ -255,7 +260,7 @@ public class SheetImportPlanner {
     }
 
     // "Swed Tartu" and "Kuluaruanne Tartu" end with it
-    private static Optional<City> findSourceCity(String source, List<City> cities) {
+    static Optional<City> findSourceCity(String source, List<City> cities) {
         String key = SheetData.keyOf(source);
         return cities.stream().filter(city -> key.endsWith(" " + SheetData.keyOf(city.getName()))).findFirst();
     }

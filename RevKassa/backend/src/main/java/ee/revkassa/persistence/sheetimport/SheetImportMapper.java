@@ -14,5 +14,7 @@ public interface SheetImportMapper {
     @Mapping(source = "claimCount", target = "claimCount")
     @Mapping(source = "receiptCount", target = "receiptCount")
     @Mapping(source = "differenceCount", target = "differenceCount")
+    @Mapping(source = "parallelEndedAt", target = "parallelEndedAt")
+    @Mapping(source = "parallelEndedBy.displayName", target = "parallelEndedBy")
     SheetImportDto toSheetImportDto(SheetImport sheetImport);
 }

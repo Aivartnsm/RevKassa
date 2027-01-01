@@ -78,6 +78,9 @@ public enum Error {
     SHEET_ROWS_INVALID("Some rows of the sheet cannot be imported. Correct them in the sheet and check it again.", 176),
     SHEET_CHANGED("This is not the file that was checked. Check it again.", 177),
     SHEET_ALREADY_IMPORTED("The treasurer's sheet has already been imported.", 178),
+    SHEET_NOT_IMPORTED("The treasurer's sheet has not been imported yet.", 179),
+    SHEET_PARALLEL_USE_ENDED("The sheet is no longer used beside the app.", 180),
+    SHEET_CHECK_OUTDATED("The rows have changed since the comparison. Compare again.", 181),
     UNEXPECTED_ERROR("Something went wrong, try again", 500);
 
     private final String message;

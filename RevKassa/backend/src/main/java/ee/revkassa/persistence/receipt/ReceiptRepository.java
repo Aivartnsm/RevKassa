@@ -1,5 +1,6 @@
 package ee.revkassa.persistence.receipt;
 
+import ee.revkassa.persistence.sheetimport.LedgerRow;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -45,6 +46,11 @@ public interface ReceiptRepository extends JpaRepository<Receipt, Long> {
 
     @Query("select r from Receipt r where r.deletedAt is null and r.member.id in :memberIds order by r.position")
     List<Receipt> findOfMembers(Collection<Long> memberIds);
+
+    // All of them, to compare with the treasurer's sheet
+    @Query("select new ee.revkassa.persistence.sheetimport.LedgerRow(r.id, r.version, r.member.id, r.city.id, r.position, r.amountCents, r.description, "
+            + "r.receiptDate, null, r.source, r.transactionType, r.note) from Receipt r where r.deletedAt is null order by r.position")
+    List<LedgerRow> findLedgerRows();
 
     // Deleted receipts too: they keep the source's name for the history
     @Query("select count(r) > 0 from Receipt r where lower(r.source) = lower(:source)")

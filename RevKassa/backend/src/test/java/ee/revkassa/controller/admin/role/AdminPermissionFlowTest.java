@@ -283,7 +283,8 @@ class AdminPermissionFlowTest {
 
     @ParameterizedTest
     @CsvSource({"POST,/api/admin/roles", "GET,/api/admin/roles", "PUT,/api/admin/organisation", "POST,/api/admin/cities",
-            "PUT,/api/admin/cities/1", "GET,/api/admin/import"})
+            "PUT,/api/admin/cities/1", "GET,/api/admin/import",
+            "GET,/api/admin/import/checks", "GET,/api/admin/import/bar-months?month=2026-12"})
     void everyRight_stillDoesNotOpenAdminOnly(String method, String path) throws Exception {
         giveEveryPage(null, PermissionLevelEnum.EDIT);
 

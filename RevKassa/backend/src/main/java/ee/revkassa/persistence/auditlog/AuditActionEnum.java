@@ -26,6 +26,8 @@ public enum AuditActionEnum {
 
     BALANCE_ADJUSTED(AuditCategoryEnum.BALANCE),
     SHEET_IMPORTED(AuditCategoryEnum.BALANCE),
+    SHEET_ROWS_TAKEN(AuditCategoryEnum.BALANCE),
+    SHEET_PARALLEL_USE_ENDED(AuditCategoryEnum.BALANCE),
 
     PAYMENT_REPORTED(AuditCategoryEnum.PAYMENT),
     PAYMENT_CONFIRMED(AuditCategoryEnum.PAYMENT),

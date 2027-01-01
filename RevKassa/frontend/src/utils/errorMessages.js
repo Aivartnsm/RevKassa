@@ -75,6 +75,9 @@ const MESSAGES_BY_ERROR_CODE = {
   176: 'Mõnda tabeli rida ei saa importida. Paranda need tabelis ja kontrolli uuesti.',
   177: 'See ei ole sama fail, mida kontrollisid. Kontrolli uuesti.',
   178: 'Laekuri tabel on juba imporditud.',
+  179: 'Laekuri tabelit pole veel imporditud.',
+  180: 'Tabeli ja rakenduse paralleelne kasutus on lõpetatud.',
+  181: 'Read on pärast võrdlust muutunud. Võrdle uuesti.',
   500: GENERIC_ERROR_MESSAGE
 }
 

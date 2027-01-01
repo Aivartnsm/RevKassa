@@ -60,4 +60,12 @@ public class SheetImport {
     @ColumnDefault("now()")
     @Column(name = "created_at", nullable = false)
     private OffsetDateTime createdAt;
+
+    // The sheet is no longer used beside the app: nothing can be compared or taken over any more. Both or neither
+    @Column(name = "parallel_ended_at")
+    private OffsetDateTime parallelEndedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "parallel_ended_by")
+    private Member parallelEndedBy;
 }

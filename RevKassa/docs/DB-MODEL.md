@@ -58,6 +58,7 @@ erDiagram
     event_participant ||--o{ account_entry : "EVENT_FEE rows"
     event ||--o{ event_budget_line : budget
     member ||--o| sheet_import : imported
+    member ||--o{ sheet_check : compared
     member ||--o{ trusted_device : "registered by"
     member ||--o{ password_token : "set-password links"
 ```
@@ -308,9 +309,24 @@ Kasutamata osa ja staatus: `ReceiptRepository.findStates` (LAEKURI-TABEL.md 2, 1
 | difference_count | int not null | mitu tabeli tulemust erines rakenduse arvutusest |
 | created_by | bigint not null FK member | admin |
 | created_at | timestamptz not null | |
+| parallel_ended_at, parallel_ended_by | timestamptz, bigint FK member | paralleelne kasutus tabeliga lõpetatud (B66); mõlemad või kumbki mitte |
 
 Kõige rohkem üks rida: imporditakse üks kord. Imporditud ridade `position` on rea number tabelis; rakenduse varasemad nõuded,
 laekumised ja ostud nihutatakse samas järjekorras nende järele. Imporditud saldoridade `created_at` on nõude või laekumise kuupäev.
+
+### sheet_check (võrdlused laekuri tabeliga, B66)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| file_hash | text not null | SHA-256 failist, hex; faili ei salvestata |
+| only_in_sheet_count, only_in_app_count, changed_count | int not null | nõuded ja laekumised kokku |
+| order_count | int not null | liikmed, kelle read on teises järjekorras |
+| balance_count, month_count | int not null | erinevad saldod ja kuud, ilma baarita, linnad liidetud |
+| bar_count | int not null | "Baar kk-aaaa" read, mille summa pole rakenduse kuusumma |
+| created_by | bigint not null FK member | admin |
+| created_at | timestamptz not null | |
+
+Ainult arvud: näha, millal tabel ja rakendus klapivad.
 
 ### stock_movement (laopearaamat)
 | veerg | tüüp | märkused |
