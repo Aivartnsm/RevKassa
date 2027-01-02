@@ -20,7 +20,8 @@ import java.time.OffsetDateTime;
 
 /**
  * What a member on watch left: notes for the next one, and whether they counted the beer and the cash box. The
- * counts themselves are STOCKTAKE stock movements and a CORRECTION cash movement written with it.
+ * corrections are STOCKTAKE stock movements and a CORRECTION cash movement written with it; the beer count as it was
+ * read is in ValveReportLine.
  */
 @Getter
 @Setter

@@ -1,6 +1,8 @@
 package ee.revkassa.controller.valve;
 
 import ee.revkassa.controller.common.CityParam;
+import ee.revkassa.controller.common.dto.ValveReportDetailDto;
+import ee.revkassa.controller.common.dto.ValveReportPageDto;
 import ee.revkassa.controller.valve.dto.ValvePageDto;
 import ee.revkassa.controller.valve.dto.ValveReportCreateRequestDto;
 import ee.revkassa.infrastructure.error.ApiError;
@@ -15,12 +17,15 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,6 +37,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/valve")
 @RequiredArgsConstructor
 public class ValveController {
+
+    private static final int MAX_PAGE = 10_000;
 
     private final ValveService valveService;
 
@@ -82,6 +89,49 @@ public class ValveController {
             @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
         valveService.createReport(principal.memberId(), deviceToken, cityId, request);
         return valveService.getValve(principal.memberId(), deviceToken, cityId);
+    }
+
+    @GetMapping("/reports")
+    @Operation(summary = "Past valve reports of the city, newest first",
+            description = ValveService.PAGE_SIZE + " per page. For whoever may keep watch there; also with a PIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "OK"),
+            @ApiResponse(responseCode = "400", description = "Invalid page (103)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Not allowed to keep watch (161), city not active (164)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ValveReportPageDto getReports(
+            @Parameter(description = CityParam.MEMBER_DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @RequestParam(defaultValue = "0") @Min(0) @Max(MAX_PAGE) int page,
+            @Parameter(hidden = true) @CookieValue(name = DeviceService.DEVICE_COOKIE_NAME, required = false) String deviceToken,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return valveService.getWatchReports(principal.memberId(), deviceToken, cityId, page);
+    }
+
+    @GetMapping("/reports/{reportId}")
+    @Operation(summary = "One past valve report with its beer count, product by product",
+            description = "As it was that day: later sales and renamed products do not change it. lines is empty when the "
+                    + "beer was not counted. For whoever may keep watch in the city; also with a PIN.")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "OK"),
+            @ApiResponse(responseCode = "401", description = "Session missing or expired (errorCode 115)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "403", description = "Not allowed to keep watch (161), city not active (164)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "No such report in the city, or no such city (101)",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ValveReportDetailDto getReport(
+            @Parameter(description = CityParam.MEMBER_DESCRIPTION) @RequestParam(required = false) Long cityId,
+            @PathVariable Long reportId,
+            @Parameter(hidden = true) @CookieValue(name = DeviceService.DEVICE_COOKIE_NAME, required = false) String deviceToken,
+            @Parameter(hidden = true) @AuthenticationPrincipal MemberPrincipal principal) {
+        return valveService.getWatchReport(principal.memberId(), deviceToken, cityId, reportId);
     }
 
     @PostMapping("/session")

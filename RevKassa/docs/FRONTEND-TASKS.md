@@ -665,3 +665,11 @@ rollide vormi. Tabelid on sorteeritavad veeru päisest ja filtreeritavad, telefo
   märkimine tähendab kustutamist ja märkimata read lähevad kopeerimisele, nii ei saa sama rida korraga kustutada ja kopeerida.
   Kopeeritud read on tabeli veergude järjekorras (nimi … kommentaar), kuupäev pp.kk.aaaa ja summa komaga. Baari kuusummad ainult
   lõppenud kuude kohta, kuupäev kuu viimane päev. Sama faili uuesti võrdlemisel jäävad märgitud read alles, kui need pole muutunud.
+
+## Verstapost 15 — Valve logi (02.01.2027)
+
+- [x] **F70 · Varasemad valved** (M) — vajab B67
+  Valve lehel vaade "Varasemad valved" ja admini valve lehel sama nimekiri: uuemad ees, kanne avaneb toodete tabeliks (süsteemis,
+  loetud, vahe), kassa ja märkustega.
+  Tehtud 02.01.2027: `components/tables/ValveLog.vue` (mõlemal lehel), `utils/valve.js`. Vaate vahetamine ei kustuta pooleli loendust ega
+  lõpeta valvet. "Loetud tooted kokku" liidab ainult loetud tooted, et kolm arvu käiksid kokku.

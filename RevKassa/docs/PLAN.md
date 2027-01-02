@@ -351,9 +351,10 @@ AI abiline (valikuline)
 | `GET /api/admin/logs?from=&to=&cityId=&actorId=&category=&search=&page=` | admin | tegevuste logi, uuemad ees, 50 lehel: aeg, tegija, sisselogimise viis, kategooria, tegevus, sihtmärk, üksikasjad (eesti keeles) |
 | `GET /api/valve?cityId=` | liige selle linna valve tasemel või admin (ka PIN) | linna tooted oodatud laoseisuga, linna kassa jääk ja 10 viimast valve kannet |
 | `POST /api/valve/reports?cityId=` | sama | `{note?, stockLines?:[{productId, countedQty}], cashCountedCents?}` — loendused rakenduvad kohe (inventuur, kassa loendus) |
+| `GET /api/valve/reports?cityId=&page=`, `GET /api/valve/reports/{id}?cityId=` | sama | varasemad valved, 30 lehel, ja üks kanne: `{report, lines:[{productId, name, expectedQty, countedQty, difference}]}` nii, nagu see tol päeval oli (B67) |
 | `POST /api/valve/session?cityId=`, `DELETE` | sama / iga liige | PIN-sessioon 30 min valve lehel / tagasi 1 min |
 | `GET/PUT /api/admin/valve/levels?cityId=` | admin | `{levelIds:[...]}` — tasemed, kelle liikmed selles linnas valvavad |
-| `GET /api/admin/valve/reports?cityId=&page=` | admin | linna valve kanded, uuemad ees, 30 lehel |
+| `GET /api/admin/valve/reports?cityId=&page=` | admin | linna valve kanded, uuemad ees, 30 lehel; `GET …/reports/{id}` üks kanne toodete kaupa |
 | `GET /api/admin/image-library?search=&page=` | admin | pildikogu nime järgi, 48 lehel; otsing täpitähtedest ja suurtähtedest sõltumata |
 | `POST /api/admin/image-library` | admin | multipart `file` (+ valikuline `name`) → pilt kogusse (servad maha, 480 px, eelvaade 160 px) |
 | `PUT/DELETE /api/admin/image-library/{id}` | admin | `{name}` / kustuta (tooted jäävad oma koopiaga) |

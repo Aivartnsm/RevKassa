@@ -1034,3 +1034,12 @@ uuendab `2_create.sql`, DB-MODEL.md ja PLAN.md reegleid. Päris andmeid testides
   (`SheetImportWriter.reorder`). Loetamatu rida tabelis keelab ülevõtmise, muidu paistaks see kustutatud reana. Ülevõetud rea
   saldorida on tehtud ülevõtmise päeval, nagu käsitsi muudatusel.
   Päris fail koopias: kohe pärast importi 0 erinevust tabeli ridades; rakenduses varem olnud read on "ainult rakenduses".
+
+## Verstapost 15 — Valve logi (02.01.2027)
+
+- [x] **B67 · Varasemate valvete loendused** (M) — pärast B47, B52c
+  Valve kanne säilitab iga toote kohta, mis süsteemis oli ja mis loeti, et hiljem näha, mis mingil päeval oli ja mis erines.
+  Tehtud 02.01.2027, skript `2027-01-02_valve-loendused.sql` (**käivita enne uue versiooni käivitamist**). Tabel `valve_report_line`;
+  `GET /api/valve/reports` ja `…/reports/{id}` (kes valvata võib, oma linn), `GET /api/admin/valve/reports/{id}` (`VALVE`, kande linn).
+  Otsused: nimi ja kogused on koopiad, hilisemad ostud ega nimemuutused kannet ei muuda; lugemata toode on real `countedQty = null`,
+  mitte 0; kandeid muuta ei saa. Inventuuri loendused logisse ei lähe. Varasematel kannetel on ainult loetud toodete arv, kassa ja märkus.

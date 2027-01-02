@@ -13,5 +13,9 @@ export default {
   // { reports, page, hasNext }, newest first, 30 per page
   getReports(page = 0) {
     return axios.get('/api/admin/valve/reports', { params: withAdminCity({ page: page }) })
+  },
+  // { report, lines: [{ productId, name, expectedQty, countedQty, difference }] }, as it was that day
+  getReport(reportId) {
+    return axios.get('/api/admin/valve/reports/' + reportId)
   }
 }

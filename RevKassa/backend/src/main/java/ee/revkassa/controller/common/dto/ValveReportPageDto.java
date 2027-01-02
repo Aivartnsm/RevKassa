@@ -1,6 +1,5 @@
-package ee.revkassa.controller.admin.valve.dto;
+package ee.revkassa.controller.common.dto;
 
-import ee.revkassa.controller.common.dto.ValveReportDto;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;

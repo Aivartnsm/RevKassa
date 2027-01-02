@@ -26,46 +26,21 @@
     </section>
 
     <section class="list-section" aria-labelledby="reports-title">
-      <h2 id="reports-title">Valve kanded</h2>
-      <p v-if="reportsError" class="alert-danger" role="alert">{{ reportsError }}</p>
-      <p v-if="isLoadingReports && reports.length === 0" class="text-muted" role="status">Laen…</p>
-      <p v-else-if="!reportsError && reports.length === 0" class="card text-muted">Valve kandeid veel pole.</p>
-      <div v-else class="table-card">
-        <table class="data-table">
-          <thead>
-            <tr>
-              <th>Aeg</th>
-              <th>Kes</th>
-              <th>Märkused</th>
-              <th class="num">Õlled</th>
-              <th class="num">Kassa</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="report in reports" :key="report.reportId">
-              <td class="nowrap">{{ formatDate(report.createdAt) }}</td>
-              <td>{{ report.memberName }}</td>
-              <td class="note">{{ report.note || '—' }}</td>
-              <td class="num">{{ report.productsCounted === null ? '—' : report.productsCounted + ' toodet' }}</td>
-              <td class="num nowrap" :class="cashClass(report)">{{ cashText(report) }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <button v-if="hasNext" type="button" class="btn btn-secondary older" :disabled="isLoadingReports"
-              @click="loadReports(page + 1)">Näita vanemaid</button>
+      <h2 id="reports-title">Varasemad valved</h2>
+      <ValveLog is-admin />
     </section>
   </main>
 </template>
 
 <script>
 import AdminValveService from '@/api-services/AdminValveService'
+import ValveLog from '@/components/tables/ValveLog.vue'
 import { canEdit } from '@/utils/adminRights'
 import { getErrorMessageFor } from '@/utils/errorMessages'
-import { formatDate, formatEuro } from '@/utils/format'
 
 export default {
   name: 'AdminValveView',
+  components: { ValveLog },
   data() {
     return {
       canEdit: canEdit('VALVE'),
@@ -74,12 +49,7 @@ export default {
       isLoadingLevels: false,
       isSavingLevels: false,
       levelsError: '',
-      levelsMessage: '',
-      reports: [],
-      page: 0,
-      hasNext: false,
-      isLoadingReports: false,
-      reportsError: ''
+      levelsMessage: ''
     }
   },
   computed: {
@@ -113,41 +83,10 @@ export default {
         })
         .catch(error => this.levelsError = getErrorMessageFor(error))
         .finally(() => this.isSavingLevels = false)
-    },
-    loadReports(page) {
-      this.isLoadingReports = true
-      AdminValveService.getReports(page)
-        .then(response => this.showReports(response.data))
-        .catch(error => this.reportsError = getErrorMessageFor(error))
-        .finally(() => this.isLoadingReports = false)
-    },
-    // A later page is added below the rows already shown
-    showReports(reportPage) {
-      this.reports = reportPage.page === 0 ? reportPage.reports : [...this.reports, ...reportPage.reports]
-      this.page = reportPage.page
-      this.hasNext = reportPage.hasNext
-      this.reportsError = ''
-    },
-    cashText(report) {
-      if (report.cashCountedCents === null) {
-        return '—'
-      }
-      const difference = report.cashDifferenceCents
-      return formatEuro(report.cashCountedCents) + (difference === 0 ? ' · klapib' : ' · ' + (difference > 0 ? '+' : '') + formatEuro(difference))
-    },
-    cashClass(report) {
-      if (report.cashDifferenceCents === null || report.cashDifferenceCents === 0) {
-        return ''
-      }
-      return report.cashDifferenceCents < 0 ? 'text-debt' : 'text-prepaid'
-    },
-    formatDate(value) {
-      return formatDate(value, 'dateTime')
     }
   },
   beforeMount() {
     this.loadLevels()
-    this.loadReports(0)
   }
 }
 </script>
@@ -197,23 +136,5 @@ export default {
   justify-content: flex-end;
   align-items: center;
   gap: 14px;
-}
-
-.data-table {
-  min-width: 720px;
-}
-
-.nowrap {
-  white-space: nowrap;
-}
-
-.note {
-  max-width: 420px;
-  white-space: pre-line;
-  overflow-wrap: anywhere;
-}
-
-.older {
-  align-self: flex-start;
 }
 </style>

@@ -555,7 +555,7 @@ CREATE TABLE valve_level (
 );
 
 -- Table: valve_report — what a member on watch left: notes for the next one, and whether they counted the beer and
--- the cash box (the counts themselves are stock_movement STOCKTAKE and cash_movement CORRECTION rows)
+-- the cash box (the corrections are stock_movement STOCKTAKE and cash_movement CORRECTION rows)
 CREATE TABLE valve_report (
     id                  bigint      GENERATED ALWAYS AS IDENTITY,
     member_id           bigint      NOT NULL,
@@ -569,6 +569,20 @@ CREATE TABLE valve_report (
     CONSTRAINT ck_valve_report_products_counted CHECK (products_counted > 0),
     CONSTRAINT ck_valve_report_cash CHECK ((cash_counted_cents IS NULL) = (cash_expected_cents IS NULL)),
     CONSTRAINT ck_valve_report_not_empty CHECK (note IS NOT NULL OR products_counted IS NOT NULL OR cash_counted_cents IS NOT NULL)
+);
+
+-- Table: valve_report_line — the beer count of a valve report as it was that day, one row per product on the valve page;
+-- counted_qty null = not counted. Never changed: product_name and expected_qty are copies (B67)
+CREATE TABLE valve_report_line (
+    id              bigint  GENERATED ALWAYS AS IDENTITY,
+    valve_report_id bigint  NOT NULL,
+    position        integer NOT NULL,
+    product_id      bigint  NOT NULL,
+    product_name    text    NOT NULL,
+    expected_qty    integer NOT NULL,
+    counted_qty     integer,
+    CONSTRAINT valve_report_line_pk PRIMARY KEY (id),
+    CONSTRAINT ck_valve_report_line_counted_qty CHECK (counted_qty >= 0)
 );
 
 -- Table: image_library — cut-out product pictures the admin picks from (B50); copied to a product when chosen
@@ -731,6 +745,8 @@ ALTER TABLE member_role ADD CONSTRAINT fk_member_role_member_id FOREIGN KEY (mem
 ALTER TABLE member_role ADD CONSTRAINT fk_member_role_role_id FOREIGN KEY (role_id) REFERENCES role (id) ON DELETE CASCADE;
 ALTER TABLE valve_report ADD CONSTRAINT fk_valve_report_city_id FOREIGN KEY (city_id) REFERENCES city (id);
 ALTER TABLE valve_report ADD CONSTRAINT fk_valve_report_member_id FOREIGN KEY (member_id) REFERENCES member (id);
+ALTER TABLE valve_report_line ADD CONSTRAINT fk_valve_report_line_valve_report_id FOREIGN KEY (valve_report_id) REFERENCES valve_report (id);
+ALTER TABLE valve_report_line ADD CONSTRAINT fk_valve_report_line_product_id FOREIGN KEY (product_id) REFERENCES product (id);
 ALTER TABLE image_library ADD CONSTRAINT fk_image_library_created_by FOREIGN KEY (created_by) REFERENCES member (id);
 
 -- indexes
@@ -797,6 +813,7 @@ CREATE UNIQUE INDEX ux_role_name ON role (lower(name));
 CREATE INDEX ix_role_city_id ON role (city_id);
 CREATE INDEX ix_member_role_role_id ON member_role (role_id);
 CREATE INDEX ix_valve_report_city_id_created_at ON valve_report (city_id, created_at DESC, id DESC);
+CREATE UNIQUE INDEX ux_valve_report_line_valve_report_id_product_id ON valve_report_line (valve_report_id, product_id);
 CREATE INDEX ix_image_library_search_name ON image_library (search_name);
 
 -- initial data: viis liikmetaset (adminid saavad ümber nimetada, lisada, järjestada, maha võtta)

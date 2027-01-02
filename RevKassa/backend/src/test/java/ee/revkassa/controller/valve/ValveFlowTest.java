@@ -5,6 +5,7 @@ import ee.revkassa.persistence.auditlog.AuditActionEnum;
 import ee.revkassa.persistence.auditlog.AuditLog;
 import ee.revkassa.persistence.cashmovement.CashMovement;
 import ee.revkassa.persistence.cashmovement.CashMovementTypeEnum;
+import ee.revkassa.persistence.city.City;
 import ee.revkassa.persistence.member.Member;
 import ee.revkassa.persistence.member.MemberRoleEnum;
 import ee.revkassa.persistence.membershiplevel.MembershipLevel;
@@ -15,6 +16,7 @@ import ee.revkassa.persistence.valvelevel.ValveLevelRepository;
 import ee.revkassa.persistence.valvereport.ValveReport;
 import ee.revkassa.service.StockMove;
 import ee.revkassa.service.StockService;
+import ee.revkassa.service.ValveService;
 import ee.revkassa.testdata.TestData;
 import ee.revkassa.testdata.TestSessions;
 import jakarta.persistence.EntityManager;
@@ -189,6 +191,114 @@ class ValveFlowTest {
         assertThat(reportsOf(pinMemberId)).isEmpty();
     }
 
+    // ---- past reports ----
+
+    @Test
+    void pastReport_keepsEveryProductAsItWas() throws Exception {
+        Product porter = testData.product("Valve Porter", 300, 950, true);
+        Product stout = testData.product("Valve Stout", 300, 950, true);
+        Member member = entityManager.find(Member.class, pinMemberId);
+        stockService.move(StockMove.delivery(porter, 6, null, null, member));
+        stockService.move(StockMove.delivery(stout, 4, null, null, member));
+        entityManager.flush();
+        entityManager.clear();
+        report("""
+                {"stockLines":[{"productId":%d,"countedQty":18},{"productId":%d,"countedQty":6}]}
+                """.formatted(lager.getId(), porter.getId()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.recentReports[0].productsDiffering").value(1));
+        entityManager.flush();
+        entityManager.clear();
+
+        // Later changes do not reach the report
+        Product renamed = entityManager.find(Product.class, lager.getId());
+        renamed.setName("Uus nimi");
+        renamed.setActive(false);
+        stockService.move(StockMove.delivery(renamed, 50, null, null, entityManager.find(Member.class, pinMemberId)));
+        entityManager.flush();
+        entityManager.clear();
+
+        Long reportId = onlyReportOf(pinMemberId).getId();
+        mockMvc.perform(get("/api/valve/reports/" + reportId).session(pinSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.report.productsCounted").value(2))
+                .andExpect(jsonPath("$.report.productsDiffering").value(1))
+                .andExpect(jsonPath(line(lager) + ".name").value("Valve Lager"))
+                .andExpect(jsonPath(line(lager) + ".expectedQty").value(20))
+                .andExpect(jsonPath(line(lager) + ".countedQty").value(18))
+                .andExpect(jsonPath(line(lager) + ".difference").value(-2))
+                .andExpect(jsonPath(line(porter) + ".difference").value(0))
+                .andExpect(jsonPath(line(stout) + ".expectedQty").value(4))
+                .andExpect(jsonPath("$.lines[?(@.productId == " + stout.getId() + " && @.countedQty == null && @.difference == null)]").isNotEmpty());
+        mockMvc.perform(get("/api/admin/valve/reports/" + reportId).session(testSessions.adminSession()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(line(lager) + ".countedQty").value(18));
+    }
+
+    @Test
+    void productHiddenWhileCounting_isStillInTheReport() throws Exception {
+        entityManager.find(Product.class, lager.getId()).setActive(false);
+        entityManager.flush();
+        report("{\"stockLines\":[{\"productId\":%d,\"countedQty\":19}]}".formatted(lager.getId())).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/valve/reports/" + onlyReportOf(pinMemberId).getId()).session(pinSession))
+                .andExpect(jsonPath(line(lager) + ".countedQty").value(19));
+    }
+
+    @Test
+    void pastReport_withoutBeerCount_hasNoLines() throws Exception {
+        report("{\"cashCountedCents\":%d}".formatted(boxBalance() + 50)).andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/valve/reports/" + onlyReportOf(pinMemberId).getId()).session(pinSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines").isEmpty())
+                .andExpect(jsonPath("$.report.cashExpectedCents").value(boxBalance() - 50))
+                .andExpect(jsonPath("$.report.cashDifferenceCents").value(50));
+    }
+
+    @Test
+    void member_seesReportsNewestFirst_pageByPage() throws Exception {
+        for (int i = 1; i <= ValveService.PAGE_SIZE + 1; i++) {
+            report("{\"note\":\"Kanne " + i + "\"}").andExpect(status().isCreated());
+        }
+
+        mockMvc.perform(get("/api/valve/reports").session(pinSession))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reports.length()").value(ValveService.PAGE_SIZE))
+                .andExpect(jsonPath("$.reports[0].note").value("Kanne " + (ValveService.PAGE_SIZE + 1)))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        mockMvc.perform(get("/api/valve/reports?page=1").session(pinSession))
+                .andExpect(jsonPath("$.reports[0].note").value("Kanne 1"));
+        mockMvc.perform(get("/api/valve/reports?page=-1").session(pinSession)).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void pastReports_ofMemberWhoMayNotWatch_return403() throws Exception {
+        report("{\"note\":\"Kõik korras\"}").andExpect(status().isCreated());
+        Long reportId = onlyReportOf(pinMemberId).getId();
+        valveLevelRepository.deleteByCity(cityId);
+
+        mockMvc.perform(get("/api/valve/reports").session(pinSession))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value(161));
+        mockMvc.perform(get("/api/valve/reports/" + reportId).session(pinSession))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.errorCode").value(161));
+    }
+
+    @Test
+    void reportOfAnotherCity_returns404() throws Exception {
+        report("{\"note\":\"Kõik korras\"}").andExpect(status().isCreated());
+        ValveReport saved = onlyReportOf(pinMemberId);
+        City other = new City();
+        other.setName("Valve Testlinn");
+        other.setActive(true);
+        other.setCreatedAt(saved.getCreatedAt());
+        entityManager.persist(other);
+        saved.setCity(other);
+        entityManager.flush();
+
+        mockMvc.perform(get("/api/valve/reports/" + saved.getId()).session(pinSession)).andExpect(status().isNotFound());
+    }
+
     // ---- the PIN session on the valve page ----
 
     @Test
@@ -267,6 +377,7 @@ class ValveFlowTest {
     @Test
     void adminEndpoints_byMemberOrAdminWithPin_return403() throws Exception {
         mockMvc.perform(get("/api/admin/valve/levels").session(pinSession)).andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/valve/reports/1").session(pinSession)).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/admin/valve/reports").session(testSessions.pinSession(MemberRoleEnum.ADMIN)))
                 .andExpect(status().isForbidden());
     }
@@ -276,6 +387,10 @@ class ValveFlowTest {
     private ResultActions report(String body) throws Exception {
         return mockMvc.perform(post("/api/valve/reports").with(csrf()).session(pinSession)
                 .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    private static String line(Product product) {
+        return "$.lines[?(@.productId == " + product.getId() + ")]";
     }
 
     private Long memberIdOf(MockHttpSession session) throws Exception {

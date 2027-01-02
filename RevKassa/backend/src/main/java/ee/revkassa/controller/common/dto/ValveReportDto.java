@@ -13,8 +13,11 @@ public class ValveReportDto implements Serializable {
     private String note;
     // null: the beer was not counted
     private Integer productsCounted;
+    // How many of them differed from the stock; null also for a report from before B67
+    private Integer productsDiffering;
     // null: the cash box was not counted
     private Long cashCountedCents;
+    private Long cashExpectedCents;
     // counted − expected; negative = money missing
     private Long cashDifferenceCents;
     private OffsetDateTime createdAt;

@@ -8,6 +8,7 @@ import ee.revkassa.persistence.payment.PaymentRepository;
 import ee.revkassa.persistence.product.ProductRepository;
 import ee.revkassa.persistence.receipt.ReceiptRepository;
 import ee.revkassa.persistence.trusteddevice.TrustedDeviceRepository;
+import ee.revkassa.persistence.valvereport.ValveReportRepository;
 import org.springframework.stereotype.Component;
 
 import java.util.Map;
@@ -32,7 +33,8 @@ public class AdminRecordCities {
     public AdminRecordCities(PaymentRepository paymentRepository, InvoiceRepository invoiceRepository,
                              MembershipChargeRepository membershipChargeRepository, ProductRepository productRepository,
                              EventRepository eventRepository, TrustedDeviceRepository trustedDeviceRepository,
-                             ClaimRepository claimRepository, ReceiptRepository receiptRepository) {
+                             ClaimRepository claimRepository, ReceiptRepository receiptRepository,
+                             ValveReportRepository valveReportRepository) {
         this.cityIdFinders = Map.of(
                 "paymentId", paymentRepository::findCityId,
                 "invoiceId", invoiceRepository::findCityId,
@@ -41,7 +43,8 @@ public class AdminRecordCities {
                 "eventId", eventRepository::findCityId,
                 "deviceId", trustedDeviceRepository::findCityId,
                 "claimId", claimRepository::findCityId,
-                "receiptId", receiptRepository::findCityId);
+                "receiptId", receiptRepository::findCityId,
+                "reportId", valveReportRepository::findCityId);
     }
 
     public boolean hasCity(String pathVariable) {

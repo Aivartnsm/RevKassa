@@ -587,12 +587,26 @@ Esimeses linnas algul Täisliige, uues linnas ainult adminid. Admin valib taseme
 | member_id | bigint not null FK member | kes valves oli |
 | city_id | bigint not null FK city | linn, kus valvati; loendused on selle linna õlu ja kassa (B52c) |
 | note | text | "Märkused viimasest valvest" |
-| products_counted | integer | > 0; null = õlut ei loendatud (loendus ise on `stock_movement` `STOCKTAKE` read, märkusega "Valve") |
+| products_counted | integer | > 0; null = õlut ei loendatud (tooted on `valve_report_line`-is, parandused `stock_movement` `STOCKTAKE` read, märkusega "Valve") |
 | cash_counted_cents | bigint | null = kassat ei loendatud (vahe on `cash_movement` `CORRECTION` rida) |
 | cash_expected_cents | bigint | kassa jääk enne loendust; täidetud täpselt siis, kui `cash_counted_cents` on |
 | created_at | timestamptz not null | |
 
 Vähemalt üks: märkus, õlleloendus või kassaloendus (CHECK). Kanne, loendused ja logirida on üks transaktsioon.
+
+### valve_report_line (B67)
+| veerg | tüüp | märkused |
+|---|---|---|
+| id | bigint PK | |
+| valve_report_id | bigint not null FK valve_report | |
+| position | integer not null | järjekord valve lehel |
+| product_id | bigint not null FK product | |
+| product_name | text not null | nimi valve ajal |
+| expected_qty | integer not null | laoseis enne loendust (võib olla negatiivne) |
+| counted_qty | integer | >= 0; null = lugemata |
+
+Kui vähemalt üks toode loeti, on kandel rida iga valve lehel olnud toote kohta. Ridu ei muudeta, ka siis, kui toode saab uue
+nime või võetakse müügilt. Enne B67 tehtud kannetel ridu pole.
 
 ### image_library (pildikogu)
 | veerg | tüüp | märkused |
@@ -635,7 +649,7 @@ muutmine või kustutamine tooteid ei mõjuta. Pilte repositooriumis pole: admin 
 - `event_participant (event_id, member_id)` unikaalne; `event_participant (member_id)`, `(claim_id)`
 - `event_budget_line (event_id, category)`
 - `audit_log (created_at desc, id desc)`; `audit_log (actor_id, created_at desc)`; `audit_log (category, created_at desc)`
-- `valve_report (city_id, created_at desc, id desc)`
+- `valve_report (city_id, created_at desc, id desc)`; `valve_report_line (valve_report_id, product_id)` unikaalne
 - `role (lower(name))` unikaalne; `role (city_id)`; `member_role (role_id)`
 - `image_library (search_name)`
 

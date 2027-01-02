@@ -14,6 +14,7 @@ import ee.revkassa.persistence.memberrole.MemberRole;
 import ee.revkassa.persistence.role.AdminPageEnum;
 import ee.revkassa.persistence.role.PermissionLevelEnum;
 import ee.revkassa.persistence.role.Role;
+import ee.revkassa.persistence.valvereport.ValveReport;
 import ee.revkassa.service.AccountService;
 import ee.revkassa.testdata.FakeMailer;
 import ee.revkassa.testdata.TestData;
@@ -487,6 +488,7 @@ class AdminPermissionFlowTest {
                 + ",\"amountCents\":500,\"description\":\"Rent\",\"claimDate\":\"2026-12-01\"}]}"), "$.claimIds[0]");
         long receiptId = idFrom(sendJson(in(city, post("/api/admin/receipts")), adminSession,
                 "{\"receipts\":[{\"amountCents\":500,\"receiptDate\":\"2026-12-01\"}]}"), "$.receiptIds[0]");
+        long reportId = valveReportIn(city);
         forget();
         return List.of(get("/api/admin/events/" + eventId), put("/api/admin/events/" + eventId),
                 post("/api/admin/events/" + eventId + "/publish"), get("/api/admin/events/" + eventId + "/budget-lines"),
@@ -495,12 +497,23 @@ class AdminPermissionFlowTest {
                 delete("/api/admin/products/" + productId + "/image"), post("/api/admin/devices/" + deviceId + "/revoke"),
                 post("/api/admin/fees/charges/" + chargeId + "/waive"), post("/api/admin/invoices/" + invoiceId + "/resend"),
                 put("/api/admin/claims/" + claimId), delete("/api/admin/claims/" + claimId).param("version", "0"),
-                put("/api/admin/receipts/" + receiptId), delete("/api/admin/receipts/" + receiptId).param("version", "0"));
+                put("/api/admin/receipts/" + receiptId), delete("/api/admin/receipts/" + receiptId).param("version", "0"),
+                get("/api/admin/valve/reports/" + reportId));
     }
 
     private long reportedPaymentIn(City city) throws Exception {
         setIban(city, "EE382200221020145685");
         return idFrom(sendJson(in(city, post("/api/payments")), session, "{\"amountCents\":1200}"), "$.paymentId");
+    }
+
+    private long valveReportIn(City city) {
+        ValveReport report = new ValveReport();
+        report.setMember(entityManager.find(Member.class, member.getId()));
+        report.setCity(entityManager.find(City.class, city.getId()));
+        report.setNote("Kõik korras");
+        report.setCreatedAt(OffsetDateTime.now(clock));
+        entityManager.persist(report);
+        return report.getId();
     }
 
     private long chargeIn(City city) throws Exception {

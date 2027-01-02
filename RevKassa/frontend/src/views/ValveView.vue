@@ -4,92 +4,105 @@
       <h1>Valve{{ cityName ? ' · ' + cityName : '' }}</h1>
       <button type="button" class="btn btn-secondary" @click="finishWatch">Lõpeta valve</button>
     </div>
-    <p class="text-muted">
-      Loe üle õlled ja kassa ning jäta järgmisele valvele märkused. Loendused salvestuvad kohe nagu inventuur.
-      Tühjaks jäetud rida jäetakse vahele.
-    </p>
-
-    <p v-if="isLoading && !valve" class="text-muted" role="status">Laen…</p>
-    <div v-else-if="loadError" class="alert-danger load-error" role="alert">
-      <span>{{ loadError }}</span>
-      <button type="button" class="btn btn-secondary" @click="load">Proovi uuesti</button>
+    <div class="chip-row" role="group" aria-label="Valve vaade">
+      <button type="button" class="chip" :class="{ 'chip--active': !isLogOpen }" :aria-pressed="!isLogOpen" @click="isLogOpen = false">Loendus</button>
+      <button type="button" class="chip" :class="{ 'chip--active': isLogOpen }" :aria-pressed="isLogOpen" @click="isLogOpen = true">Varasemad valved</button>
     </div>
 
-    <template v-else-if="valve">
-      <section class="card notes-card" aria-labelledby="last-title">
-        <h2 id="last-title">Viimase valve märkused</h2>
-        <p v-if="valve.recentReports.length === 0" class="text-muted">Valve kandeid veel pole.</p>
-        <article v-for="report in shownReports" :key="report.reportId" class="report">
-          <div class="report-meta text-muted">{{ report.memberName }} · {{ formatDate(report.createdAt) }}</div>
-          <p v-if="report.note" class="report-note">{{ report.note }}</p>
-          <p v-if="reportCountsText(report)" class="text-muted report-counts">{{ reportCountsText(report) }}</p>
-        </article>
-      </section>
+    <!-- Loaded again each time it is opened, so the report just saved is there -->
+    <ValveLog v-if="isLogOpen" />
 
-      <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
+    <!-- Hidden, not removed: what is already typed stays while looking at the log -->
+    <div v-show="!isLogOpen" class="count-view">
+      <p class="text-muted">
+        Loe üle õlled ja kassa ning jäta järgmisele valvele märkused. Loendused salvestuvad kohe nagu inventuur.
+        Tühjaks jäetud rida jäetakse vahele.
+      </p>
 
-      <form class="valve-form" novalidate @submit.prevent="save">
-        <section class="count-section" aria-labelledby="beer-title">
-          <h2 id="beer-title">Õlled</h2>
-          <div class="table-card">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Toode</th>
-                  <th class="num">Süsteemis</th>
-                  <th>Loetud</th>
-                  <th class="num">Vahe</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="product in valve.products" :key="product.productId">
-                  <td class="product-name">{{ product.name }}</td>
-                  <td class="num">{{ product.stockQty }}</td>
-                  <td>
-                    <input v-model="counted[product.productId]" class="input-compact count-input" inputmode="numeric"
-                           placeholder="—" :aria-label="'Loetud: ' + product.name"
-                           :aria-invalid="invalidIds.includes(product.productId)">
-                  </td>
-                  <td class="num difference" :class="differenceClass(product)">{{ differenceText(product) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+      <p v-if="isLoading && !valve" class="text-muted" role="status">Laen…</p>
+      <div v-else-if="loadError" class="alert-danger load-error" role="alert">
+        <span>{{ loadError }}</span>
+        <button type="button" class="btn btn-secondary" @click="load">Proovi uuesti</button>
+      </div>
+
+      <template v-else-if="valve">
+        <section class="card notes-card" aria-labelledby="last-title">
+          <h2 id="last-title">Viimase valve märkused</h2>
+          <p v-if="valve.recentReports.length === 0" class="text-muted">Valve kandeid veel pole.</p>
+          <article v-for="report in shownReports" :key="report.reportId" class="report">
+            <div class="report-meta text-muted">{{ report.memberName }} · {{ formatDate(report.createdAt) }}</div>
+            <p v-if="report.note" class="report-note">{{ report.note }}</p>
+            <p v-if="reportCountsText(report)" class="text-muted report-counts">{{ reportCountsText(report) }}</p>
+          </article>
         </section>
 
-        <section class="card cash-card" aria-labelledby="cash-title">
-          <h2 id="cash-title">Kassa</h2>
-          <p class="text-muted">Kassas peaks olema <strong class="cash-expected">{{ formatEuro(valve.cashBalanceCents) }}</strong></p>
+        <p v-if="successMessage" class="form-success" role="status">{{ successMessage }}</p>
+
+        <form class="valve-form" novalidate @submit.prevent="save">
+          <section class="count-section" aria-labelledby="beer-title">
+            <h2 id="beer-title">Õlled</h2>
+            <div class="table-card">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Toode</th>
+                    <th class="num">Süsteemis</th>
+                    <th>Loetud</th>
+                    <th class="num">Vahe</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="product in valve.products" :key="product.productId">
+                    <td class="product-name">{{ product.name }}</td>
+                    <td class="num">{{ product.stockQty }}</td>
+                    <td>
+                      <input v-model="counted[product.productId]" class="input-compact count-input" inputmode="numeric"
+                             placeholder="—" :aria-label="'Loetud: ' + product.name"
+                             :aria-invalid="invalidIds.includes(product.productId)">
+                    </td>
+                    <td class="num difference" :class="differenceClass(product)">{{ differenceText(product) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="card cash-card" aria-labelledby="cash-title">
+            <h2 id="cash-title">Kassa</h2>
+            <p class="text-muted">Kassas peaks olema <strong class="cash-expected">{{ formatEuro(valve.cashBalanceCents) }}</strong></p>
+            <label class="field">
+              Kastis loetud (€)
+              <input v-model="cashText" class="input-compact cash-input" inputmode="decimal" placeholder="jäta tühjaks, kui ei lugenud"
+                     :aria-invalid="invalidField === 'cash'">
+            </label>
+            <p v-if="cashDifferenceText" class="text-muted">{{ cashDifferenceText }}</p>
+          </section>
+
           <label class="field">
-            Kastis loetud (€)
-            <input v-model="cashText" class="input-compact cash-input" inputmode="decimal" placeholder="jäta tühjaks, kui ei lugenud"
-                   :aria-invalid="invalidField === 'cash'">
+            Märkused viimasest valvest
+            <textarea v-model="note" class="input note-input" rows="4" maxlength="1000"
+                      placeholder="nt külmik pestud, Saku otsakorral, kraan tilgub"></textarea>
           </label>
-          <p v-if="cashDifferenceText" class="text-muted">{{ cashDifferenceText }}</p>
-        </section>
 
-        <label class="field">
-          Märkused viimasest valvest
-          <textarea v-model="note" class="input note-input" rows="4" maxlength="1000"
-                    placeholder="nt külmik pestud, Saku otsakorral, kraan tilgub"></textarea>
-        </label>
-
-        <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
-        <div class="form-footer">
-          <span class="text-muted">{{ countedText }}</span>
-          <button type="submit" class="btn btn-primary" :disabled="isSaving">Salvesta</button>
-        </div>
-      </form>
-    </template>
+          <p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
+          <div class="form-footer">
+            <span class="text-muted">{{ countedText }}</span>
+            <button type="submit" class="btn btn-primary" :disabled="isSaving">Salvesta</button>
+          </div>
+        </form>
+      </template>
+    </div>
   </main>
 </template>
 
 <script>
 import ValveService from '@/api-services/ValveService'
+import ValveLog from '@/components/tables/ValveLog.vue'
 import { getErrorMessage, getErrorMessageFor } from '@/utils/errorMessages'
 import { formatDate, formatEuro, parseEuroInput, parseWholeNumberInput, plural } from '@/utils/format'
 import { baseCityId, memberBalances } from '@/utils/memberCity'
 import { getSession } from '@/utils/session'
+import { differenceClass, reportCountsText, signedCount } from '@/utils/valve'
 
 const MAX_COUNT = 100000
 const MAX_CENTS = 100000000
@@ -98,10 +111,13 @@ const NOT_ALLOWED = 161
 
 export default {
   name: 'ValveView',
+  components: { ValveLog },
   data() {
     return {
       valve: null,
       cityName: '',
+      // Past reports instead of the count
+      isLogOpen: false,
       isLoading: false,
       loadError: '',
       // productId → counted quantity as typed ('' = not counted)
@@ -224,35 +240,20 @@ export default {
       const count = parseWholeNumberInput(this.counted[product.productId])
       return count === null || count > MAX_COUNT ? null : count
     },
-    differenceText(product) {
+    // null while the product is not counted
+    differenceOf(product) {
       const count = this.countOf(product)
-      if (count === null) {
-        return ''
-      }
-      const difference = count - product.stockQty
-      if (difference > 0) {
-        return '+' + difference
-      }
-      return difference < 0 ? '−' + Math.abs(difference) : '0'
+      return count === null ? null : count - product.stockQty
+    },
+    differenceText(product) {
+      const difference = this.differenceOf(product)
+      return difference === null ? '' : signedCount(difference)
     },
     differenceClass(product) {
-      const count = this.countOf(product)
-      if (count === null || count === product.stockQty) {
-        return 'text-muted'
-      }
-      return count < product.stockQty ? 'text-debt' : 'text-prepaid'
+      return differenceClass(this.differenceOf(product))
     },
     reportCountsText(report) {
-      const parts = []
-      if (report.productsCounted !== null) {
-        parts.push(plural(report.productsCounted, 'toode', 'toodet') + ' loetud')
-      }
-      if (report.cashDifferenceCents !== null) {
-        parts.push(report.cashDifferenceCents === 0
-          ? 'kassa klappis'
-          : 'kassas ' + formatEuro(Math.abs(report.cashDifferenceCents)) + (report.cashDifferenceCents < 0 ? ' puudu' : ' üle'))
-      }
-      return parts.join(' · ')
+      return reportCountsText(report)
     },
     finishWatch() {
       this.$router.push({ name: 'buy' })
@@ -283,6 +284,10 @@ export default {
 /* Phone first: one column */
 .valve-page {
   padding: 16px;
+}
+
+.valve-page,
+.count-view {
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -294,6 +299,27 @@ export default {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--color-line-strong);
+  background: transparent;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.chip--active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
 }
 
 .valve-page h2 {
